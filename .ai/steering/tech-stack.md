@@ -5,116 +5,79 @@
 ### Frontend
 
 - **Framework:** React 19 + TypeScript (Vite SPA)
-- **UI:** Tailwind CSS + shadcn/ui (Radix UI primitives) + Lucide Icons
-- **State & Data Fetching:** TanStack Query (React Query) v5 + Zustand
-
-**Why:** 
-- A modern TypeScript-based Single Page Application (SPA) cleanly decouples passenger and staff user interfaces from backend microservice lifecycles.
-- **TanStack Query** handles client-side caching, automatic revalidation, and background updates for read-heavy transport data (lines, stops, published timetables, active disruptions).
-- **Zustand** provides lightweight, unopinionated client-side state for auth session management (JWT tokens, user profile) and UI filters.
-- **Tailwind CSS + shadcn/ui** enables fast, accessible, mobile-first interface development (critical for passengers on smartphones and operational staff on desktop/tablet devices, satisfying RNF-012).
+- **UI:** Tailwind CSS + shadcn/ui (Radix) + Lucide Icons
+- **State/Data:** TanStack Query v5 (caching, revalidation, background updates for read-heavy transport data) + Zustand (auth session/JWT, UI filters)
+- Tailwind + shadcn/ui → fast, accessible, mobile-first UI (passengers on smartphones, staff on desktop/tablet — RNF-012). SPA decouples passenger/staff UIs from backend microservice lifecycles.
 
 ---
 
-### Backend (Dual Polyglot: C# & Java)
+### Backend — Dual Polyglot (C# .NET 8/9 + Java 21 Spring Boot 3)
 
-A distributed microservices architecture dividing system domains between **C# (.NET 8/9)** and **Java 21 (Spring Boot 3)**. This approach preserves strong typing and architectural consistency across the engineering team while demonstrating multi-ecosystem interoperability.
+Distributed microservices split across both ecosystems (strong typing, mature DI, enterprise ORMs in both → low context-switching).
 
-- **API Specification & Gateway:** Nginx Reverse Proxy / API Gateway routing `/api/v1/*`
-- **Validation:** 
-  - Java: Jakarta / Bean Validation (`@Valid`, `@NotNull`, DTOs)
-  - C#: FluentValidation / DataAnnotations + DTOs
-- **Auth:** JWT (JSON Web Tokens) with role-based claims (`passenger` vs. `staff`) + Argon2/bcrypt
-- **Real-time:** Server-Sent Events (SSE) or WebSockets for live disruption alerts and occupancy updates
-- **Queues & Messaging:** RabbitMQ v4 (AMQP 0-9-1) with Topic Exchanges and Dead-Letter Queues (DLQ)
+- **Gateway:** Nginx reverse proxy routing `/api/v1/*`
+- **Validation:** Java: Jakarta/Bean Validation (`@Valid`, DTOs) · C#: FluentValidation/DataAnnotations + DTOs
+- **Auth:** JWT with role claims (`passenger`/`staff`) + Argon2/bcrypt
+- **Real-time:** SSE or WebSockets (live disruption alerts, occupancy updates)
+- **Messaging:** RabbitMQ v4 (AMQP 0-9-1), topic exchanges + DLQ
 
----
+#### 1. Core Service — Java (Spring Boot 3.3+, Java 21 LTS)
 
-#### 1. Core Service — Java (Spring Boot 3 & Java 21 LTS)
+Master network data (`lines → line_stops → stops`; `schedules → planned_trips → daily_trips`), user accounts/RBAC, trip occupancy aggregation.
 
-Responsible for master network data (lines, stops, timetables, planned trips, and daily trip occurrences), user accounts/RBAC, and trip occupancy aggregation.
+- Spring Data JPA/Hibernate + PostgreSQL · Spring AMQP (RabbitMQ)
+- Strong relational integrity, enterprise transaction management, mature security filters → ideal for master data.
+- Transactional Outbox publishes schedule/trip updates to RabbitMQ without 2PC.
 
-- **Framework:** Spring Boot 3.3+ (Java 21 LTS)
-- **ORM / Persistence:** Spring Data JPA / Hibernate with PostgreSQL
-- **Messaging:** Spring AMQP (RabbitMQ)
+#### 2. Ticketing & Validation — C# (.NET 8/9)
 
-**Why:**
-- The transport network domain requires strong relational integrity and complex domain modeling (`lines -> line_stops -> stops`; `schedules -> planned_trips -> daily_trips`).
-- Spring Boot provides enterprise-grade transaction management, robust JPA/Hibernate mapping, mature security filters, and proven reliability for master data.
-- Implements the Transactional Outbox pattern to reliably publish schedule and trip updates to RabbitMQ without distributed two-phase commits.
+Ticket catalogue, purchase flows with compensatory Sagas, ticket state machine (`BOUGHT`, `ACTIVE`, `DEPLETED`, `EXPIRED`, `CANCELLED`), high-throughput validation engine (~20 validations/sec peak, sub-second).
 
----
+- ASP.NET Core Minimal APIs · EF Core + PostgreSQL · MassTransit (RabbitMQ) for Sagas + Outbox
+- .NET 8/9 optimized for high-throughput, low-allocation ops → meets ~20 val/sec requirement.
+- MassTransit State Machine Sagas with automatic compensation integrate with the simulated Payment Gateway (injected timeouts/failures handled via `Idempotency-Key`).
+- Isolated: validation keeps working if other services degrade. Emits `validation.accepted` to RabbitMQ → eventual occupancy update in Core.
 
-#### 2. Ticketing & Validation Service — C# (.NET 8/9)
+#### 3. Notifications Service — Java (Spring Boot 3) or C# Worker
 
-Responsible for ticket catalog management, purchase flows with compensatory Sagas, ticket lifecycle state machines (`BOUGHT`, `ACTIVE`, `DEPLETED`, `EXPIRED`, `CANCELLED`), and the high-throughput ticket validation engine (~20 validations/sec peak load).
+Passenger subscriptions (lines/stops/planned trips), preferences, affected-passenger determination, multi-channel delivery (in-app feed + simulated email via Mailpit).
 
-- **Framework:** ASP.NET Core Web API / Minimal APIs (.NET 8/9 LTS)
-- **ORM / Persistence:** Entity Framework Core (EF Core) with PostgreSQL
-- **Messaging / Sagas:** MassTransit (RabbitMQ) for Saga orchestration and Outbox pattern
-
-**Why:**
-- **High Throughput & Low Latency:** .NET 8/9 is exceptionally fast and optimized for high-throughput, low-allocation operations, making it ideal for the ~20 validations/sec sub-second response requirement.
-- **Fault-Tolerant Sagas:** MassTransit provides battle-tested State Machine Sagas with automatic compensation to integrate with the simulated Payment Gateway (handling injected timeouts and payment failures reliably with `Idempotency-Key` headers).
-- Resilient and isolated: If other services degrade, ticket validation continues operating independently. Upon validation, it immediately emits `validation.accepted` to RabbitMQ for eventual occupancy updates in Core.
-
----
-
-#### 3. Notifications Service — Java (Spring Boot 3) or C# Worker Service
-
-Responsible for passenger subscriptions (lines, stops, planned trips), notification preferences, affected passenger determination, and multi-channel delivery (in-app feed and simulated email via Mailpit).
-
-- **Framework:** Spring Boot 3.3+ (with Spring AMQP & Spring Mail) or C# Worker Service (.NET 8/9 with MassTransit)
-- **ORM / Persistence:** Spring Data JPA or EF Core with PostgreSQL
-- **Messaging:** RabbitMQ Consumer with Dead-Letter Queue (DLQ)
-
-**Why:**
-- **Decoupled Application Boundary:** Satisfies the strict assignment requirement for an independent application boundary.
-- **Asynchronous Event-Driven Architecture:** Consumes disruption and schedule events from RabbitMQ without blocking timetable browsing or ticketing (RNF-004).
-- Evaluates subscriber matches when disruption events arrive, enforces deduplication by `(event, passenger, channel)`, manages retry backoff, and routes dead letters to DLQs (RF-047).
-
----
+- Spring Boot 3.3+ (Spring AMQP + Spring Mail) or C# Worker (.NET 8/9 + MassTransit) · JPA or EF Core + PostgreSQL · RabbitMQ consumer with DLQ
+- Independent application boundary (assignment requirement). Consumes disruption/schedule events async — never blocks timetable browsing or ticketing (RNF-004).
+- Dedup by `(event, passenger, channel)`, retry backoff, dead letters → DLQ (RF-047).
 
 #### 4. Disruptions Service — C# (.NET 8/9 Minimal API)
 
-Responsible for recording, calculating impact, and managing the lifecycle of delays, cancellations, and diversions across lines, stops, trips, or operational periods.
+Record, calculate impact, manage lifecycle of delays/cancellations/diversions across lines, stops, trips, or operational periods.
 
-- **Framework:** ASP.NET Core Minimal APIs (.NET 8/9)
-- **ORM / Persistence:** Entity Framework Core (EF Core) with PostgreSQL
-- **Messaging:** RabbitMQ Producer with Transactional Outbox
-
-**Why:**
-- Separates highly volatile, ephemeral operational changes from stable network timetables, preventing disruption updates from degrading general network lookup performance.
-- Enables graceful degradation: if the disruptions service is temporarily unavailable, passengers can still view scheduled timetables with a fallback notice.
-- Directly publishes domain events (`disruption.created`, `disruption.updated`, `disruption.resolved`) to RabbitMQ for consumption by Notifications.
+- ASP.NET Core Minimal APIs · EF Core + PostgreSQL · RabbitMQ producer with Transactional Outbox
+- Separates volatile ephemeral changes from stable timetables → disruption updates don't degrade network lookups. Graceful degradation: if down, passengers still see scheduled timetables with a fallback notice.
+- Publishes `disruption.created` / `disruption.updated` / `disruption.resolved` → consumed by Notifications.
 
 ---
 
-### Versions (majors)
+### Versions
 
-- **Frontend:** React `19.x`, TypeScript `5.x`, Vite `6.x`, Tailwind CSS `3.4+` / `4.x`
-- **C# / .NET:** `.NET 8 LTS` or `.NET 9`, EF Core `8/9`, MassTransit `8.x`
-- **Java:** `Java 21 LTS`, Spring Boot `3.3+`, Hibernate `6.x`
-- **Database:** `PostgreSQL 16`
-- **Message Broker:** `RabbitMQ 4.x` (or `3.13` Alpine)
-- **Containerization:** `Docker 27.x` & `Docker Compose v2.x`
+| Layer | Version |
+|---|---|
+| Frontend | React `19.x`, TS `5.x`, Vite `6.x`, Tailwind `3.4+`/`4.x` |
+| C#/.NET | `.NET 8 LTS` or `9`, EF Core `8/9`, MassTransit `8.x` |
+| Java | Java `21 LTS`, Spring Boot `3.3+`, Hibernate `6.x` |
+| Database | PostgreSQL `16` |
+| Broker | RabbitMQ `4.x` (or `3.13` Alpine) |
+| Containers | Docker `27.x`, Compose `v2.x` |
 
 ---
 
 ### Architectural Decisions
 
-1. **Dual-Ecosystem Polyglot (C# + Java):** Balances language diversity and distributed system evaluation with engineering efficiency. Both ecosystems share strong static typing, mature dependency injection, and enterprise-grade ORMs, significantly lowering cognitive context-switching for the team.
-2. **Database-per-Service (Single Postgres Instance):** Each microservice owns an isolated logical PostgreSQL database (e.g., `core_db`, `ticketing_db`, `notifications_db`, `disruptions_db`) running on a single PostgreSQL 16 container in Docker.
-3. **Transactional Outbox & Idempotency:** State modifications that emit domain events write to a local `outbox` table within the same ACID transaction. Critical write endpoints enforce `Idempotency-Key` headers.
-4. **Eventual Consistency for Occupancy:** Ticket validations do not perform cross-service synchronous updates; they emit `validation.accepted` to RabbitMQ, which the Core service consumes to update trip occupancy asynchronously.
-5. **API Gateway (Nginx):** A unified reverse proxy serves the React frontend and routes `/api/v1/{service}` endpoints to respective microservices, eliminating cross-origin CORS hurdles and unifying SSL/authentication boundaries.
-6. **Simulated External Services:**
-   - **Payment Gateway Simulator:** Lightweight mock with configurable latency and error injection.
-   - **Validator Simulator:** Dedicated load/event generator script for stress-testing ticket validation.
-   - **Test SMTP:** Mailpit container providing an embedded web UI to inspect dispatched emails.
-
----
+1. **Polyglot (C# + Java):** language diversity + distributed-system evaluation with engineering efficiency; both have strong static typing, mature DI, enterprise ORMs.
+2. **Database-per-Service on one Postgres 16 container:** isolated logical DBs — `core_db`, `ticketing_db`, `notifications_db`, `disruptions_db`.
+3. **Transactional Outbox + Idempotency:** event-emitting writes go to a local `outbox` table in the same ACID transaction; critical write endpoints enforce `Idempotency-Key` headers.
+4. **Eventual consistency for occupancy:** validations emit `validation.accepted` to RabbitMQ; Core consumes async — no cross-service sync updates.
+5. **API Gateway (Nginx):** unified reverse proxy serves the React frontend and routes `/api/v1/{service}` → respective microservices; eliminates CORS, unifies SSL/auth boundary.
+6. **Simulated external services:** Payment Gateway Simulator (configurable latency + error injection) · Validator Simulator (load/event generator for validation stress-testing) · Mailpit (test SMTP with web UI to inspect emails).
 
 ### Why PostgreSQL?
 
-PostgreSQL provides robust relational data modeling with strict referential integrity (`lines -> line_stops -> stops`, `schedules -> planned_trips -> daily_trips`, `users -> tickets -> validations`) and database-level uniqueness constraints that prevent business rule violations. It offers world-class driver and ORM support across both backend languages (EF Core in .NET, Hibernate/JPA in Java) and strong ACID transaction guarantees required for outbox tables and ticket states.
+Strict referential integrity (`lines → line_stops → stops`, `schedules → planned_trips → daily_trips`, `users → tickets → validations`), DB-level uniqueness constraints preventing business-rule violations, world-class drivers/ORMs in both languages (EF Core, Hibernate/JPA), strong ACID guarantees for outbox tables and ticket states.

@@ -2,17 +2,17 @@
 
 ## Principles — MetroIsJustABus
 
-1. Never expose one workspace's data to another. Every query must be scoped to the correct tenant, workspace, project, user, or resource boundary; no exceptions for joins, aggregations, caches, or summaries.
-2. Verify authorization on the server, always, before business logic. A client-side hint, cached role, or UI state is never sufficient authority.
-3. Operations that touch more than one resource must be atomic or explicitly compensating. Use transactions when the data model requires them; otherwise model retries, idempotency, and recovery intentionally.
-4. Uniqueness rules live in the database and service contracts, not only in application code. Application-layer checks are never a substitute for persistence-level constraints.
-5. If you are uncertain whether something is in scope, it is not. Do not add features, files, or workflows based on speculation or convenience.
-6. Validate generated work before trusting it. Code, data migrations, configuration, tests, and infrastructure changes must be checked with the appropriate verification step, not assumed correct.
-7. Keep the system resilient by default. Failures in one subsystem must not silently break unrelated functionality; design for degradation, retries, fallbacks, and recovery.
-8. Prefer explicit contracts over implicit behavior. APIs, events, schemas, and boundaries must be clear, versioned where needed, and documented in the source of truth.
-9. Respect the least-privilege rule. Access to reads, writes, secrets, and administrative actions must be limited to exactly what is needed for the task.
-10. Every real-time or event-driven workflow needs a fallback. If a live channel fails, the system must still work through polling, retry, refresh, or manual intervention.
-11. Evidence is part of engineering. Capture the why, assumptions, verification results, and failure modes so future agents can reason from traceable history rather than guesswork.
-12. Prefer clarity over cleverness. Simple, auditable, maintainable solutions are more reliable than clever shortcuts that hide complexity or make validation harder.
-13. When a requirement conflicts with a general assumption, the requirement wins. Do not infer new business rules beyond the specified scope.
-14. Treat data as a product. Preserve integrity, provenance, and lifecycle boundaries so that a later change does not silently corrupt prior decisions or hidden dependencies.
+1. **Tenant isolation:** every query scoped to the correct tenant/workspace/project/user/resource boundary — no exceptions for joins, caches, or summaries.
+2. **Server-side authz always:** verify authorization on the server before business logic; client hints, cached roles, or UI state are never sufficient.
+3. **Atomic or compensating:** multi-resource operations must be transactional or explicitly compensated (retries, idempotency, recovery).
+4. **Uniqueness in the DB:** enforce uniqueness at the persistence level and in contracts, not only in application code.
+5. **Uncertain = out of scope:** no features, files, or workflows based on speculation or convenience.
+6. **Validate before trusting:** code, migrations, config, tests, infra must be verified with the appropriate check, never assumed correct.
+7. **Resilient by default:** one subsystem's failure must not silently break unrelated functionality — design for degradation, retries, fallbacks, recovery.
+8. **Explicit contracts:** APIs, events, schemas, boundaries must be clear, versioned where needed, documented in the source of truth.
+9. **Least privilege:** reads, writes, secrets, admin actions limited to exactly what the task needs.
+10. **Fallback for real-time:** if a live channel fails, the system must still work via polling, retry, refresh, or manual intervention.
+11. **Evidence is engineering:** capture the why, assumptions, verification results, failure modes — traceable history over guesswork.
+12. **Clarity over cleverness:** simple, auditable, maintainable solutions beat clever shortcuts.
+13. **Requirement beats assumption:** when a requirement conflicts with a general assumption, the requirement wins; do not infer new business rules.
+14. **Data as a product:** preserve integrity, provenance, lifecycle boundaries so later changes don't silently corrupt prior decisions.
