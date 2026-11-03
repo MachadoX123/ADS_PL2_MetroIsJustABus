@@ -5,6 +5,8 @@
 **Selected complete scenario(s):** Scenario 1 — Successful passenger account registration (Happy Path)  
 *Description:* An unauthenticated visitor submits valid registration data (email, password >= 8 characters, and name), receiving an HTTP `201 Created` response containing the user profile (id, email, name, role `passenger`, without password hash) and a signed 24h JWT authentication token.
 
+**All paths are inside of the DEV folder**
+
 | Requirement / scenario | Task | Code location | Test identifier | Final result |
 |---|---|---|---|---|
 | `REQ-ACC-01`, `Scenario 1` | `TASK-ACC-01` | `services/core/src/main/resources/db/migration/V1__create_users_table.sql` | `MigrationValidationTest` | Not run |
