@@ -74,8 +74,8 @@ class AuthIntegrationTest {
             .andExpect(jsonPath("$.user.name").value("Carlos Mendes"))
             .andExpect(jsonPath("$.user.role").value("passenger"))
             .andExpect(jsonPath("$.user.createdAt").isNotEmpty())
-            .andExpect(jsonPath("$.token").isString())
             .andExpect(jsonPath("$.token").isNotEmpty())
+            .andExpect(jsonPath("$.token").isString())
             
             // Security Assertion: Ensure password/hash is NEVER leaked in the response
             .andExpect(jsonPath("$.password").doesNotExist())
