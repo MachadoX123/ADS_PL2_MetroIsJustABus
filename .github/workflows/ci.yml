@@ -1,0 +1,306 @@
+name: CI — Build, Test & Quality Gate
+
+# RP-012: Automated building and testing
+# RP-013: Automated quality checks
+# RP-009: Automated code quality and static analysis
+# RP-005: Automated unit tests
+# RP-006: Automated integration tests
+# RP-014: Versioned deployable artifacts (Docker images tagged with git SHA)
+# RP-018: Traceability between source-code versions and generated artifacts
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ${{ github.repository }}
+  # Git SHA used for image tagging — ensures code↔artifact↔deploy traceability (RP-018)
+  IMAGE_TAG: ${{ github.sha }}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ─── Detect changed services ────────────────────────────────────────────
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+      core: ${{ steps.filter.outputs.core }}
+      ticketing: ${{ steps.filter.outputs.ticketing }}
+      notifications: ${{ steps.filter.outputs.notifications }}
+      disruptions: ${{ steps.filter.outputs.disruptions }}
+      infra: ${{ steps.filter.outputs.infra }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            frontend:
+              - 'DEV/frontend/**'
+              - 'package.json'
+              - 'package-lock.json'
+            core:
+              - 'DEV/services/core/**'
+            ticketing:
+              - 'DEV/services/ticketing/**'
+            notifications:
+              - 'DEV/services/notifications/**'
+            disruptions:
+              - 'DEV/services/disruptions/**'
+            infra:
+              - 'docker/**'
+              - 'docker-compose*.yml'
+              - '.github/workflows/**'
+
+  # ─── Frontend: Lint + Unit Tests + Build ────────────────────────────────
+  frontend:
+    name: Frontend — Lint, Test & Build
+    needs: changes
+    if: ${{ needs.changes.outputs.frontend == 'true' || github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: DEV/frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: DEV/frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (ESLint) — RP-009 static analysis
+        run: npm run lint -- --max-warnings=0
+
+      - name: Type check (tsc) — RP-009 static analysis
+        run: npx tsc --noEmit
+
+      - name: Unit tests (Vitest) — RP-005
+        run: npm run test:unit -- --coverage
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: DEV/frontend/coverage/
+          retention-days: 7
+
+  # ─── Core Service (Java 21 / Spring Boot 3) ────────────────────────────
+  core:
+    name: Core — Build, Unit Tests & Static Analysis
+    needs: changes
+    if: ${{ needs.changes.outputs.core == 'true' || github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: DEV/services/core
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Static analysis (Checkstyle + PMD) — RP-009
+        run: mvn -B checkstyle:check pmd:check
+
+      - name: Unit tests — RP-005
+        run: mvn -B test
+
+      - name: Integration tests (Testcontainers PostgreSQL) — RP-006
+        run: mvn -B verify -Pintegration
+
+      - name: Build JAR
+        run: mvn -B package -DskipTests
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-test-results
+          path: DEV/services/core/target/surefire-reports/
+          retention-days: 7
+
+  # ─── Ticketing Service (C# .NET 8/9) ────────────────────────────────────
+  ticketing:
+    name: Ticketing — Build, Unit Tests & Static Analysis
+    needs: changes
+    if: ${{ needs.changes.outputs.ticketing == 'true' || github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: DEV/services/ticketing
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Static analysis (dotnet format + analyzers) — RP-009
+        run: dotnet format --verify-no-changes --severity warn
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Unit tests (xUnit) — RP-005
+        run: dotnet test --no-build --verbosity normal --collect:"XPlat Code Coverage"
+
+      - name: Integration tests (WebApplicationFactory + Testcontainers) — RP-006
+        run: dotnet test --filter Category=Integration --verbosity normal
+
+      - name: Build
+        run: dotnet build --no-restore -c Release
+
+      - name: Publish
+        run: dotnet publish -c Release -o ./publish --no-restore
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ticketing-test-results
+          path: DEV/services/ticketing/**/TestResults/
+          retention-days: 7
+
+  # ─── Notifications Service ──────────────────────────────────────────────
+  notifications:
+    name: Notifications — Build & Test
+    needs: changes
+    if: ${{ needs.changes.outputs.notifications == 'true' || github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: DEV/services/notifications
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Static analysis — RP-009
+        run: mvn -B checkstyle:check pmd:check
+
+      - name: Unit + Integration tests — RP-005 / RP-006
+        run: mvn -B verify
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: notifications-test-results
+          path: DEV/services/notifications/target/surefire-reports/
+          retention-days: 7
+
+  # ─── Disruptions Service (C# .NET 8/9) ─────────────────────────────────
+  disruptions:
+    name: Disruptions — Build & Test
+    needs: changes
+    if: ${{ needs.changes.outputs.disruptions == 'true' || github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: DEV/services/disruptions
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Static analysis — RP-009
+        run: dotnet format --verify-no-changes --severity warn
+
+      - name: Unit + Integration tests — RP-005 / RP-006
+        run: dotnet test --verbosity normal
+
+  # ─── Docker Build & Push (versioned artifacts, RP-014/RP-018) ───────────
+  docker-build:
+    name: Docker — Build & Push Images
+    needs: [changes, frontend, core, ticketing, notifications, disruptions]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - service: frontend
+            dockerfile: DEV/frontend/Dockerfile
+            context: DEV/frontend
+          - service: core
+            dockerfile: DEV/services/core/Dockerfile
+            context: .
+          - service: ticketing
+            dockerfile: DEV/services/ticketing/Dockerfile
+            context: DEV/services/ticketing
+          - service: notifications
+            dockerfile: DEV/services/notifications/Dockerfile
+            context: DEV/services/notifications
+          - service: disruptions
+            dockerfile: DEV/services/disruptions/Dockerfile
+            context: DEV/services/disruptions
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/${{ matrix.service }}
+          tags: |
+            type=sha,prefix=,suffix=
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+
+      - name: Build and push ${{ matrix.service }} image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            BUILD_SHA=${{ github.sha }}
+            BUILD_TIME=${{ github.event.head_commit.timestamp }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ─── Quality Gate Summary ───────────────────────────────────────────────
+  quality-gate:
+    name: Quality Gate — All Checks Passed
+    needs: [changes, frontend, core, ticketing, notifications, disruptions]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gate result
+        run: echo "All CI checks passed — ready for CD (RP-013)"

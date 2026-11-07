@@ -1,0 +1,54 @@
+# MetroIsJustABus — Dev Environment Override
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+#
+# RP-019: Separate development environment
+# RP-020: Dev environment includes self-hosted CI/CD runner
+# RP-021: Reproducible configuration
+
+services:
+  core:
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+    # Dev: mount source for hot-reload if needed; use pre-built images in CI/CD
+    restart: unless-stopped
+
+  ticketing:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+    restart: unless-stopped
+
+  notifications:
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+    restart: unless-stopped
+
+  disruptions:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+    restart: unless-stopped
+
+  postgres:
+    # Dev: expose port for local debugging
+    ports:
+      - "5432:5432"
+
+  rabbitmq:
+    # Dev: expose management UI
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  mailpit:
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  nginx:
+    ports:
+      - "80:80"
+
+  # Dev: no resource limits, verbose logging
+  payment-simulator:
+    environment:
+      FAILURE_RATE: "0.2"
+      LATENCY_MS: "500"

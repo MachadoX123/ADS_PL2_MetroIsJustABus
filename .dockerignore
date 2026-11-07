@@ -1,0 +1,23 @@
+# ─── .dockerignore ─────────────────────────────────────────────────────────
+.git
+.github
+.ai
+*.md
+node_modules
+dist
+build
+target
+bin
+obj
+*.user
+*.suo
+.vs
+.vscode
+.env
+.env.local
+*.log
+coverage
+playwright-report
+test-results
+DEP
+*.pdf
