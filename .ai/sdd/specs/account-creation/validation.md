@@ -8,8 +8,8 @@
 | Requirement / scenario | Task | Code location | Test identifier | Final result |
 |---|---|---|---|---|
 | `REQ-ACC-01`, `Scenario 1` | `TASK-ACC-01` | `DEV/services/core/src/main/resources/db/migration/V1__create_users_table.sql` | `MigrationValidationTest` | Not run |
-| `REQ-ACC-01`, `REQ-ACC-06` | `TASK-ACC-02` | `DEV/services/core/src/main/java/com/metroisjustabus/core/domain/User.java`, `UserRepository.java` | `UserRepositoryTest` | Not run |
-| `REQ-ACC-05`, `REQ-ACC-07` | `TASK-ACC-03` | `DEV/services/core/src/main/java/com/metroisjustabus/core/security/JwtTokenProvider.java` | `JwtTokenProviderTest` | Not run |
+| `REQ-ACC-01`, `REQ-ACC-06` | `TASK-ACC-02` | `DEV/services/core/src/main/java/com/metroisjustabus/core/domain/User.java`, `UserRepository.java` | `UserRepositoryTest` | Pass |
+| `REQ-ACC-05`, `REQ-ACC-07` | `TASK-ACC-03` | `DEV/services/core/src/main/java/com/metroisjustabus/core/security/JwtTokenProvider.java`, `SecurityConfig.java` | `JwtTokenProviderTest`, `PasswordEncoderTest` | Pass |
 | `REQ-ACC-01`, `REQ-ACC-04`, `REQ-ACC-07` | `TASK-ACC-04` | `DEV/services/core/src/main/java/com/metroisjustabus/core/dto/RegisterRequestDto.java`, `RegisterResponseDto.java` | `DtoValidationTest` | Not run |
 | `REQ-ACC-01`, `REQ-ACC-05`, `REQ-ACC-06`, `REQ-ACC-07`, `REQ-ACC-09` | `TASK-ACC-05` | `DEV/services/core/src/main/java/com/metroisjustabus/core/service/AuthService.java` | `AuthServiceTest` | Not run |
 | `REQ-ACC-01`, `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-06` | `DEV/services/core/src/main/java/com/metroisjustabus/core/controller/AuthController.java` | `AuthIntegrationTest#testSuccessfulPassengerRegistration` | Not run |
@@ -26,6 +26,16 @@
 
 - **Initial command:** `mvn test -Dtest=AuthIntegrationTest` (in `DEV/services/core`)  
   **Result:** Initial failing baseline established. Local execution shows Maven not in system PATH (`mvn: The term 'mvn' is not recognized`), and production classes (`RegisterRequestDto`, `User`, `UserRepository`, `AuthController`) do not yet exist in `src/main/java/`, confirming that the required registration behavior is completely absent prior to implementation. Tests are configured to run via Maven wrapper / Docker / GitHub Actions CI (`ci.yml` core job).
+
+- **Incremental verification (Part 3):** `docker run --rm -v "${PWD}/DEV/services/core:/app" -w /app maven:3.9-eclipse-temurin-21 mvn test "-Dtest=UserRepositoryTest,JwtTokenProviderTest,PasswordEncoderTest"`  
+  **Result:** 100% passing across `TASK-ACC-02` and `TASK-ACC-03` (6 tests run, 0 failures, 0 errors, BUILD SUCCESS):
+  ```text
+  [INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0 -- in com.metroisjustabus.core.domain.UserRepositoryTest
+  [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 -- in com.metroisjustabus.core.security.JwtTokenProviderTest
+  [INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 -- in com.metroisjustabus.core.security.PasswordEncoderTest
+  [INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0
+  [INFO] BUILD SUCCESS
+  ```
 
 - **Final command(s):** `<exact command(s) after implementation in Part 4>`  
   **Result:** `<actual counts/status, 100% tests passing, short output excerpt>`
