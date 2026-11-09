@@ -12,7 +12,7 @@
 ## Database
 
 - Tables plural snake_case; columns snake_case.
-- Every table: `id` (cuid), `created_at`, `updated_at`.
+- Every table: `id` (uuid), `created_at`, `updated_at`.
 - Soft delete only where the spec requires (`deleted_at`).
 - Migrations are never edited after they are applied.
 

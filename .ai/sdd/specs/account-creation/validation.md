@@ -41,6 +41,7 @@
   - Confirmed **Scenario 1 (Happy Path)** as the minimum implementation target, validating the entire vertical slice from the Nginx gateway endpoint down to the `core_db` database.
   - Aligned all code paths with the real repository structure under `DEV/services/core/`.
   - Verified routing consistency: `docker/nginx/nginx.conf` already routes `/api/v1/auth/` to `core:8080`, confirming no routing conflicts exist.
+  - **ID Generation Strategy Decision:** During review of Increment 1, human supervisor identified that using `cuid` on a `VARCHAR(32)` column adds unnecessary third-party utility dependencies, whereas PostgreSQL 16 (`gen_random_uuid()`) and Java/JPA (`UUID`, `@GeneratedValue(strategy = GenerationType.UUID)`) provide native, type-safe, and higher-performance UUID support. Migrated user ID schema and entity identifier to `UUID` across conventions, migrations, and JPA models.
 - **Artifact refinements, if any:**  
   Updated code locations in `validation.md` to match the exact paths in `DEV/services/core/`.
 
