@@ -12,7 +12,7 @@
 | `REQ-ACC-05`, `REQ-ACC-07` | `TASK-ACC-03` | `DEV/services/core/src/main/java/com/metroisjustabus/core/security/JwtTokenProvider.java`, `SecurityConfig.java` | `JwtTokenProviderTest`, `PasswordEncoderTest` | Pass |
 | `REQ-ACC-01`, `REQ-ACC-03`, `REQ-ACC-04`, `REQ-ACC-07` | `TASK-ACC-04` | `DEV/services/core/src/main/java/com/metroisjustabus/core/dto/RegisterRequestDto.java`, `RegisterResponseDto.java`, `GlobalExceptionHandler.java` | `RegisterRequestDtoTest`, `GlobalExceptionHandlerTest` | Pass |
 | `REQ-ACC-01`, `REQ-ACC-02`, `REQ-ACC-05`, `REQ-ACC-06`, `REQ-ACC-07`, `REQ-ACC-09` | `TASK-ACC-05` | `DEV/services/core/src/main/java/com/metroisjustabus/core/service/AuthService.java` | `AuthServiceTest` | Pass |
-| `REQ-ACC-01`, `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-06` | `DEV/services/core/src/main/java/com/metroisjustabus/core/controller/AuthController.java` | `AuthIntegrationTest#testSuccessfulPassengerRegistration` | Not run |
+| `REQ-ACC-01`, `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-06` | `DEV/services/core/src/main/java/com/metroisjustabus/core/controller/AuthController.java` | `AuthControllerTest` | Pass |
 | `REQ-ACC-01`, `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `testSuccessfulPassengerRegistration` | Not run |
 
 ---
@@ -51,6 +51,14 @@
   ```text
   [INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 -- in com.metroisjustabus.core.service.AuthServiceTest
   [INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+  [INFO] BUILD SUCCESS
+  ```
+
+- **Incremental verification (TASK-ACC-06):** `docker run --rm -v "${PWD}/DEV/services/core:/app" -w /app maven:3.9-eclipse-temurin-21 mvn test "-Dtest=AuthControllerTest"`  
+  **Result:** 100% passing across `TASK-ACC-06` (2 tests run, 0 failures, 0 errors, BUILD SUCCESS):
+  ```text
+  [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 -- in com.metroisjustabus.core.controller.AuthControllerTest
+  [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
   [INFO] BUILD SUCCESS
   ```
 
