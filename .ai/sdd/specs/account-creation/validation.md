@@ -10,7 +10,7 @@
 | `REQ-ACC-01`, `Scenario 1` | `TASK-ACC-01` | `DEV/services/core/src/main/resources/db/migration/V1__create_users_table.sql` | `MigrationValidationTest` | Not run |
 | `REQ-ACC-01`, `REQ-ACC-06` | `TASK-ACC-02` | `DEV/services/core/src/main/java/com/metroisjustabus/core/domain/User.java`, `UserRepository.java` | `UserRepositoryTest` | Pass |
 | `REQ-ACC-05`, `REQ-ACC-07` | `TASK-ACC-03` | `DEV/services/core/src/main/java/com/metroisjustabus/core/security/JwtTokenProvider.java`, `SecurityConfig.java` | `JwtTokenProviderTest`, `PasswordEncoderTest` | Pass |
-| `REQ-ACC-01`, `REQ-ACC-04`, `REQ-ACC-07` | `TASK-ACC-04` | `DEV/services/core/src/main/java/com/metroisjustabus/core/dto/RegisterRequestDto.java`, `RegisterResponseDto.java` | `DtoValidationTest` | Not run |
+| `REQ-ACC-01`, `REQ-ACC-03`, `REQ-ACC-04`, `REQ-ACC-07` | `TASK-ACC-04` | `DEV/services/core/src/main/java/com/metroisjustabus/core/dto/RegisterRequestDto.java`, `RegisterResponseDto.java`, `GlobalExceptionHandler.java` | `RegisterRequestDtoTest`, `GlobalExceptionHandlerTest` | Pass |
 | `REQ-ACC-01`, `REQ-ACC-05`, `REQ-ACC-06`, `REQ-ACC-07`, `REQ-ACC-09` | `TASK-ACC-05` | `DEV/services/core/src/main/java/com/metroisjustabus/core/service/AuthService.java` | `AuthServiceTest` | Not run |
 | `REQ-ACC-01`, `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-06` | `DEV/services/core/src/main/java/com/metroisjustabus/core/controller/AuthController.java` | `AuthIntegrationTest#testSuccessfulPassengerRegistration` | Not run |
 | `REQ-ACC-01`, `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `testSuccessfulPassengerRegistration` | Not run |
@@ -37,6 +37,15 @@
   [INFO] BUILD SUCCESS
   ```
 
+- **Incremental verification (TASK-ACC-04):** `docker run --rm -v "${PWD}/DEV/services/core:/app" -w /app maven:3.9-eclipse-temurin-21 mvn test "-Dtest=RegisterRequestDtoTest,GlobalExceptionHandlerTest"`  
+  **Result:** 100% passing across `TASK-ACC-04` (11 tests run, 0 failures, 0 errors, BUILD SUCCESS):
+  ```text
+  [INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0 -- in com.metroisjustabus.core.dto.RegisterRequestDtoTest
+  [INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0 -- in com.metroisjustabus.core.exception.GlobalExceptionHandlerTest
+  [INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0
+  [INFO] BUILD SUCCESS
+  ```
+
 - **Final command(s):** `<exact command(s) after implementation in Part 4>`  
   **Result:** `<actual counts/status, 100% tests passing, short output excerpt>`
 
@@ -52,8 +61,10 @@
   - Aligned all code paths with the real repository structure under `DEV/services/core/`.
   - Verified routing consistency: `docker/nginx/nginx.conf` already routes `/api/v1/auth/` to `core:8080`, confirming no routing conflicts exist.
   - **ID Generation Strategy Decision:** During review of Increment 1, human supervisor identified that using `cuid` on a `VARCHAR(32)` column adds unnecessary third-party utility dependencies, whereas PostgreSQL 16 (`gen_random_uuid()`) and Java/JPA (`UUID`, `@GeneratedValue(strategy = GenerationType.UUID)`) provide native, type-safe, and higher-performance UUID support. Migrated user ID schema and entity identifier to `UUID` across conventions, migrations, and JPA models.
+  - **Password Upper Bound & Optional Name Decision:** During review of TASK-ACC-04, human supervisor identified that lacking an upper bound on password length creates a DoS vulnerability against BCrypt (which only hashes up to 72 bytes). Decided to add a maximum limit of 128 characters to password validation (@Size(min = 8, max = 128)) while keeping the name field optional with @Size(max = 100) to allow null/empty submissions without forcing an artificial minimum.
 - **Artifact refinements, if any:**  
-  Updated code locations in `validation.md` to match the exact paths in `DEV/services/core/`.
+  - Updated code locations in `validation.md` to match the exact paths in `DEV/services/core/`.
+  - **Test Fault Correction in `AuthIntegrationTest.java` (Line 92):** Following the justified architectural migration of the user identifier from CUID (`String`) to native `UUID`, AssertJ failed compilation on `.isNotBlank()` (which only applies to `CharSequence`). Diagnosed as a *Test fault* under PL7 Part 4 diagnosis rules. Refined assertion from `assertThat(savedUser.getId()).isNotBlank()` to `assertThat(savedUser.getId()).isNotNull();`, preserving the semantic verification of identifier persistence without weakening any acceptance criteria.
 
 ---
 
