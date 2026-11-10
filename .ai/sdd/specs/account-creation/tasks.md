@@ -90,7 +90,7 @@ flowchart TD
 - **Actionable Description:**
   1. Configure `PasswordEncoder` bean using `BCryptPasswordEncoder(12)`.
   2. Implement `JwtTokenProvider` generating signed JWT tokens with HMAC-SHA256 (`JWT_SECRET`).
-  3. Include standard claims: `sub` (user id cuid), `role` (`passenger`), `iat`, and `exp` set strictly to **24 hours**.
+  3. Include standard claims: `sub` (user id uuid), `role` (`passenger`), `iat`, and `exp` set strictly to **24 hours**.
   4. Configure Spring Security filter chain to permit unauthenticated access to `POST /api/v1/auth/register` and public timetable endpoints (`GET /api/v1/lines`).
 - **Verifiable Completion Condition:**  
   Unit tests verify password matching with BCrypt and that generated JWT tokens decode correctly with expected claims and 24-hour expiration.

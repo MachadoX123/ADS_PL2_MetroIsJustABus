@@ -89,7 +89,7 @@ class AuthIntegrationTest {
         assertThat(savedUserOpt).isPresent();
 
         User savedUser = savedUserOpt.get();
-        assertThat(savedUser.getId()).isNotBlank();
+        assertThat(savedUser.getId()).isNotNull();
         assertThat(savedUser.getEmail()).isEqualTo("carlos.mendes@example.com");
         assertThat(savedUser.getName()).isEqualTo("Carlos Mendes");
         assertThat(savedUser.getRole()).isEqualTo("passenger");
