@@ -38,11 +38,11 @@ Ticket catalogue, purchase flows with compensatory Sagas, ticket state machine (
 - MassTransit State Machine Sagas with automatic compensation integrate with the simulated Payment Gateway (injected timeouts/failures handled via `Idempotency-Key`).
 - Isolated: validation keeps working if other services degrade. Emits `validation.accepted` to RabbitMQ → eventual occupancy update in Core.
 
-#### 3. Notifications Service — Java (Spring Boot 3) or C# Worker
+#### 3. Notifications Service — Java (Spring Boot 3)
 
 Passenger subscriptions (lines/stops/planned trips), preferences, affected-passenger determination, multi-channel delivery (in-app feed + simulated email via Mailpit).
 
-- Spring Boot 3.3+ (Spring AMQP + Spring Mail) or C# Worker (.NET 8/9 + MassTransit) · JPA or EF Core + PostgreSQL · RabbitMQ consumer with DLQ
+- Spring Boot 3.3+ (Spring AMQP + Spring Mail) · JPA or EF Core + PostgreSQL · RabbitMQ consumer with DLQ
 - Independent application boundary (assignment requirement). Consumes disruption/schedule events async — never blocks timetable browsing or ticketing (RNF-004).
 - Dedup by `(event, passenger, channel)`, retry backoff, dead letters → DLQ (RF-047).
 

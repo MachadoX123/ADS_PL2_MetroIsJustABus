@@ -69,8 +69,8 @@ services:
   core:
     image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-machadox123/ads_pl2_metroisjustabus}/core:${IMAGE_TAG:-latest}
     build:
-      context: .
-      dockerfile: DEV/services/core/Dockerfile
+      context: DEV/services/core
+      dockerfile: Dockerfile
     container_name: mjb-core
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
