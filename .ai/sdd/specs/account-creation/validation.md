@@ -13,7 +13,7 @@
 | `REQ-ACC-01`, `REQ-ACC-03`, `REQ-ACC-04`, `REQ-ACC-07` | `TASK-ACC-04` | `DEV/services/core/src/main/java/com/metroisjustabus/core/dto/RegisterRequestDto.java`, `RegisterResponseDto.java`, `GlobalExceptionHandler.java` | `RegisterRequestDtoTest`, `GlobalExceptionHandlerTest` | Pass |
 | `REQ-ACC-01`, `REQ-ACC-02`, `REQ-ACC-05`, `REQ-ACC-06`, `REQ-ACC-07`, `REQ-ACC-09` | `TASK-ACC-05` | `DEV/services/core/src/main/java/com/metroisjustabus/core/service/AuthService.java` | `AuthServiceTest` | Pass |
 | `REQ-ACC-01`, `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-06` | `DEV/services/core/src/main/java/com/metroisjustabus/core/controller/AuthController.java` | `AuthControllerTest` | Pass |
-| `REQ-ACC-01`, `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `testSuccessfulPassengerRegistration` | Not run |
+| `REQ-ACC-01`, `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `testSuccessfulPassengerRegistration` | Pass |
 
 ---
 
@@ -62,8 +62,24 @@
   [INFO] BUILD SUCCESS
   ```
 
-- **Final command(s):** `<exact command(s) after implementation in Part 4>`  
-  **Result:** `<actual counts/status, 100% tests passing, short output excerpt>`
+- **Final command(s):** `docker run --rm -v "${PWD}/DEV/services/core:/app" -w /app maven:3.9-eclipse-temurin-21 mvn test "-Dtest=AuthIntegrationTest"`  
+  **Result:** 100% passing across the end-to-end slice (`TASK-ACC-07`: `AuthIntegrationTest`): 1 test run, 0 failures, 0 errors, time elapsed 25.42 s, BUILD SUCCESS:
+  ```text
+  [INFO] Running com.metroisjustabus.core.auth.AuthIntegrationTest
+  2026-11-10T20:52:26.715Z  INFO 142 --- [core-service-test] [           main] c.m.core.auth.AuthIntegrationTest        : Started AuthIntegrationTest in 18.689 seconds (process running for 22.047)
+  [INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 25.42 s -- in com.metroisjustabus.core.auth.AuthIntegrationTest
+  [INFO] 
+  [INFO] Results:
+  [INFO] 
+  [INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+  [INFO] 
+  [INFO] ------------------------------------------------------------------------
+  [INFO] BUILD SUCCESS
+  [INFO] ------------------------------------------------------------------------
+  [INFO] Total time:  01:05 min
+  [INFO] Finished at: 2026-11-10T20:52:31Z
+  [INFO] ------------------------------------------------------------------------
+  ```
 
 ---
 
@@ -86,5 +102,5 @@
 
 ## Limitations and reflection
 
-- **Remaining work:** Negative scenarios (`Scenario 2` duplicate email, `Scenario 3` weak password, `Scenario 4` invalid format), frontend UI in `DEV/frontend`, and system-level Playwright tests remain as subsequent increments after Scenario 1 is verified.
-- **Reflection:** Aligning with the newly created CI/CD pipelines (`.github/workflows/ci.yml`) and container definitions ensures that our executable tests will run seamlessly in both local environments and automated pipelines.
+- **Remaining work:** Negative scenarios (`Scenario 2` duplicate email, `Scenario 3` weak password, `Scenario 4` invalid format), frontend state management and registration UI (`TASK-ACC-08` and `TASK-ACC-09` in `DEV/frontend`), and end-to-end browser acceptance tests with Playwright (`TASK-ACC-10`) remain to be integrated as subsequent increments following this validated backend vertical slice.
+- **Reflection:** The rigorous specification developed in PL6 (explicit REST contracts, Gherkin acceptance criteria, and task decomposition) directly constrained the AI assistant to produce focused, contract-compliant components without hallucinated business rules or scope bloat. Nonetheless, continuous human oversight was essential to enforce critical architectural and security standards that the initial prompt alone did not guarantee: replacing third-party CUID dependencies with native PostgreSQL 16 UUIDs, imposing a 128-character password upper bound to prevent BCrypt DoS attacks, and diagnosing a test compilation fault to align AssertJ matchers with the updated domain entity.
