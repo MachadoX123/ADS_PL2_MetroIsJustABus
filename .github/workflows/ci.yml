@@ -126,7 +126,7 @@ jobs:
           path: DEV/services/core/target/surefire-reports/
           retention-days: 7
 
-  # ─── Ticketing Service (C# .NET 8) ─────────────────────────────────────
+  # ─── Ticketing Service (Java 21 / Spring Boot 3) ────────────────────────
   ticketing:
     name: Ticketing — Build & Test
     needs: changes
@@ -138,31 +138,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-java@v4
         with:
-          dotnet-version: '8.0.x'
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
 
-      - name: Restore dependencies
-        run: dotnet restore Ticketing.sln
-
-      - name: Build — RP-012
-        run: dotnet build Ticketing.sln --no-restore -c Release
-
-      - name: Static analysis (dotnet format) — RP-009 (non-blocking in stub phase)
-        run: dotnet format Ticketing.sln --verify-no-changes --severity warn || echo "::warning::Format issues (non-blocking)"
-
-      - name: Unit tests (xUnit) — RP-005
-        run: dotnet test Ticketing.sln --no-build -c Release --verbosity normal
-
-      - name: Publish — RP-012
-        run: dotnet publish Ticketing.csproj -c Release -o ./publish --no-restore
+      - name: Build + tests — RP-005 / RP-006 / RP-012
+        run: mvn -B verify
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ticketing-test-results
-          path: DEV/services/ticketing/**/TestResults/
+          path: DEV/services/ticketing/target/surefire-reports/
           retention-days: 7
 
   # ─── Notifications Service (Java 21 / Spring Boot 3) ───────────────────
@@ -197,7 +187,7 @@ jobs:
           path: DEV/services/notifications/target/surefire-reports/
           retention-days: 7
 
-  # ─── Disruptions Service (C# .NET 8) ────────────────────────────────────
+  # ─── Disruptions Service (Java 21 / Spring Boot 3) ──────────────────────
   disruptions:
     name: Disruptions — Build & Test
     needs: changes
@@ -209,21 +199,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-java@v4
         with:
-          dotnet-version: '8.0.x'
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
 
-      - name: Restore dependencies
-        run: dotnet restore Disruptions.sln
+      - name: Build + tests — RP-005 / RP-006 / RP-012
+        run: mvn -B verify
 
-      - name: Build — RP-012
-        run: dotnet build Disruptions.sln --no-restore -c Release
-
-      - name: Static analysis — RP-009 (non-blocking in stub phase)
-        run: dotnet format Disruptions.sln --verify-no-changes --severity warn || echo "::warning::Format issues (non-blocking)"
-
-      - name: Unit tests — RP-005
-        run: dotnet test Disruptions.sln --no-build -c Release --verbosity normal
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: disruptions-test-results
+          path: DEV/services/disruptions/target/surefire-reports/
+          retention-days: 7
 
   # ─── Docker Build & Push (versioned artifacts, RP-014/RP-018) ───────────
   docker-build:
