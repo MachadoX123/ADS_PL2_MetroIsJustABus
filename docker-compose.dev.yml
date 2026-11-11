@@ -22,11 +22,6 @@ services:
       SPRING_PROFILES_ACTIVE: dev
     restart: unless-stopped
 
-  disruptions:
-    environment:
-      SPRING_PROFILES_ACTIVE: dev
-    restart: unless-stopped
-
   postgres:
     # Dev: expose port for local debugging
     ports:

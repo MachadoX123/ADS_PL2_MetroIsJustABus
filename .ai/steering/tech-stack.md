@@ -44,15 +44,6 @@ Passenger subscriptions (lines/stops/planned trips), preferences, affected-passe
 - Spring Boot 3.3+ (Spring AMQP + Spring Mail) + JPA + PostgreSQL · RabbitMQ consumer with DLQ
 - Independent application boundary (assignment requirement). Consumes disruption/schedule events async — never blocks timetable browsing or ticketing (RNF-004).
 - Dedup by `(event, passenger, channel)`, retry backoff, dead letters → DLQ (RF-047).
-
-#### 4. Disruptions Service — Java (Spring Boot 3)
-
-Record, calculate impact, manage lifecycle of delays/cancellations/diversions across lines, stops, trips, or operational periods.
-
-- Spring Boot Web + Spring Data JPA + PostgreSQL · RabbitMQ producer with Transactional Outbox
-- Separates volatile ephemeral changes from stable timetables → disruption updates don't degrade network lookups. Graceful degradation: if down, passengers still see scheduled timetables with a fallback notice.
-- Publishes `disruption.created` / `disruption.updated` / `disruption.resolved` → consumed by Notifications.
-
 ---
 
 ### Versions
@@ -70,7 +61,7 @@ Record, calculate impact, manage lifecycle of delays/cancellations/diversions ac
 ### Architectural Decisions
 
 1. **All-Java backend:** uniform Java 21 / Spring Boot 3 stack across all services — single build tool (Maven), shared conventions, no context-switching between ecosystems.
-2. **Database-per-Service on one Postgres 16 container:** isolated logical DBs — `core_db`, `ticketing_db`, `notifications_db`, `disruptions_db`.
+2. **Database-per-Service on one Postgres 16 container:** isolated logical DBs — `core_db`, `ticketing_db`, `notifications_db`.
 3. **Transactional Outbox + Idempotency:** event-emitting writes go to a local `outbox` table in the same ACID transaction; critical write endpoints enforce `Idempotency-Key` headers.
 4. **Eventual consistency for occupancy:** validations emit `validation.accepted` to RabbitMQ; Core consumes async — no cross-service sync updates.
 5. **API Gateway (Nginx):** unified reverse proxy serves the React frontend and routes `/api/v1/{service}` → respective microservices; eliminates CORS, unifies SSL/auth boundary.

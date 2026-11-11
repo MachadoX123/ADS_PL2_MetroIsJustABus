@@ -23,7 +23,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-mjb}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mjb_dev_password}
       POSTGRES_DB: ${POSTGRES_DB:-mjb}
-      POSTGRES_MULTIPLE_DATABASES: core_db,ticketing_db,notifications_db,disruptions_db
+      POSTGRES_MULTIPLE_DATABASES: core_db,ticketing_db,notifications_db
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/postgres/init-multi-db.sh:/docker-entrypoint-initdb.d/init-multi-db.sh:ro
@@ -175,40 +175,6 @@ services:
     expose:
       - "8080"
 
-  disruptions:
-    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-machadox123/ads_pl2_metroisjustabus}/disruptions:${IMAGE_TAG:-latest}
-    build:
-      context: DEV/services/disruptions
-      dockerfile: Dockerfile
-    container_name: mjb-disruptions
-    environment:
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: disruptions_db
-      DB_USER: ${POSTGRES_USER:-mjb}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-mjb_dev_password}
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: 5672
-      RABBITMQ_USER: ${RABBITMQ_USER:-mjb}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-mjb_dev_password}
-      SERVER_PORT: 8080
-    depends_on:
-      postgres:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/api/v1/disruptions/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 20s
-    networks:
-      - mjb-network
-    expose:
-      - "8080"
-
   frontend:
     image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-machadox123/ads_pl2_metroisjustabus}/frontend:${IMAGE_TAG:-latest}
     build:
@@ -231,7 +197,6 @@ services:
       - core
       - ticketing
       - notifications
-      - disruptions
       - frontend
     networks:
       - mjb-network

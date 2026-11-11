@@ -63,7 +63,7 @@ jobs:
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
           COMPOSE="docker compose -f ${{ env.COMPOSE_FILE }}"
           # Rolling update: bring up each service individually
-          for svc in postgres rabbitmq core ticketing notifications disruptions frontend nginx; do
+          for svc in postgres rabbitmq core ticketing notifications frontend nginx; do
             echo "=== Rolling update: $svc ==="
             $COMPOSE up -d --no-deps "$svc" || { echo "FAILED: $svc"; exit 1; }
             sleep 3
@@ -80,7 +80,7 @@ jobs:
           COMPOSE="docker compose -f ${{ env.COMPOSE_FILE }}"
           $COMPOSE ps --format json | jq -r '.[] | "\(.Name) \(.State) \(.Health)"'
           # Verify each service's /health endpoint via nginx gateway
-          for svc in core ticketing notifications disruptions; do
+          for svc in core ticketing notifications; do
             echo "Checking /api/v1/$svc/health ..."
             curl -sf "http://localhost/api/v1/$svc/health" || { echo "HEALTH FAIL: $svc"; exit 1; }
           done
@@ -141,7 +141,6 @@ jobs:
           curl -sf http://localhost/api/v1/core/health && echo " [core OK]"
           curl -sf http://localhost/api/v1/ticketing/health && echo " [ticketing OK]"
           curl -sf http://localhost/api/v1/notifications/health && echo " [notifications OK]"
-          curl -sf http://localhost/api/v1/disruptions/health && echo " [disruptions OK]"
           # Verify RabbitMQ connectivity
           curl -sf http://localhost/api/v1/core/health/ready && echo " [core ready]"
 

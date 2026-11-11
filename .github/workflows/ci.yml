@@ -33,7 +33,6 @@ jobs:
       core: ${{ steps.filter.outputs.core }}
       ticketing: ${{ steps.filter.outputs.ticketing }}
       notifications: ${{ steps.filter.outputs.notifications }}
-      disruptions: ${{ steps.filter.outputs.disruptions }}
       infra: ${{ steps.filter.outputs.infra }}
     steps:
       - uses: actions/checkout@v4
@@ -51,8 +50,6 @@ jobs:
               - 'DEV/services/ticketing/**'
             notifications:
               - 'DEV/services/notifications/**'
-            disruptions:
-              - 'DEV/services/disruptions/**'
             infra:
               - 'docker/**'
               - 'docker-compose*.yml'
@@ -187,39 +184,10 @@ jobs:
           path: DEV/services/notifications/target/surefire-reports/
           retention-days: 7
 
-  # ─── Disruptions Service (Java 21 / Spring Boot 3) ──────────────────────
-  disruptions:
-    name: Disruptions — Build & Test
-    needs: changes
-    if: ${{ needs.changes.outputs.disruptions == 'true' }}
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: DEV/services/disruptions
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-          cache: 'maven'
-
-      - name: Build + tests — RP-005 / RP-006 / RP-012
-        run: mvn -B verify
-
-      - name: Upload test results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: disruptions-test-results
-          path: DEV/services/disruptions/target/surefire-reports/
-          retention-days: 7
-
   # ─── Docker Build & Push (versioned artifacts, RP-014/RP-018) ───────────
   docker-build:
     name: Docker — Build & Push Images
-    needs: [changes, core, ticketing, notifications, disruptions]
+    needs: [changes, core, ticketing, notifications]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -237,9 +205,6 @@ jobs:
           - service: notifications
             dockerfile: DEV/services/notifications/Dockerfile
             context: DEV/services/notifications
-          - service: disruptions
-            dockerfile: DEV/services/disruptions/Dockerfile
-            context: DEV/services/disruptions
     steps:
       - uses: actions/checkout@v4
 
@@ -275,7 +240,7 @@ jobs:
   # ─── Quality Gate Summary ───────────────────────────────────────────────
   quality-gate:
     name: Quality Gate — All Checks Passed
-    needs: [changes, core, ticketing, notifications, disruptions]
+    needs: [changes, core, ticketing, notifications]
     if: always()
     runs-on: ubuntu-latest
     steps:
