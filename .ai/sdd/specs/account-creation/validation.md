@@ -5,6 +5,7 @@
 **Selected complete scenario(s):**
 - **Scenario 1 — Successful passenger account registration (Happy Path):** An unauthenticated visitor submits valid registration data (`email`, `password` >= 8 characters, and `name`), receiving an HTTP `201 Created` response containing the user profile (`id`, `email`, `name`, `role: passenger`, without password hash) and a signed 24h JWT authentication token.
 - **Scenario 2 — Registration rejected due to duplicate email:** A visitor attempts to register with an already registered email (testing case-insensitivity and leading/trailing whitespace normalization), receiving an HTTP `409 Conflict` response with error code `EMAIL_ALREADY_EXISTS`, ensuring no second user is created and the original account remains intact.
+- **Scenario 3 — Registration rejected due to short password:** A visitor supplies a password with fewer than 8 characters, receiving an HTTP `400 Bad Request` response with error code `VALIDATION_ERROR`, ensuring no user record is created in the database.
 
 | Requirement / scenario | Task | Code location | Test identifier | Final result |
 |---|---|---|---|---|
@@ -18,6 +19,8 @@
 | `REQ-ACC-01`, `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `testSuccessfulPassengerRegistration` | Pass |
 | `REQ-ACC-02`, `REQ-ACC-09`, `Scenario 2` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `testDuplicateEmailRegistration_RejectsWithConflict409` | Pass |
 | `REQ-ACC-02`, `REQ-ACC-09`, `Scenario 2` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `testDuplicateEmailWithWhitespaceNormalization_RejectsWithConflict409` | Pass |
+| `REQ-ACC-04`, `Scenario 3` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `testShortPasswordRegistration_RejectsWithBadRequest400` | Pass |
+| `REQ-ACC-04`, `Scenario 3` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `testLongPasswordRegistration_RejectsWithBadRequest400` | Pass |
 
 ---
 
@@ -121,6 +124,25 @@
   [INFO] ------------------------------------------------------------------------
   [INFO] Total time:  53.209 s
   [INFO] Finished at: 2026-11-11T12:51:05Z
+  [INFO] ------------------------------------------------------------------------
+  ```
+
+- **Scenario 3 Verification (Password Boundaries Execution):** `docker run --rm -v "${PWD}/DEV/services/core:/app" -w /app maven:3.9-eclipse-temurin-21 mvn test "-Dtest=AuthIntegrationTest"`  
+  **Result:** 100% passing across all 5 integration tests (Scenario 1 Happy Path, Scenario 2 Duplicate Email Primary & Normalization, Scenario 3 Short Password & Long Password): 5 tests run, 0 failures, 0 errors, time elapsed 27.80 s, BUILD SUCCESS:
+  ```text
+  [INFO] Running com.metroisjustabus.core.auth.AuthIntegrationTest
+  2026-11-11T13:49:11.947Z  INFO 142 --- [core-service-test] [           main] c.m.core.auth.AuthIntegrationTest        : Started AuthIntegrationTest in 18.501 seconds (process running for 21.58)
+  [INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 27.80 s -- in com.metroisjustabus.core.auth.AuthIntegrationTest
+  [INFO] 
+  [INFO] Results:
+  [INFO] 
+  [INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+  [INFO] 
+  [INFO] ------------------------------------------------------------------------
+  [INFO] BUILD SUCCESS
+  [INFO] ------------------------------------------------------------------------
+  [INFO] Total time:  55.140 s
+  [INFO] Finished at: 2026-11-11T13:49:19Z
   [INFO] ------------------------------------------------------------------------
   ```
 

@@ -154,9 +154,10 @@ class AuthIntegrationTest {
     @DisplayName("Scenario 2 (Edge Case): Registration with whitespace-padded email is normalized and rejected as duplicate")
     void testDuplicateEmailWithWhitespaceNormalization_RejectsWithConflict409() throws Exception {
         // 1. Arrange: Existing user
+        String originalPassword = "Password123";
         userRepository.save(new User(
             "carlos.mendes@example.com",
-            passwordEncoder.encode("Password123"),
+            passwordEncoder.encode(originalPassword),
             "Carlos Mendes",
             "passenger"
         ));
@@ -172,11 +173,82 @@ class AuthIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(whitespaceEmailPayload)))
             
-            // 3. Assert: Normalized email triggers 409 Conflict
+            // 3. Assert - Observable HTTP Outcomes (REQ-ACC-02, REQ-ACC-09 & conventions.md)
             .andExpect(status().isConflict())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
             .andExpect(jsonPath("$.error.code").value("EMAIL_ALREADY_EXISTS"))
-            .andExpect(jsonPath("$.error.message").value("An account with this email address already exists."));
+            .andExpect(jsonPath("$.error.message").value("An account with this email address already exists."))
 
+            // Security Assertion: Ensure no tokens or credentials leak in conflict error
+            .andExpect(jsonPath("$.token").doesNotExist())
+            .andExpect(jsonPath("$.password").doesNotExist())
+            .andExpect(jsonPath("$.passwordHash").doesNotExist())
+            .andExpect(jsonPath("$.user").doesNotExist());
+
+        // 4. Assert - Database Side Effects (State must remain strictly unchanged)
         assertThat(userRepository.count()).isEqualTo(1);
+
+        User persistedOriginalUser = userRepository.findByEmailIgnoreCase("carlos.mendes@example.com").orElseThrow();
+        assertThat(persistedOriginalUser.getName()).isEqualTo("Carlos Mendes");
+        // Verify original password hash was NOT overwritten by the rejected attempt
+        assertThat(passwordEncoder.matches(originalPassword, persistedOriginalUser.getPasswordHash())).isTrue();
+        assertThat(passwordEncoder.matches("AnotherPassword789", persistedOriginalUser.getPasswordHash())).isFalse();
+    }
+
+    @Test
+    @DisplayName("Scenario 3: Registration rejected due to short password (< 8 characters)")
+    void testShortPasswordRegistration_RejectsWithBadRequest400() throws Exception {
+        // 1. Arrange: Valid email but password with fewer than 8 characters (5 characters)
+        RegisterRequestDto shortPasswordPayload = new RegisterRequestDto(
+            "novo@example.com",
+            "short",
+            "Novo Utilizador"
+        );
+
+        // 2. Act: Send registration request
+        mockMvc.perform(post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(shortPasswordPayload)))
+
+            // 3. Assert: Observable HTTP Outcomes (REQ-ACC-04 & conventions.md)
+            .andExpect(status().isBadRequest())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.error.message").value("Password must be between 8 and 128 characters long"))
+            .andExpect(jsonPath("$.token").doesNotExist())
+            .andExpect(jsonPath("$.user").doesNotExist());
+
+        // 4. Assert: Database State (Zero records created)
+        assertThat(userRepository.count()).isZero();
+        assertThat(userRepository.findByEmailIgnoreCase("novo@example.com")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Scenario 3 (Edge Case): Registration rejected due to password exceeding 128 characters (DoS protection)")
+    void testLongPasswordRegistration_RejectsWithBadRequest400() throws Exception {
+        // 1. Arrange: Password with 129 characters
+        String excessivelyLongPassword = "P".repeat(129);
+        RegisterRequestDto longPasswordPayload = new RegisterRequestDto(
+            "novo.long@example.com",
+            excessivelyLongPassword,
+            "Novo Utilizador"
+        );
+
+        // 2. Act: Send registration request
+        mockMvc.perform(post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(longPasswordPayload)))
+
+            // 3. Assert: Observable HTTP Outcomes (REQ-ACC-04 & conventions.md)
+            .andExpect(status().isBadRequest())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.error.message").value("Password must be between 8 and 128 characters long"))
+            .andExpect(jsonPath("$.token").doesNotExist())
+            .andExpect(jsonPath("$.user").doesNotExist());
+
+        // 4. Assert: Database State (Zero records created, specific email not persisted)
+        assertThat(userRepository.count()).isZero();
+        assertThat(userRepository.findByEmailIgnoreCase("novo.long@example.com")).isEmpty();
     }
 }
