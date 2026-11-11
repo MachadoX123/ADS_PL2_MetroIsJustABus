@@ -96,7 +96,7 @@ jobs:
           export IMAGE_PREFIX=$(echo "${{ env.IMAGE_PREFIX }}" | tr '[:upper:]' '[:lower:]')
           export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
           if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
-          $DC ps --format json | jq -r '.[] | "\(.Name) \(.State) \(.Health)"'
+          $DC ps --format json | jq -r 'if type == "array" then .[] else . end | "\(.Name) \(.State) \(.Health // "n/a")"'
           FAIL=0
           for svc in core ticketing notifications; do
             if ! curl -sf "http://localhost/api/v1/$svc/health"; then
