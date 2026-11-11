@@ -136,7 +136,7 @@ jobs:
         run: npm ci
 
       - name: Install Playwright browsers
-        run: npx playwright install -S --with-deps chromium
+        run: npx playwright install chromium
 
       - name: Run E2E system tests (Playwright) — RP-007 / RP-015
         env:
