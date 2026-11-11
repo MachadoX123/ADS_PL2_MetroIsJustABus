@@ -54,7 +54,7 @@ flowchart TD
 - **Dependencies:** None
 - **Actionable Description:**  
   Create Flyway migration file `V1__create_users_table.sql` on `core_db` defining the `users` table:
-  - `id VARCHAR(36) PRIMARY KEY` (cuid)
+  - `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`
   - `email VARCHAR(255) NOT NULL`
   - `password_hash VARCHAR(255) NOT NULL`
   - `name VARCHAR(100)`
@@ -74,7 +74,7 @@ flowchart TD
 - **Traceability:** `REQ-ACC-01`, `REQ-ACC-06`
 - **Dependencies:** `TASK-ACC-01`
 - **Actionable Description:**  
-  Implement the `User` JPA entity matching the `users` schema from `design.md` Section 2.2 (`id`, `email`, `passwordHash`, `name`, `role`, `createdAt`, `updatedAt`). Implement `UserRepository` extending `JpaRepository<User, String>` with the method:  
+  Implement the `User` JPA entity matching the `users` schema from `design.md` Section 2.2 (`id`, `email`, `passwordHash`, `name`, `role`, `createdAt`, `updatedAt`). Implement `UserRepository` extending `JpaRepository<User, UUID>` with the method:  
   `Optional<User> findByEmailIgnoreCase(String email)`.
 - **Verifiable Completion Condition:**  
   Spring Data JPA repository test (`@DataJpaTest`) persists and retrieves a `User` entity by email ignoring case.
@@ -107,10 +107,10 @@ flowchart TD
   In direct alignment with `design.md` Section 2.3 and `requirements.md` Section 4 & 5:
   1. Implement `RegisterRequestDto`:
      - `@NotBlank(message = "Email is required") @Email(message = "Invalid email address format") String email`
-     - `@NotBlank(message = "Password is required") @Size(min = 8, message = "Password must be at least 8 characters long") String password`
+     - `@NotBlank(message = "Password is required") @Size(min = 8, max = 128, message = "Password must be between 8 and 128 characters long") String password`
      - `@Size(max = 100, message = "Name must not exceed 100 characters") String name`
   2. Implement `RegisterResponseDto(UserSummaryDto user, String token)`.
-  3. Implement `UserSummaryDto(String id, String email, String name, String role, Instant createdAt)` ensuring `passwordHash` is excluded.
+  3. Implement `UserSummaryDto(UUID id, String email, String name, String role, Instant createdAt)` ensuring `passwordHash` is excluded.
   4. Implement `ApiErrorResponse(ErrorDetails error)` matching `{ "error": { "code": "...", "message": "..." } }`.
   5. Implement `@ControllerAdvice GlobalExceptionHandler`:
      - Map `MethodArgumentNotValidException` to HTTP 400 with code `VALIDATION_ERROR` (`Scenario 3` and `Scenario 4`).
@@ -131,7 +131,7 @@ flowchart TD
   1. Normalize email: `String normalizedEmail = dto.email().trim().toLowerCase();` (`REQ-ACC-09`).
   2. Check existing email: if `userRepository.findByEmailIgnoreCase(normalizedEmail).isPresent()`, throw `EmailAlreadyExistsException` (`REQ-ACC-02`).
   3. Hash password using `passwordEncoder.encode(dto.password())` (`REQ-ACC-05`).
-  4. Generate a `cuid` string for user ID.
+  4. Generate user ID via native UUID strategy.
   5. Instantiate `User` with `role = "passenger"` (ignore/disallow external role inputs) (`REQ-ACC-06`).
   6. Persist user via `userRepository.save(user)`.
   7. Generate JWT token via `jwtTokenProvider.generateToken(user)` (`REQ-ACC-07`).
@@ -163,11 +163,14 @@ flowchart TD
 - **Traceability:** `REQ-ACC-01` through `REQ-ACC-09`, `Scenario 1`, `Scenario 2`, `Scenario 3`, `Scenario 4`
 - **Dependencies:** `TASK-ACC-06`
 - **Actionable Description:**  
-  Write automated tests using `@SpringBootTest` and `MockMvc` with Testcontainers PostgreSQL:
-  1. `testSuccessfulRegistration()`: asserts HTTP 201, user profile, valid JWT, password omitted (`Scenario 1`).
-  2. `testDuplicateEmailConflict()`: registers user, then registers second user with uppercase email; asserts HTTP 409 and `EMAIL_ALREADY_EXISTS` (`Scenario 2`).
-  3. `testShortPasswordValidation()`: submits password < 8 chars; asserts HTTP 400 and `VALIDATION_ERROR` (`Scenario 3`).
-  4. `testInvalidEmailFormat()`: submits malformed email; asserts HTTP 400 and `VALIDATION_ERROR` (`Scenario 4`).
+  Write automated tests using `@SpringBootTest` and `MockMvc` with Testcontainers PostgreSQL strictly adhering to `Method_Scenario_ExpectedResult`:
+  1. `register_validPassengerRegistration_returns201Created()`: asserts HTTP 201, user profile, valid JWT, password omitted (`Scenario 1`).
+  2. `register_duplicateEmailCaseInsensitive_rejectsWithConflict409()`: registers user, then registers second user with uppercase email; asserts HTTP 409 and `EMAIL_ALREADY_EXISTS` (`Scenario 2`).
+  3. `register_duplicateEmailWithWhitespace_rejectsWithConflict409()`: asserts email with surrounding whitespace is normalized before validation and rejected with HTTP 409 (`Scenario 2`, `REQ-ACC-09`).
+  4. `register_shortPassword_rejectsWithBadRequest400()`: submits password < 8 chars; asserts HTTP 400 and `VALIDATION_ERROR` (`Scenario 3`).
+  5. `register_longPasswordExceeds128Chars_rejectsWithBadRequest400()`: submits password > 128 chars; asserts HTTP 400 and `VALIDATION_ERROR` (`Scenario 3`, DoS protection).
+  6. `register_invalidEmailFormat_rejectsWithBadRequest400()`: submits malformed email missing '@' or domain; asserts HTTP 400 and `VALIDATION_ERROR` (`Scenario 4`).
+  7. `register_missingLocalPartEmailFormat_rejectsWithBadRequest400()`: submits malformed email missing username before '@'; asserts HTTP 400 and `VALIDATION_ERROR` (`Scenario 4`).
 - **Verifiable Completion Condition:**  
   `./mvnw test` executes with 100% pass rate on auth integration tests.
 
@@ -180,11 +183,19 @@ flowchart TD
 - **Traceability:** `REQ-ACC-07`, `Scenario 1`
 - **Dependencies:** `TASK-ACC-06`
 - **Actionable Description:**
-  1. Implement Zustand store `useAuthStore` managing `token: string | null`, `user: UserSummary | null`, and `isAuthenticated: boolean`.
-  2. Implement TanStack Query mutation hook `useRegisterMutation()` calling `POST /api/v1/auth/register` via Axios/Fetch.
-  3. On success, store the JWT in `useAuthStore` (and local storage/cookies) and navigate to dashboard.
+  1. Implement Zustand store `useAuthStore` managing `token: string | null`, `user: UserSummary | null`, and `isAuthenticated: boolean` with `localStorage` persistence.
+  2. Implement typed API client `registerUser()` in `authApi.ts` calling `POST /api/v1/auth/register` with Zod validation and structured `AuthApiError` parsing.
+  3. Implement TanStack Query mutation hook `useRegisterMutation()` calling `registerUser()`, updating `useAuthStore` on success, and invoking navigation callback.
+  4. Write unit tests adhering strictly to `Method_Scenario_ExpectedResult`:
+     - `getState_initialLoadWithoutStorage_returnsUnauthenticatedDefaultState`
+     - `setAuth_validCredentials_setsAuthenticatedStateAndPersistsSession`
+     - `logout_authenticatedSession_clearsStateAndResetsToUnauthenticated`
+     - `registerUser_validPassengerPayload_returnsCreatedUserAndToken`
+     - `registerUser_conflict409ErrorEnvelope_throwsAuthApiErrorWithSpecificCode`
+     - `registerUser_validationError400Envelope_throwsAuthApiErrorWithValidationDetails`
+     - `useRegisterMutation_successfulRegistration_transitionsStoreToAuthenticatedAndInvokesNavigation`
 - **Verifiable Completion Condition:**  
-  Frontend unit test verifies state transitions from unauthenticated to authenticated upon successful mock API response.
+  `npm run test:unit` in `DEV/frontend/` passes 100% on auth store and mutation tests, verifying state transition from unauthenticated to authenticated upon successful registration.
 
 ---
 
@@ -195,29 +206,39 @@ flowchart TD
 - **Traceability:** `REQ-ACC-01`, `REQ-ACC-03`, `REQ-ACC-04`, `RNF-012`
 - **Dependencies:** `TASK-ACC-08`
 - **Actionable Description:**
-  1. Build registration view using Tailwind CSS + shadcn/ui components (`Input`, `Button`, `Alert`).
-  2. Configure React Hook Form with Zod resolver enforcing client-side validation rules.
-  3. Render inline error messages when client validation fails.
-  4. Render API error banners when the backend returns 409 (`EMAIL_ALREADY_EXISTS`) or 400.
-  5. Add loading state to the submit button during submission.
+  1. Build registration view using Tailwind CSS + shadcn/ui components (`Input`, `Button`, `Alert`, `Label`).
+  2. Configure React Hook Form with Zod resolver enforcing client-side validation rules (`registerFormSchema`).
+  3. Render inline error messages when client validation fails (`role="alert"`).
+  4. Render API error banners when the backend returns 409 (`EMAIL_ALREADY_EXISTS`) or 400 (`VALIDATION_ERROR`).
+  5. Add loading state to the submit button during submission (`disabled`, `"Creating account..."`).
+  6. Implement component unit tests strictly following `Method_Scenario_ExpectedResult`:
+     - `render_initialForm_displaysAllFormFieldsAndSubmitButton`
+     - `submit_emptyRequiredFields_displaysClientValidationErrors`
+     - `submit_passwordShorterThan8Chars_displaysInlineValidationError`
+     - `submit_invalidEmailFormat_displaysInlineValidationError`
+     - `submit_duplicateEmailApiError409_displaysConflictAlertBanner`
+     - `submit_successfulRegistration_triggersNavigationCallback`
+     - `render_unauthenticatedUser_displaysRegistrationHeaderAndForm`
+     - `render_authenticatedUser_displaysAlreadySignedInAlert`
 - **Verifiable Completion Condition:**  
-  User can navigate to `/register`, input details, observe client validation live, submit, and transition to authenticated UI state.
+  `npm run test:unit` in `DEV/frontend/` passes 100% on registration form and view component tests, verifying live client validation, API error handling, and transition to authenticated UI state.
 
 ---
 
 ### TASK-ACC-10: End-to-End Acceptance Tests (Playwright)
 
 - **Type:** Validation (System / E2E Testing)
-- **Repository Area:** `tests/e2e/auth-register.spec.ts`
+- **Status:** Completed (3/3 E2E tests passing against running containerized stack)
+- **Repository Area:** `DEV/frontend/e2e/auth-register.spec.ts`
 - **Traceability:** `REQ-ACC-01`, `REQ-ACC-08`, `Scenario 1`, `Scenario 2`, `Scenario 5`
 - **Dependencies:** `TASK-ACC-07`, `TASK-ACC-09`
 - **Actionable Description:**  
-  Implement Playwright E2E test suite running against the containerized stack:
-  1. **E2E-01:** Visitor loads `/lines` and views timetables without logging in (`REQ-ACC-08`, `Scenario 5`).
-  2. **E2E-02:** Visitor navigates to `/register`, registers with unique credentials, is redirected, and sees their name in the dashboard navbar (`REQ-ACC-01`, `Scenario 1`).
-  3. **E2E-03:** Visitor attempts to register with the same email again, asserting that the alert _"An account with this email address already exists."_ appears (`Scenario 2`).
+  Implement Playwright E2E test suite running against the containerized stack, strictly adhering to `Method_Scenario_ExpectedResult`:
+  1. `viewLines_unauthenticatedVisitor_allowsPublicAccessWithoutLogin`: visitor loads `/lines` and views public transit schedules without logging in (`REQ-ACC-08`, `Scenario 5`).
+  2. `register_validPassengerCredentials_redirectsToDashboardWithAuthenticatedSession`: visitor navigates to `/register`, inputs unique credentials, submits, redirects to `/dashboard`, and verifies persistent session (`REQ-ACC-01`, `Scenario 1`).
+  3. `register_duplicateEmailSubmission_displaysConflictAlertBanner`: visitor submits registration with an already-registered email, asserting that the alert _"An account with this email address already exists."_ appears without redirection (`REQ-ACC-02`, `Scenario 2`).
 - **Verifiable Completion Condition:**  
-  `npx playwright test auth-register.spec.ts` executes in headless browser and passes 100% in the CI/CD pipeline.
+  `npx playwright test` in `DEV/frontend/` passes 100% in headless Chromium and in the CI/CD pipeline (`cd-dev.yml` system-tests stage).
 
 ---
 

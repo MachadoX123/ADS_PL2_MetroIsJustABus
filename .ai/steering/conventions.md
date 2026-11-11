@@ -26,6 +26,7 @@ Shared (all services):
 - Async all the way; thread cancellation through (C#: `CancellationToken` on all async methods).
 - Test names: `Method_Scenario_ExpectedResult`.
 - Git: one branch per spec task → PR; conventional commits (`feat:`, `fix:`, `test:`, `chore:`).
+- Commit format: All commits must explicitly tag the working branch in the message subject (Abordagem A): `<type>(<scope>): [<branch-name>] <description>` (e.g. `feat(frontend): [1-feat-account-creation] implement registration view and form component (TASK-ACC-09)`). When applicable, secondary phase tags may follow the branch tag (e.g. `feat(core): [1-feat-account-creation][PL7] ...`).
 
 ### TypeScript / React (Vite)
 
@@ -52,6 +53,8 @@ Shared (all services):
 
 - Pyramid per component: unit → integration (API + real PostgreSQL via Testcontainers) → system/e2e (full `docker compose` stack; Playwright for UI flows, REST-level for backend flows).
 - Every Gherkin scenario in `.ai/sdd/specs/*/requirements.md` becomes an automated acceptance test.
+- Test names strictly follow `Method_Scenario_ExpectedResult` across all unit and integration tests (e.g. `register_duplicateEmail_rejectsWithConflict409`).
+- Traceability & Spec Synchronization (No Spec Drift): Test method names derived during implementation (PL7) MUST match 1:1 across test code (`*Test.java`), the `Test identifier` column of `validation.md`, and the task description in `tasks.md`. In PL6 `tasks.md`, describe integration tasks by referencing scenario IDs/goals rather than premature arbitrary method names, and update `tasks.md` immediately upon deriving the final test names in PL7.
 - Failure/recovery tests are mandatory (RP-010): payment timeout/failure → saga compensates; duplicate purchase/validation → `Idempotency-Key` rejects; consumer crash → retry → DLQ; Notifications down → rest of system unaffected (RNF-004).
 - Static analysis + coverage run on every PR (RP-009).
 - Load: validation endpoint sustains ~20 val/s peak (RNF-001).
@@ -65,3 +68,13 @@ Shared (all services):
 - Deployment strategy: rolling update per service; pipeline checks `/health` after deploy and rolls back on failure (RP-025/027).
 - Secrets via environment variables / secrets manager only — never in code or images (RNF-009).
 - Local: `docker compose up` runs the full stack (all services + PostgreSQL + RabbitMQ + Mailpit + Nginx).
+
+## AI Interaction Logging
+
+- **Obligatory Automated Logging:** Every AI assistant must record an entry at the end of each interaction turn according to the directives in `.ai/ai-log-template.md`.
+- **Log Routing (Git Merge/Rebase Anti-Conflict Rule):**
+  - **Feature-Specific Logs:** Interactions regarding requirements, design, tasks, code, tests, or validation of a specific feature MUST be logged in `.ai/sdd/specs/<feature-name>/ai-interaction-log.md`.
+  - **Global / Cross-Cutting Logs:** Repository-wide interactions (project kickoff, global architecture steering, shared CI/CD pipelines, team process guides in `PROC/`) MUST be logged in the root `.ai/ai-interaction-log.md`.
+- **Schema (5 Required Columns):**
+  `| Timestamp | Parte do SDLC | LLM e Agente Usados | Prompt Fornecido pelo Utilizador | Prompt Devolvido pelo Agente |`
+

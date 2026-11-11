@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-ssr
+playwright-report
+results.xml
+test-results
+.git
+.github
+*.local
+npm-debug.log*

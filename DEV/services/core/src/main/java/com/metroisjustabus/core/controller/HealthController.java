@@ -15,4 +15,9 @@ public class HealthController {
     public ResponseEntity<Map<String, String>> health() {
         return ResponseEntity.ok(Map.of("status", "ok", "service", "core"));
     }
+
+    @GetMapping("/health/ready")
+    public ResponseEntity<Map<String, String>> ready() {
+        return ResponseEntity.ok(Map.of("status", "ready", "service", "core"));
+    }
 }
