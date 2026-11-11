@@ -14,7 +14,7 @@ services:
 
   ticketing:
     environment:
-      ASPNETCORE_ENVIRONMENT: Development
+      SPRING_PROFILES_ACTIVE: dev
     restart: unless-stopped
 
   notifications:
@@ -24,7 +24,7 @@ services:
 
   disruptions:
     environment:
-      ASPNETCORE_ENVIRONMENT: Development
+      SPRING_PROFILES_ACTIVE: dev
     restart: unless-stopped
 
   postgres:
@@ -46,9 +46,3 @@ services:
   nginx:
     ports:
       - "80:80"
-
-  # Dev: no resource limits, verbose logging
-  payment-simulator:
-    environment:
-      FAILURE_RATE: "0.2"
-      LATENCY_MS: "500"

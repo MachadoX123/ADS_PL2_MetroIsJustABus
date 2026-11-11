@@ -1,4 +1,4 @@
-# ─── Build stage ────────────────────────────────────────────────────────────
+# Build  
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
 
@@ -10,7 +10,7 @@ RUN mvn -B dependency:go-offline || true
 COPY src ./src
 RUN mvn -B package -DskipTests
 
-# ─── Production stage ───────────────────────────────────────────────────────
+# Run 
 FROM eclipse-temurin:21-jre-alpine AS production
 
 RUN apk add --no-cache curl
@@ -18,6 +18,7 @@ RUN apk add --no-cache curl
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
 
+# Set git SHA as label to trace the build to a commit
 ARG BUILD_SHA=unknown
 LABEL org.opencontainers.image.revision="${BUILD_SHA}"
 
