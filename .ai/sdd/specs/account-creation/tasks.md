@@ -206,13 +206,22 @@ flowchart TD
 - **Traceability:** `REQ-ACC-01`, `REQ-ACC-03`, `REQ-ACC-04`, `RNF-012`
 - **Dependencies:** `TASK-ACC-08`
 - **Actionable Description:**
-  1. Build registration view using Tailwind CSS + shadcn/ui components (`Input`, `Button`, `Alert`).
-  2. Configure React Hook Form with Zod resolver enforcing client-side validation rules.
-  3. Render inline error messages when client validation fails.
-  4. Render API error banners when the backend returns 409 (`EMAIL_ALREADY_EXISTS`) or 400.
-  5. Add loading state to the submit button during submission.
+  1. Build registration view using Tailwind CSS + shadcn/ui components (`Input`, `Button`, `Alert`, `Label`).
+  2. Configure React Hook Form with Zod resolver enforcing client-side validation rules (`registerFormSchema`).
+  3. Render inline error messages when client validation fails (`role="alert"`).
+  4. Render API error banners when the backend returns 409 (`EMAIL_ALREADY_EXISTS`) or 400 (`VALIDATION_ERROR`).
+  5. Add loading state to the submit button during submission (`disabled`, `"Creating account..."`).
+  6. Implement component unit tests strictly following `Method_Scenario_ExpectedResult`:
+     - `render_initialForm_displaysAllFormFieldsAndSubmitButton`
+     - `submit_emptyRequiredFields_displaysClientValidationErrors`
+     - `submit_passwordShorterThan8Chars_displaysInlineValidationError`
+     - `submit_invalidEmailFormat_displaysInlineValidationError`
+     - `submit_duplicateEmailApiError409_displaysConflictAlertBanner`
+     - `submit_successfulRegistration_triggersNavigationCallback`
+     - `render_unauthenticatedUser_displaysRegistrationHeaderAndForm`
+     - `render_authenticatedUser_displaysAlreadySignedInAlert`
 - **Verifiable Completion Condition:**  
-  User can navigate to `/register`, input details, observe client validation live, submit, and transition to authenticated UI state.
+  `npm run test:unit` in `DEV/frontend/` passes 100% on registration form and view component tests, verifying live client validation, API error handling, and transition to authenticated UI state.
 
 ---
 

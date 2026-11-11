@@ -20,6 +20,10 @@
    - Se não tiveres o `mvn` (Maven), Java 21 ou Node.js configurados no teu PATH local do Windows, corre os testes através dos contentores Docker efémeros (ver comandos na secção final).
 4. **Sincronização Imediata contra 'Spec Drift' (Manter a Spec Viva):**
    - Se durante a implementação (PL7) tomares uma decisão arquitetural ou de segurança diferente do rascunho inicial (ex: substituir CUID por UUID nativo, impor limite máximo de 128 na password), **atualiza no mesmo instante o `design.md` e o `tasks.md`**. Não deixes a especificação desatualizada para o fim! Isto garante que a spec é uma fonte de verdade viva (*living documentation*).
+5. **Formato Oficial de Commits (Abordagem A — Identificação da Branch):**
+   - Para total rastreabilidade no histórico do Git (`git log --oneline`), todos os commits devem identificar a branch no assunto através de tag:
+     `<tipo>(<âmbito>): [<nome-da-branch>] <descrição>`  
+     Exemplo: `feat(frontend): [1-feat-account-creation] implement registration view and form component (TASK-ACC-09)`. Podem ser adicionadas tags secundárias de fase a seguir à branch (ex: `[1-feat-account-creation][PL7]`).
 
 ---
 
@@ -90,7 +94,7 @@ ADS_PL2_MetroIsJustABus/
 4. **Commit da Ficha PL6:**
    ```powershell
    git add .ai/sdd/specs/<feature-name>/
-   git commit -m "docs(spec): [PL6] complete verifiable specification for <feature-name>"
+   git commit -m "docs(spec): [<branch-name>][PL6] complete verifiable specification for <feature-name>"
    ```
 
 ---
@@ -161,7 +165,7 @@ Working directory and prerequisites: <Diretório e pré-requisitos>
 5. Dá commit do teste falhante:
    ```powershell
    git add <caminho-do-teste> .ai/sdd/specs/<feature-name>/validation.md .ai/ai-interaction-log.md
-   git commit -m "test(core): [PL7 - Part 2] add failing integration test baseline for Scenario 1"
+   git commit -m "test(core): [<branch-name>][PL7 - Part 2] add failing integration test baseline for Scenario 1"
    ```
 
 ---
@@ -195,7 +199,7 @@ flowchart LR
 6. **Commit com Conventional Commits:**
    ```powershell
    git add <ficheiros-alterados> .ai/sdd/specs/<feature-name>/validation.md .ai/ai-interaction-log.md
-   git commit -m "feat(core): [PL7 - Part 3.X] implement <nome-do-componente> (TASK-XXX-YY)"
+   git commit -m "feat(core): [<branch-name>][PL7 - Part 3.X] implement <nome-do-componente> (TASK-XXX-YY)"
    ```
 
 ---
@@ -230,7 +234,7 @@ flowchart LR
 2. **Commit Final da Ficha PL7:**
    ```powershell
    git add .ai/sdd/specs/<feature-name>/validation.md .ai/ai-interaction-log.md
-   git commit -m "test(core): [PL7 - Part 4 & 5] execute AuthIntegrationTest and finalize validation.md (TASK-ACC-07)"
+   git commit -m "test(core): [<branch-name>][PL7 - Part 4 & 5] execute AuthIntegrationTest and finalize validation.md (TASK-ACC-07)"
    ```
 
 ---

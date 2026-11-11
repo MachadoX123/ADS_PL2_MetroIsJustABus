@@ -31,6 +31,14 @@
 | `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-08` | `DEV/frontend/src/features/auth/authApi.ts` | `registerUser_conflict409ErrorEnvelope_throwsAuthApiErrorWithSpecificCode` | Pass |
 | `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-08` | `DEV/frontend/src/features/auth/authApi.ts` | `registerUser_validationError400Envelope_throwsAuthApiErrorWithValidationDetails` | Pass |
 | `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-08` | `DEV/frontend/src/features/auth/useRegisterMutation.ts` | `useRegisterMutation_successfulRegistration_transitionsStoreToAuthenticatedAndInvokesNavigation` | Pass |
+| `REQ-ACC-01`, `RNF-012` | `TASK-ACC-09` | `DEV/frontend/src/features/auth/RegisterForm.tsx` | `render_initialForm_displaysAllFormFieldsAndSubmitButton` | Pass |
+| `REQ-ACC-03`, `REQ-ACC-04` | `TASK-ACC-09` | `DEV/frontend/src/features/auth/RegisterForm.tsx` | `submit_emptyRequiredFields_displaysClientValidationErrors` | Pass |
+| `REQ-ACC-04` | `TASK-ACC-09` | `DEV/frontend/src/features/auth/RegisterForm.tsx` | `submit_passwordShorterThan8Chars_displaysInlineValidationError` | Pass |
+| `REQ-ACC-03` | `TASK-ACC-09` | `DEV/frontend/src/features/auth/RegisterForm.tsx` | `submit_invalidEmailFormat_displaysInlineValidationError` | Pass |
+| `REQ-ACC-01`, `REQ-ACC-02` | `TASK-ACC-09` | `DEV/frontend/src/features/auth/RegisterForm.tsx` | `submit_duplicateEmailApiError409_displaysConflictAlertBanner` | Pass |
+| `REQ-ACC-01`, `Scenario 1` | `TASK-ACC-09` | `DEV/frontend/src/features/auth/RegisterForm.tsx` | `submit_successfulRegistration_triggersNavigationCallback` | Pass |
+| `REQ-ACC-01`, `RNF-012` | `TASK-ACC-09` | `DEV/frontend/src/pages/Register.tsx` | `render_unauthenticatedUser_displaysRegistrationHeaderAndForm` | Pass |
+| `REQ-ACC-01`, `REQ-ACC-07` | `TASK-ACC-09` | `DEV/frontend/src/pages/Register.tsx` | `render_authenticatedUser_displaysAlreadySignedInAlert` | Pass |
 
 ---
 
@@ -193,6 +201,28 @@
           Tests  7 passed (7)
        Start at  14:43:12
        Duration  6.65s (transform 353ms, setup 1.97s, collect 853ms, tests 79ms, environment 6.99s, prepare 1.38s)
+    ```
+
+- **Scenario 1 Frontend UI & Form Component Verification (TASK-ACC-09):**
+  - Working directory: `DEV/frontend`
+  - Prerequisites: Node 20+ container (`node:20-alpine`), npm dependencies installed.
+  - Test command: `docker run --rm -v "${PWD}/DEV/frontend:/app" -w /app node:20-alpine sh -c "npm install && npm run test:unit"`
+  - **Result:** 100% passing across the entire frontend suite (`TASK-ACC-08` e `TASK-ACC-09`): 4 test files, 15 tests run, 0 failures, 0 errors, time elapsed 13.19 s:
+    ```text
+    > metroisjustabus-frontend@0.0.1-stub test:unit
+    > vitest run
+
+     RUN  v2.1.9 /app
+
+     ✓ src/features/auth/__tests__/useAuthStore.test.ts (3 tests) 6ms
+     ✓ src/features/auth/__tests__/useRegisterMutation.test.tsx (4 tests) 83ms
+     ✓ src/features/auth/__tests__/RegisterForm.test.tsx (6 tests) 133ms
+     ✓ src/pages/__tests__/Register.test.tsx (2 tests) 121ms
+
+     Test Files  4 passed (4)
+          Tests  15 passed (15)
+       Start at  14:58:27
+       Duration  13.19s (transform 773ms, setup 6.62s, collect 2.81s, tests 342ms, environment 15.52s, prepare 1.94s)
     ```
 
 ---

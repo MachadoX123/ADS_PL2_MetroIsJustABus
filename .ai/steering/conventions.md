@@ -26,6 +26,7 @@ Shared (all services):
 - Async all the way; thread cancellation through (C#: `CancellationToken` on all async methods).
 - Test names: `Method_Scenario_ExpectedResult`.
 - Git: one branch per spec task → PR; conventional commits (`feat:`, `fix:`, `test:`, `chore:`).
+- Commit format: All commits must explicitly tag the working branch in the message subject (Abordagem A): `<type>(<scope>): [<branch-name>] <description>` (e.g. `feat(frontend): [1-feat-account-creation] implement registration view and form component (TASK-ACC-09)`). When applicable, secondary phase tags may follow the branch tag (e.g. `feat(core): [1-feat-account-creation][PL7] ...`).
 
 ### TypeScript / React (Vite)
 
