@@ -23,7 +23,7 @@ function renderRegisterPage() {
   );
 }
 
-describe('Register Page', () => {
+describe('account-creation (TASK-ACC-09): Register Page', () => {
   beforeEach(() => {
     localStorage.clear();
     useAuthStore.getState().logout();

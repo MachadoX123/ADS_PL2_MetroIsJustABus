@@ -14,13 +14,14 @@ export function useRegisterMutation(options?: UseRegisterMutationOptions) {
   return useMutation<RegisterResponse, AuthApiError, RegisterRequest>({
     mutationFn: registerUser,
     ...options,
-    onSuccess: (data, variables, context) => {
+    onSuccess: (...args) => {
+      const data = args[0];
       setAuth(data.token, data.user);
       if (options?.onSuccessNavigate) {
         options.onSuccessNavigate();
       }
       if (options?.onSuccess) {
-        options.onSuccess(data, variables, context);
+        (options.onSuccess as Function)(...args);
       }
     },
   });

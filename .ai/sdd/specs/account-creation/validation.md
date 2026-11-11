@@ -39,6 +39,9 @@
 | `REQ-ACC-01`, `Scenario 1` | `TASK-ACC-09` | `DEV/frontend/src/features/auth/RegisterForm.tsx` | `submit_successfulRegistration_triggersNavigationCallback` | Pass |
 | `REQ-ACC-01`, `RNF-012` | `TASK-ACC-09` | `DEV/frontend/src/pages/Register.tsx` | `render_unauthenticatedUser_displaysRegistrationHeaderAndForm` | Pass |
 | `REQ-ACC-01`, `REQ-ACC-07` | `TASK-ACC-09` | `DEV/frontend/src/pages/Register.tsx` | `render_authenticatedUser_displaysAlreadySignedInAlert` | Pass |
+| `REQ-ACC-08`, `Scenario 5` | `TASK-ACC-10` | `tests/e2e/auth-register.spec.ts` | `viewLines_unauthenticatedVisitor_allowsPublicAccessWithoutLogin` | Not run |
+| `REQ-ACC-01`, `Scenario 1` | `TASK-ACC-10` | `tests/e2e/auth-register.spec.ts` | `register_validPassengerCredentials_redirectsToDashboardWithAuthenticatedSession` | Not run |
+| `REQ-ACC-02`, `Scenario 2` | `TASK-ACC-10` | `tests/e2e/auth-register.spec.ts` | `register_duplicateEmailSubmission_displaysConflictAlertBanner` | Not run |
 
 ---
 
@@ -224,6 +227,16 @@
        Start at  14:58:27
        Duration  13.19s (transform 773ms, setup 6.62s, collect 2.81s, tests 342ms, environment 15.52s, prepare 1.94s)
     ```
+
+- **System Acceptance & E2E Verification (TASK-ACC-10):**
+  - Working directory: `DEV/frontend` (or repository root)
+  - Prerequisites: Containerized full stack running (`frontend`, `core`, `core_db`, `gateway`), Playwright installed (`npx playwright install --with-deps chromium`).
+  - Test command: `npx playwright test` (ou via Docker: `docker run --rm --network host -v "${PWD}/DEV/frontend:/app" -w /app mcr.microsoft.com/playwright:v1.49.0-noble npx playwright test`)
+  - Scope: Validates end-to-end system scenarios across browser, frontend SPA, API gateway, Core Service, and PostgreSQL database:
+    1. `viewLines_unauthenticatedVisitor_allowsPublicAccessWithoutLogin` (Scenario 5 / `REQ-ACC-08`)
+    2. `register_validPassengerCredentials_redirectsToDashboardWithAuthenticatedSession` (Scenario 1 / `REQ-ACC-01`)
+    3. `register_duplicateEmailSubmission_displaysConflictAlertBanner` (Scenario 2 / `REQ-ACC-02`)
+  - Execution Status: Prepared and ready for execution against the running stack / CI pipeline (`cd-dev.yml`).
 
 ---
 

@@ -228,16 +228,16 @@ flowchart TD
 ### TASK-ACC-10: End-to-End Acceptance Tests (Playwright)
 
 - **Type:** Validation (System / E2E Testing)
-- **Repository Area:** `tests/e2e/auth-register.spec.ts`
+- **Repository Area:** `tests/e2e/auth-register.spec.ts`, `DEV/frontend/e2e/auth-register.spec.ts`
 - **Traceability:** `REQ-ACC-01`, `REQ-ACC-08`, `Scenario 1`, `Scenario 2`, `Scenario 5`
 - **Dependencies:** `TASK-ACC-07`, `TASK-ACC-09`
 - **Actionable Description:**  
-  Implement Playwright E2E test suite running against the containerized stack:
-  1. **E2E-01:** Visitor loads `/lines` and views timetables without logging in (`REQ-ACC-08`, `Scenario 5`).
-  2. **E2E-02:** Visitor navigates to `/register`, registers with unique credentials, is redirected, and sees their name in the dashboard navbar (`REQ-ACC-01`, `Scenario 1`).
-  3. **E2E-03:** Visitor attempts to register with the same email again, asserting that the alert _"An account with this email address already exists."_ appears (`Scenario 2`).
+  Implement Playwright E2E test suite running against the containerized stack, strictly adhering to `Method_Scenario_ExpectedResult`:
+  1. `viewLines_unauthenticatedVisitor_allowsPublicAccessWithoutLogin`: visitor loads `/lines` and views public transit schedules without logging in (`REQ-ACC-08`, `Scenario 5`).
+  2. `register_validPassengerCredentials_redirectsToDashboardWithAuthenticatedSession`: visitor navigates to `/register`, inputs unique credentials, submits, redirects to `/dashboard`, and verifies persistent session (`REQ-ACC-01`, `Scenario 1`).
+  3. `register_duplicateEmailSubmission_displaysConflictAlertBanner`: visitor submits registration with an already-registered email, asserting that the alert _"An account with this email address already exists."_ appears without redirection (`REQ-ACC-02`, `Scenario 2`).
 - **Verifiable Completion Condition:**  
-  `npx playwright test auth-register.spec.ts` executes in headless browser and passes 100% in the CI/CD pipeline.
+  `npx playwright test` in `DEV/frontend/` passes 100% in headless Chromium and in the CI/CD pipeline (`cd-dev.yml` system-tests stage).
 
 ---
 

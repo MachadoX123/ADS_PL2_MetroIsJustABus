@@ -17,7 +17,7 @@ function renderWithClient(ui: React.ReactElement) {
   );
 }
 
-describe('RegisterForm', () => {
+describe('account-creation (TASK-ACC-09): RegisterForm', () => {
   beforeEach(() => {
     localStorage.clear();
     useAuthStore.getState().logout();
@@ -95,7 +95,7 @@ describe('RegisterForm', () => {
       },
     };
 
-    global.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 409,
       json: async () => errorBody,
@@ -135,7 +135,7 @@ describe('RegisterForm', () => {
       token: 'jwt-token-xyz',
     };
 
-    global.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 201,
       json: async () => mockSuccessResponse,

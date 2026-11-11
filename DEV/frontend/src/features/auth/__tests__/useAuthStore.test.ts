@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { useAuthStore } from '../useAuthStore';
 import type { UserSummary } from '../../../types/auth';
 
-describe('useAuthStore', () => {
+describe('account-creation (TASK-ACC-08): useAuthStore', () => {
   const mockUser: UserSummary = {
     id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
     email: 'carlos.mendes@example.com',

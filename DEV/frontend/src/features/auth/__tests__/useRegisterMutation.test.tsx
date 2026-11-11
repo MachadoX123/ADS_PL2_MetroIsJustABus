@@ -7,7 +7,7 @@ import { useRegisterMutation } from '../useRegisterMutation';
 import { useAuthStore } from '../useAuthStore';
 import type { RegisterRequest, RegisterResponse } from '../../../types/auth';
 
-describe('useRegisterMutation and authApi', () => {
+describe('account-creation (TASK-ACC-08): useRegisterMutation and authApi', () => {
   const mockPayload: RegisterRequest = {
     email: 'carlos.mendes@example.com',
     password: 'Password123',
@@ -36,7 +36,7 @@ describe('useRegisterMutation and authApi', () => {
   });
 
   it('registerUser_validPassengerPayload_returnsCreatedUserAndToken', async () => {
-    global.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 201,
       json: async () => mockResponse,
@@ -44,8 +44,8 @@ describe('useRegisterMutation and authApi', () => {
 
     const result = await registerUser(mockPayload);
 
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-    expect(global.fetch).toHaveBeenCalledWith('/api/v1/auth/register', {
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    expect(globalThis.fetch).toHaveBeenCalledWith('/api/v1/auth/register', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -64,7 +64,7 @@ describe('useRegisterMutation and authApi', () => {
       },
     };
 
-    global.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 409,
       json: async () => errorBody,
@@ -86,7 +86,7 @@ describe('useRegisterMutation and authApi', () => {
       },
     };
 
-    global.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 400,
       json: async () => errorBody,
@@ -101,7 +101,7 @@ describe('useRegisterMutation and authApi', () => {
   });
 
   it('useRegisterMutation_successfulRegistration_transitionsStoreToAuthenticatedAndInvokesNavigation', async () => {
-    global.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 201,
       json: async () => mockResponse,
@@ -126,7 +126,7 @@ describe('useRegisterMutation and authApi', () => {
 
     const { result } = renderHook(
       () => useRegisterMutation({ onSuccessNavigate: mockNavigate }),
-      { wrapper }
+      { wrapper },
     );
 
     result.current.mutate(mockPayload);
