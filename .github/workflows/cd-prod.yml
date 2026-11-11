@@ -72,6 +72,7 @@ jobs:
       - name: Pull versioned images
         run: |
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
+          export IMAGE_PREFIX=$(echo "${{ env.IMAGE_PREFIX }}" | tr '[:upper:]' '[:lower:]')
           export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
           if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
           $DC pull
@@ -79,6 +80,7 @@ jobs:
       - name: Rolling update — deploy to prod (RP-025)
         run: |
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
+          export IMAGE_PREFIX=$(echo "${{ env.IMAGE_PREFIX }}" | tr '[:upper:]' '[:lower:]')
           export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
           if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
           for svc in postgres rabbitmq core ticketing notifications frontend nginx; do
@@ -91,6 +93,7 @@ jobs:
         id: health
         run: |
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
+          export IMAGE_PREFIX=$(echo "${{ env.IMAGE_PREFIX }}" | tr '[:upper:]' '[:lower:]')
           export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
           if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
           $DC ps --format json | jq -r '.[] | "\(.Name) \(.State) \(.Health)"'
@@ -108,6 +111,7 @@ jobs:
         run: |
           echo "::warning::Deployment failed — rolling back to previous version"
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
+          export IMAGE_PREFIX=$(echo "${{ env.IMAGE_PREFIX }}" | tr '[:upper:]' '[:lower:]')
           export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
           if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
           # Rollback: redeploy previous stable images
