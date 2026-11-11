@@ -93,4 +93,14 @@ class RegisterRequestDtoTest {
         Set<ConstraintViolation<RegisterRequestDto>> violations = validator.validate(dto);
         assertThat(violations).isEmpty();
     }
+
+    @Test
+    @DisplayName("Email is normalized with trim and lowercase before validation (REQ-ACC-09)")
+    void email_isNormalizedBeforeValidation() {
+        RegisterRequestDto dto = new RegisterRequestDto("   CARLOS.MENDES@Example.com   ", "Password123", "  Carlos Mendes  ");
+        assertThat(dto.email()).isEqualTo("carlos.mendes@example.com");
+        assertThat(dto.name()).isEqualTo("Carlos Mendes");
+        Set<ConstraintViolation<RegisterRequestDto>> violations = validator.validate(dto);
+        assertThat(violations).isEmpty();
+    }
 }

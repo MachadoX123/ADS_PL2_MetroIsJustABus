@@ -2,8 +2,9 @@
 
 ## Scope and traceability
 
-**Selected complete scenario(s):** Scenario 1 — Successful passenger account registration (Happy Path)  
-*Description:* An unauthenticated visitor submits valid registration data (`email`, `password` >= 8 characters, and `name`), receiving an HTTP `201 Created` response containing the user profile (`id`, `email`, `name`, `role: passenger`, without password hash) and a signed 24h JWT authentication token.
+**Selected complete scenario(s):**
+- **Scenario 1 — Successful passenger account registration (Happy Path):** An unauthenticated visitor submits valid registration data (`email`, `password` >= 8 characters, and `name`), receiving an HTTP `201 Created` response containing the user profile (`id`, `email`, `name`, `role: passenger`, without password hash) and a signed 24h JWT authentication token.
+- **Scenario 2 — Registration rejected due to duplicate email:** A visitor attempts to register with an already registered email (testing case-insensitivity and leading/trailing whitespace normalization), receiving an HTTP `409 Conflict` response with error code `EMAIL_ALREADY_EXISTS`, ensuring no second user is created and the original account remains intact.
 
 | Requirement / scenario | Task | Code location | Test identifier | Final result |
 |---|---|---|---|---|
@@ -11,9 +12,12 @@
 | `REQ-ACC-01`, `REQ-ACC-06` | `TASK-ACC-02` | `DEV/services/core/src/main/java/com/metroisjustabus/core/domain/User.java`, `UserRepository.java` | `UserRepositoryTest` | Pass |
 | `REQ-ACC-05`, `REQ-ACC-07` | `TASK-ACC-03` | `DEV/services/core/src/main/java/com/metroisjustabus/core/security/JwtTokenProvider.java`, `SecurityConfig.java` | `JwtTokenProviderTest`, `PasswordEncoderTest` | Pass |
 | `REQ-ACC-01`, `REQ-ACC-03`, `REQ-ACC-04`, `REQ-ACC-07` | `TASK-ACC-04` | `DEV/services/core/src/main/java/com/metroisjustabus/core/dto/RegisterRequestDto.java`, `RegisterResponseDto.java`, `GlobalExceptionHandler.java` | `RegisterRequestDtoTest`, `GlobalExceptionHandlerTest` | Pass |
+| `REQ-ACC-09`, `Scenario 2` | `TASK-ACC-04` | `DEV/services/core/src/main/java/com/metroisjustabus/core/dto/RegisterRequestDto.java` | `email_isNormalizedBeforeValidation` | Pass |
 | `REQ-ACC-01`, `REQ-ACC-02`, `REQ-ACC-05`, `REQ-ACC-06`, `REQ-ACC-07`, `REQ-ACC-09` | `TASK-ACC-05` | `DEV/services/core/src/main/java/com/metroisjustabus/core/service/AuthService.java` | `AuthServiceTest` | Pass |
 | `REQ-ACC-01`, `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-06` | `DEV/services/core/src/main/java/com/metroisjustabus/core/controller/AuthController.java` | `AuthControllerTest` | Pass |
 | `REQ-ACC-01`, `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `testSuccessfulPassengerRegistration` | Pass |
+| `REQ-ACC-02`, `REQ-ACC-09`, `Scenario 2` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `testDuplicateEmailRegistration_RejectsWithConflict409` | Pass |
+| `REQ-ACC-02`, `REQ-ACC-09`, `Scenario 2` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `testDuplicateEmailWithWhitespaceNormalization_RejectsWithConflict409` | Pass |
 
 ---
 
@@ -62,7 +66,7 @@
   [INFO] BUILD SUCCESS
   ```
 
-- **Final command(s):** `docker run --rm -v "${PWD}/DEV/services/core:/app" -w /app maven:3.9-eclipse-temurin-21 mvn test "-Dtest=AuthIntegrationTest"`  
+- **Scenario 1 Verification (Final Command):** `docker run --rm -v "${PWD}/DEV/services/core:/app" -w /app maven:3.9-eclipse-temurin-21 mvn test "-Dtest=AuthIntegrationTest"`  
   **Result:** 100% passing across the end-to-end slice (`TASK-ACC-07`: `AuthIntegrationTest`): 1 test run, 0 failures, 0 errors, time elapsed 25.42 s, BUILD SUCCESS:
   ```text
   [INFO] Running com.metroisjustabus.core.auth.AuthIntegrationTest
@@ -81,27 +85,68 @@
   [INFO] ------------------------------------------------------------------------
   ```
 
+- **Scenario 2 Verification (Initial run with Derived Tests):** `docker run --rm -v "${PWD}/DEV/services/core:/app" -w /app maven:3.9-eclipse-temurin-21 mvn test "-Dtest=AuthIntegrationTest"`  
+  **Result:** 3 tests run, 1 failure (`testDuplicateEmailWithWhitespaceNormalization_RejectsWithConflict409`):
+  ```text
+  [INFO] Running com.metroisjustabus.core.auth.AuthIntegrationTest
+  MockHttpServletResponse:
+             Status = 400
+       Content type = application/json
+               Body = {"error":{"code":"VALIDATION_ERROR","message":"Invalid email address format"}}
+  [ERROR] Failures: 
+  [ERROR]   AuthIntegrationTest.testDuplicateEmailWithWhitespaceNormalization_RejectsWithConflict409:176 Status expected:<409> but was:<400>
+  [INFO] 
+  [ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0
+  [INFO] BUILD FAILURE
+  ```
+
+  **Part 4 Diagnosis & Correction (Fault Classification):**
+  - **Identified Nature of Fault:** *Implementation bug* (code did not satisfy the reviewed specification).
+  - **Root Cause Analysis:** In `RegisterRequestDto`, Jakarta Bean Validation (`@Email`) runs directly on the deserialized string prior to controller dispatch and before `AuthService.register()` could execute `trim().toLowerCase()`. When whitespace-padded email strings were submitted (`"   carlos.mendes@example.com   "`), `@Email` flagged leading/trailing whitespace as invalid email syntax, triggering an HTTP 400 (`VALIDATION_ERROR`). This violated `REQ-ACC-09`, which explicitly requires: *"The system must normalize the e-mail address before validation and persistency, trimming the text and converting all the characters to lowercase"*.
+  - **Precise Implementation Fix:** Refined `RegisterRequestDto` record with a compact canonical constructor that normalizes `email` (`trim().toLowerCase()`) and `name` (`trim()`) upon instantiation/Jackson deserialization. Consequently, normalization strictly precedes `@Email` validation. Added unit test `email_isNormalizedBeforeValidation` to `RegisterRequestDtoTest`.
+
+- **Scenario 2 Verification (Re-run after Implementation Bug Fix):** `docker run --rm -v "${PWD}/DEV/services/core:/app" -w /app maven:3.9-eclipse-temurin-21 mvn test "-Dtest=AuthIntegrationTest"`  
+  **Result:** 100% passing across all 3 integration tests (Scenario 1 Happy Path + Scenario 2 Duplicate Email Primary + Scenario 2 Normalization Edge Case): 3 tests run, 0 failures, 0 errors, time elapsed 26.80 s, BUILD SUCCESS:
+  ```text
+  [INFO] Running com.metroisjustabus.core.auth.AuthIntegrationTest
+  2026-11-11T12:50:58.339Z  INFO 141 --- [core-service-test] [           main] c.m.core.auth.AuthIntegrationTest        : Started AuthIntegrationTest in 18.043 seconds (process running for 21.229)
+  [INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 26.80 s -- in com.metroisjustabus.core.auth.AuthIntegrationTest
+  [INFO] 
+  [INFO] Results:
+  [INFO] 
+  [INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+  [INFO] 
+  [INFO] ------------------------------------------------------------------------
+  [INFO] BUILD SUCCESS
+  [INFO] ------------------------------------------------------------------------
+  [INFO] Total time:  53.209 s
+  [INFO] Finished at: 2026-11-11T12:51:05Z
+  [INFO] ------------------------------------------------------------------------
+  ```
+
 ---
 
 ## AI assistance and human decisions
 
 - **Tool/model and representative instruction(s):**  
   Gemini 3.8 Flash (High) via Antigravity Agent.  
-  - *Instruction:* Re-execute Part 1 review of PL7 in the context of the newly created project infrastructure (Docker, CI/CD pipelines, multi-database init scripts, and Nginx gateway).
+  - *Instruction:* Derive executable tests for Scenario 2 using the PL6 specification, design, conventions, and test framework; diagnose test failure and record execution evidence.
 - **Human review and significant decision(s):**  
   - Confirmed **Scenario 1 (Happy Path)** as the minimum implementation target, validating the entire vertical slice from the Nginx gateway endpoint down to the `core_db` database.
   - Aligned all code paths with the real repository structure under `DEV/services/core/`.
   - Verified routing consistency: `docker/nginx/nginx.conf` already routes `/api/v1/auth/` to `core:8080`, confirming no routing conflicts exist.
   - **ID Generation Strategy Decision:** During review of Increment 1, human supervisor identified that using `cuid` on a `VARCHAR(32)` column adds unnecessary third-party utility dependencies, whereas PostgreSQL 16 (`gen_random_uuid()`) and Java/JPA (`UUID`, `@GeneratedValue(strategy = GenerationType.UUID)`) provide native, type-safe, and higher-performance UUID support. Migrated user ID schema and entity identifier to `UUID` across conventions, migrations, and JPA models.
   - **Password Upper Bound & Optional Name Decision:** During review of TASK-ACC-04, human supervisor identified that lacking an upper bound on password length creates a DoS vulnerability against BCrypt (which only hashes up to 72 bytes). Decided to add a maximum limit of 128 characters to password validation (@Size(min = 8, max = 128)) while keeping the name field optional with @Size(max = 100) to allow null/empty submissions without forcing an artificial minimum.
+  - **Pre-Validation Normalization Decision (PL7 Part 4 Bug Diagnosis):** Human supervisor ran integration tests for Scenario 2 and identified a failure on whitespace-padded email submissions (`AssertionError: Status expected:<409> but was:<400>`). Diagnosed as an *implementation bug* where Bean Validation ran before domain normalization. Enforced normalization in `RegisterRequestDto`'s compact constructor to ensure compliance with `REQ-ACC-09` before `@Email` validation triggers.
 - **Artifact refinements, if any:**  
   - Updated code locations in `validation.md` to match the exact paths in `DEV/services/core/`.
   - **Specification & Design Alignment (CUID to UUID):** Refined `design.md` (§2.1 schema, §2.2 JPA entity, §2.3 DTOs, §4 sequence diagram, §5 decision matrix), `requirements.md` (§5.2, Scenario 1), and `tasks.md` (TASK-ACC-01, 02, 04, 05) to eliminate *specification drift* and keep the specification as a single source of truth consistent with the adopted PostgreSQL 16 and Java native `UUID` architecture.
   - **Test Fault Correction in `AuthIntegrationTest.java` (Line 92):** Following the justified architectural migration of the user identifier from CUID (`String`) to native `UUID`, AssertJ failed compilation on `.isNotBlank()` (which only applies to `CharSequence`). Diagnosed as a *Test fault* under PL7 Part 4 diagnosis rules. Refined assertion from `assertThat(savedUser.getId()).isNotBlank()` to `assertThat(savedUser.getId()).isNotNull();`, preserving the semantic verification of identifier persistence without weakening any acceptance criteria.
+  - **Implementation Bug Fix in `RegisterRequestDto.java`:** Added constructor normalization to guarantee `REQ-ACC-09` pre-validation trimming and lowercasing.
 
 ---
 
 ## Limitations and reflection
 
-- **Remaining work:** Negative scenarios (`Scenario 2` duplicate email, `Scenario 3` weak password, `Scenario 4` invalid format), frontend state management and registration UI (`TASK-ACC-08` and `TASK-ACC-09` in `DEV/frontend`), and end-to-end browser acceptance tests with Playwright (`TASK-ACC-10`) remain to be integrated as subsequent increments following this validated backend vertical slice.
-- **Reflection:** The rigorous specification developed in PL6 (explicit REST contracts, Gherkin acceptance criteria, and task decomposition) directly constrained the AI assistant to produce focused, contract-compliant components without hallucinated business rules or scope bloat. Nonetheless, continuous human oversight was essential to enforce critical architectural and security standards that the initial prompt alone did not guarantee: replacing third-party CUID dependencies with native PostgreSQL 16 UUIDs, imposing a 128-character password upper bound to prevent BCrypt DoS attacks, and diagnosing a test compilation fault to align AssertJ matchers with the updated domain entity.
+- **Remaining work:** Negative scenarios (`Scenario 3` weak password < 8 chars, `Scenario 4` invalid RFC email format), frontend state management and registration UI (`TASK-ACC-08` and `TASK-ACC-09` in `DEV/frontend`), and end-to-end browser acceptance tests with Playwright (`TASK-ACC-10`) remain to be integrated as subsequent increments following this validated backend vertical slice.
+- **Reflection:** The rigorous specification developed in PL6 (explicit REST contracts, Gherkin acceptance criteria, and task decomposition) directly constrained the AI assistant to produce focused, contract-compliant components without hallucinated business rules or scope bloat. The execution of negative acceptance scenarios (Scenario 2) proved vital: while individual unit tests passed with clean mock data, the integrated test revealed an implementation bug where whitespace padding failed at Bean Validation before reaching the service layer. Classifying this failure under PL7 Part 4 as an implementation bug allowed us to fix it cleanly at the DTO construction level without relaxing acceptance criteria or modifying test expectations.
