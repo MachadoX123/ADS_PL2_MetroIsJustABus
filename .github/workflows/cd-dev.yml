@@ -57,16 +57,18 @@ jobs:
         run: |
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
           export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
-          docker compose pull --ignore-pull-failures || true
+          if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
+          $DC pull --ignore-pull-failures || true
 
       - name: Rolling update — deploy services one at a time (RP-025)
         run: |
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
           export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
+          if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
           # Rolling update: bring up each service individually
           for svc in postgres rabbitmq core ticketing notifications frontend nginx; do
             echo "=== Rolling update: $svc ==="
-            docker compose up -d --no-deps "$svc" || { echo "FAILED: $svc"; exit 1; }
+            $DC up -d --no-deps "$svc" || { echo "FAILED: $svc"; exit 1; }
             sleep 3
           done
 
@@ -74,13 +76,15 @@ jobs:
         run: |
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
           export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
-          docker compose ps
+          if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
+          $DC ps
 
       - name: Health check — all services (RP-027 validation)
         run: |
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
           export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
-          docker compose ps --format json | jq -r '.[] | "\(.Name) \(.State) \(.Health)"'
+          if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
+          $DC ps --format json | jq -r '.[] | "\(.Name) \(.State) \(.Health)"'
           # Verify each service's /health endpoint via nginx gateway
           for svc in core ticketing notifications; do
             echo "Checking /api/v1/$svc/health ..."

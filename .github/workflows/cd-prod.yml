@@ -73,15 +73,17 @@ jobs:
         run: |
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
           export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
-          docker compose pull
+          if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
+          $DC pull
 
       - name: Rolling update — deploy to prod (RP-025)
         run: |
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
           export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
+          if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
           for svc in postgres rabbitmq core ticketing notifications frontend nginx; do
             echo "=== Rolling update: $svc ==="
-            docker compose up -d --no-deps "$svc" || { echo "FAILED: $svc"; exit 1; }
+            $DC up -d --no-deps "$svc" || { echo "FAILED: $svc"; exit 1; }
             sleep 5
           done
 
@@ -90,7 +92,8 @@ jobs:
         run: |
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
           export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
-          docker compose ps --format json | jq -r '.[] | "\(.Name) \(.State) \(.Health)"'
+          if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
+          $DC ps --format json | jq -r '.[] | "\(.Name) \(.State) \(.Health)"'
           FAIL=0
           for svc in core ticketing notifications; do
             if ! curl -sf "http://localhost/api/v1/$svc/health"; then
@@ -106,8 +109,9 @@ jobs:
           echo "::warning::Deployment failed — rolling back to previous version"
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
           export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
+          if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
           # Rollback: redeploy previous stable images
-          docker compose up -d --no-deps --force-recreate || true
+          $DC up -d --no-deps --force-recreate || true
           echo "::error::Production deployment failed and was rolled back. Check logs."
 
       - name: Record production deployment (RP-018 traceability)
