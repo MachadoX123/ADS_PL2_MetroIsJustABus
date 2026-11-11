@@ -163,11 +163,14 @@ flowchart TD
 - **Traceability:** `REQ-ACC-01` through `REQ-ACC-09`, `Scenario 1`, `Scenario 2`, `Scenario 3`, `Scenario 4`
 - **Dependencies:** `TASK-ACC-06`
 - **Actionable Description:**  
-  Write automated tests using `@SpringBootTest` and `MockMvc` with Testcontainers PostgreSQL:
-  1. `testSuccessfulRegistration()`: asserts HTTP 201, user profile, valid JWT, password omitted (`Scenario 1`).
-  2. `testDuplicateEmailConflict()`: registers user, then registers second user with uppercase email; asserts HTTP 409 and `EMAIL_ALREADY_EXISTS` (`Scenario 2`).
-  3. `testShortPasswordValidation()`: submits password < 8 chars; asserts HTTP 400 and `VALIDATION_ERROR` (`Scenario 3`).
-  4. `testInvalidEmailFormat()`: submits malformed email; asserts HTTP 400 and `VALIDATION_ERROR` (`Scenario 4`).
+  Write automated tests using `@SpringBootTest` and `MockMvc` with Testcontainers PostgreSQL strictly adhering to `Method_Scenario_ExpectedResult`:
+  1. `register_validPassengerRegistration_returns201Created()`: asserts HTTP 201, user profile, valid JWT, password omitted (`Scenario 1`).
+  2. `register_duplicateEmailCaseInsensitive_rejectsWithConflict409()`: registers user, then registers second user with uppercase email; asserts HTTP 409 and `EMAIL_ALREADY_EXISTS` (`Scenario 2`).
+  3. `register_duplicateEmailWithWhitespace_rejectsWithConflict409()`: asserts email with surrounding whitespace is normalized before validation and rejected with HTTP 409 (`Scenario 2`, `REQ-ACC-09`).
+  4. `register_shortPassword_rejectsWithBadRequest400()`: submits password < 8 chars; asserts HTTP 400 and `VALIDATION_ERROR` (`Scenario 3`).
+  5. `register_longPasswordExceeds128Chars_rejectsWithBadRequest400()`: submits password > 128 chars; asserts HTTP 400 and `VALIDATION_ERROR` (`Scenario 3`, DoS protection).
+  6. `register_invalidEmailFormat_rejectsWithBadRequest400()`: submits malformed email missing '@' or domain; asserts HTTP 400 and `VALIDATION_ERROR` (`Scenario 4`).
+  7. `register_missingLocalPartEmailFormat_rejectsWithBadRequest400()`: submits malformed email missing username before '@'; asserts HTTP 400 and `VALIDATION_ERROR` (`Scenario 4`).
 - **Verifiable Completion Condition:**  
   `./mvnw test` executes with 100% pass rate on auth integration tests.
 

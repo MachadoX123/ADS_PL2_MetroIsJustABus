@@ -52,7 +52,7 @@ class AuthIntegrationTest {
 
     @Test
     @DisplayName("Scenario 1: Unauthenticated visitor successfully registers as a passenger")
-    void testSuccessfulPassengerRegistration() throws Exception {
+    void register_validPassengerRegistration_returns201Created() throws Exception {
         // 1. Arrange (Preconditions and Inputs)
         String rawPassword = "SecurePassword123";
         RegisterRequestDto requestPayload = new RegisterRequestDto(
@@ -101,7 +101,7 @@ class AuthIntegrationTest {
 
     @Test
     @DisplayName("Scenario 2: Visitor attempts to register with an already registered email (case-insensitive conflict)")
-    void testDuplicateEmailRegistration_RejectsWithConflict409() throws Exception {
+    void register_duplicateEmailCaseInsensitive_rejectsWithConflict409() throws Exception {
         // 1. Arrange (Preconditions - Existing user registered with lowercase email)
         String originalPassword = "Password123";
         RegisterRequestDto initialUserPayload = new RegisterRequestDto(
@@ -152,7 +152,7 @@ class AuthIntegrationTest {
 
     @Test
     @DisplayName("Scenario 2 (Edge Case): Registration with whitespace-padded email is normalized and rejected as duplicate")
-    void testDuplicateEmailWithWhitespaceNormalization_RejectsWithConflict409() throws Exception {
+    void register_duplicateEmailWithWhitespace_rejectsWithConflict409() throws Exception {
         // 1. Arrange: Existing user
         String originalPassword = "Password123";
         userRepository.save(new User(
@@ -197,7 +197,7 @@ class AuthIntegrationTest {
 
     @Test
     @DisplayName("Scenario 3: Registration rejected due to short password (< 8 characters)")
-    void testShortPasswordRegistration_RejectsWithBadRequest400() throws Exception {
+    void register_shortPassword_rejectsWithBadRequest400() throws Exception {
         // 1. Arrange: Valid email but password with fewer than 8 characters (5 characters)
         RegisterRequestDto shortPasswordPayload = new RegisterRequestDto(
             "novo@example.com",
@@ -225,7 +225,7 @@ class AuthIntegrationTest {
 
     @Test
     @DisplayName("Scenario 3 (Edge Case): Registration rejected due to password exceeding 128 characters (DoS protection)")
-    void testLongPasswordRegistration_RejectsWithBadRequest400() throws Exception {
+    void register_longPasswordExceeds128Chars_rejectsWithBadRequest400() throws Exception {
         // 1. Arrange: Password with 129 characters
         String excessivelyLongPassword = "P".repeat(129);
         RegisterRequestDto longPasswordPayload = new RegisterRequestDto(
@@ -254,7 +254,7 @@ class AuthIntegrationTest {
 
     @Test
     @DisplayName("Scenario 4: Registration rejected due to invalid email format (missing '@' and domain)")
-    void testInvalidEmailFormat_RejectsWithBadRequest400() throws Exception {
+    void register_invalidEmailFormat_rejectsWithBadRequest400() throws Exception {
         // 1. Arrange: Malformed email as specified in Gherkin Scenario 4
         RegisterRequestDto invalidEmailPayload = new RegisterRequestDto(
             "not-an-email",
@@ -283,7 +283,7 @@ class AuthIntegrationTest {
 
     @Test
     @DisplayName("Scenario 4 (Edge Case): Registration rejected due to missing local part before '@'")
-    void testMissingLocalPartEmailFormat_RejectsWithBadRequest400() throws Exception {
+    void register_missingLocalPartEmailFormat_rejectsWithBadRequest400() throws Exception {
         // 1. Arrange: Malformed email missing username before '@'
         RegisterRequestDto missingLocalPartPayload = new RegisterRequestDto(
             "@example.com",

@@ -52,6 +52,8 @@ Shared (all services):
 
 - Pyramid per component: unit → integration (API + real PostgreSQL via Testcontainers) → system/e2e (full `docker compose` stack; Playwright for UI flows, REST-level for backend flows).
 - Every Gherkin scenario in `.ai/sdd/specs/*/requirements.md` becomes an automated acceptance test.
+- Test names strictly follow `Method_Scenario_ExpectedResult` across all unit and integration tests (e.g. `register_duplicateEmail_rejectsWithConflict409`).
+- Traceability & Spec Synchronization (No Spec Drift): Test method names derived during implementation (PL7) MUST match 1:1 across test code (`*Test.java`), the `Test identifier` column of `validation.md`, and the task description in `tasks.md`. In PL6 `tasks.md`, describe integration tasks by referencing scenario IDs/goals rather than premature arbitrary method names, and update `tasks.md` immediately upon deriving the final test names in PL7.
 - Failure/recovery tests are mandatory (RP-010): payment timeout/failure → saga compensates; duplicate purchase/validation → `Idempotency-Key` rejects; consumer crash → retry → DLQ; Notifications down → rest of system unaffected (RNF-004).
 - Static analysis + coverage run on every PR (RP-009).
 - Load: validation endpoint sustains ~20 val/s peak (RNF-001).
