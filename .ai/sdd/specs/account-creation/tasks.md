@@ -54,7 +54,7 @@ flowchart TD
 - **Dependencies:** None
 - **Actionable Description:**  
   Create Flyway migration file `V1__create_users_table.sql` on `core_db` defining the `users` table:
-  - `id VARCHAR(36) PRIMARY KEY` (cuid)
+  - `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`
   - `email VARCHAR(255) NOT NULL`
   - `password_hash VARCHAR(255) NOT NULL`
   - `name VARCHAR(100)`
@@ -74,7 +74,7 @@ flowchart TD
 - **Traceability:** `REQ-ACC-01`, `REQ-ACC-06`
 - **Dependencies:** `TASK-ACC-01`
 - **Actionable Description:**  
-  Implement the `User` JPA entity matching the `users` schema from `design.md` Section 2.2 (`id`, `email`, `passwordHash`, `name`, `role`, `createdAt`, `updatedAt`). Implement `UserRepository` extending `JpaRepository<User, String>` with the method:  
+  Implement the `User` JPA entity matching the `users` schema from `design.md` Section 2.2 (`id`, `email`, `passwordHash`, `name`, `role`, `createdAt`, `updatedAt`). Implement `UserRepository` extending `JpaRepository<User, UUID>` with the method:  
   `Optional<User> findByEmailIgnoreCase(String email)`.
 - **Verifiable Completion Condition:**  
   Spring Data JPA repository test (`@DataJpaTest`) persists and retrieves a `User` entity by email ignoring case.
@@ -107,10 +107,10 @@ flowchart TD
   In direct alignment with `design.md` Section 2.3 and `requirements.md` Section 4 & 5:
   1. Implement `RegisterRequestDto`:
      - `@NotBlank(message = "Email is required") @Email(message = "Invalid email address format") String email`
-     - `@NotBlank(message = "Password is required") @Size(min = 8, message = "Password must be at least 8 characters long") String password`
+     - `@NotBlank(message = "Password is required") @Size(min = 8, max = 128, message = "Password must be between 8 and 128 characters long") String password`
      - `@Size(max = 100, message = "Name must not exceed 100 characters") String name`
   2. Implement `RegisterResponseDto(UserSummaryDto user, String token)`.
-  3. Implement `UserSummaryDto(String id, String email, String name, String role, Instant createdAt)` ensuring `passwordHash` is excluded.
+  3. Implement `UserSummaryDto(UUID id, String email, String name, String role, Instant createdAt)` ensuring `passwordHash` is excluded.
   4. Implement `ApiErrorResponse(ErrorDetails error)` matching `{ "error": { "code": "...", "message": "..." } }`.
   5. Implement `@ControllerAdvice GlobalExceptionHandler`:
      - Map `MethodArgumentNotValidException` to HTTP 400 with code `VALIDATION_ERROR` (`Scenario 3` and `Scenario 4`).
@@ -131,7 +131,7 @@ flowchart TD
   1. Normalize email: `String normalizedEmail = dto.email().trim().toLowerCase();` (`REQ-ACC-09`).
   2. Check existing email: if `userRepository.findByEmailIgnoreCase(normalizedEmail).isPresent()`, throw `EmailAlreadyExistsException` (`REQ-ACC-02`).
   3. Hash password using `passwordEncoder.encode(dto.password())` (`REQ-ACC-05`).
-  4. Generate a `cuid` string for user ID.
+  4. Generate user ID via native UUID strategy.
   5. Instantiate `User` with `role = "passenger"` (ignore/disallow external role inputs) (`REQ-ACC-06`).
   6. Persist user via `userRepository.save(user)`.
   7. Generate JWT token via `jwtTokenProvider.generateToken(user)` (`REQ-ACC-07`).

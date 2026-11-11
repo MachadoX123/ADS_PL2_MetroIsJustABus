@@ -87,7 +87,7 @@ This feature is grounded in the following requirements from the official project
 
 2. **Database Conventions (`.ai/steering/conventions.md`):**
    - Table name: `users` (plural snake_case).
-   - Standard fields: `id` (`cuid` format string), `created_at` (timestamp), `updated_at` (timestamp).
+   - Standard fields: `id` (UUID format), `created_at` (timestamp), `updated_at` (timestamp).
    - Email index: Unique case-insensitive index on `email`.
 
 3. **Architecture & Tech Stack (`.ai/steering/tech-stack.md`):**
@@ -122,7 +122,7 @@ Scenario: Unauthenticated visitor registers a valid account
     }
     """
   Then the response status code is 201
-  And the response body contains a field "user.id" matching cuid format
+  And the response body contains a field "user.id" matching valid UUID format
   And the response body contains "user.email" equal to "carlos.mendes@example.com"
   And the response body contains "user.role" equal to "passenger"
   And the response body contains a non-empty string "token"

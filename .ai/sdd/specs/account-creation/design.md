@@ -54,13 +54,13 @@ flowchart TD
 ### 2.1 Database Schema (PostgreSQL `core_db`)
 In accordance with [`.ai/steering/conventions.md`](file:///c:/Users/ricar/Desktop/ADS_PL2_MetroIsJustABus/.ai/steering/conventions.md):
 - Plural snake_case table name: `users`
-- Standard columns: `id` (cuid string), `created_at`, `updated_at`
+- Standard columns: `id` (UUID), `created_at`, `updated_at`
 - Unique case-insensitive index on `email`.
 
 ```sql
 -- Flyway Migration: V1__create_users_table.sql
 CREATE TABLE users (
-    id VARCHAR(36) PRIMARY KEY,
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email VARCHAR(255) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     name VARCHAR(100),
@@ -78,14 +78,15 @@ package com.metroisjustabus.core.domain;
 
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "users")
 public class User {
 
     @Id
-    @Column(length = 36)
-    private String id; // cuid
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
 
     @Column(nullable = false, unique = true, length = 255)
     private String email;
@@ -118,7 +119,7 @@ public record RegisterRequestDto(
     String email,
 
     @NotBlank(message = "Password is required")
-    @Size(min = 8, message = "Password must be at least 8 characters long")
+    @Size(min = 8, max = 128, message = "Password must be between 8 and 128 characters long")
     String password,
 
     @Size(max = 100, message = "Name must not exceed 100 characters")
@@ -133,7 +134,7 @@ public record RegisterResponseDto(
 
 // UserSummaryDto.java (Excludes password_hash)
 public record UserSummaryDto(
-    String id,
+    UUID id,
     String email,
     String name,
     String role,
@@ -161,7 +162,7 @@ public record UserSummaryDto(
   ```json
   {
     "user": {
-      "id": "ckw9xyz12000001l8abc12345",
+      "id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
       "email": "carlos.mendes@example.com",
       "name": "Carlos Mendes",
       "role": "passenger",
@@ -224,7 +225,7 @@ sequenceDiagram
             WebApp-->>Passenger: Displays "An account with this email address already exists."
         else Email is Available
             Core->>Core: Hash password with BCrypt (cost factor 12)
-            Core->>Core: Generate cuid string for user id
+            Core->>Core: Generate UUID for user id (or DB default gen_random_uuid())
             Core->>DB: INSERT INTO users (id, email, password_hash, name, role, ...)
             DB-->>Core: Commit successful
             Core->>Core: Generate signed JWT (sub: id, role: "passenger", exp: 24h)
@@ -242,6 +243,8 @@ sequenceDiagram
 
 | Decision / Alternative | Selected Option | Justification |
 |---|---|---|
+| **ID Generation Strategy** | Native PostgreSQL UUID (`gen_random_uuid()` & JPA `GenerationType.UUID`) | Replaced initial CUID proposal. Eliminates third-party generator dependencies, avoids `VARCHAR(32)` overhead, provides standard 128-bit storage, and integrates natively with Hibernate and PostgreSQL 16. |
+| **Password Upper Bound** | Maximum 128 characters (`@Size(min = 8, max = 128)`) | Mitigates Denial-of-Service (DoS) CPU exhaustion attacks against BCrypt (which operates up to 72 bytes) while giving passengers ample password length. |
 | **Authentication Authority** | Core Service as Identity Provider | Centralizes user identity in `core_db`. Downstream services (Ticketing, Notifications) decode the stateless JWT token without making synchronous HTTP calls back to Core on every request. |
 | **Password Hashing** | BCrypt (work factor 12) | Native, robust support in Spring Security (`BCryptPasswordEncoder`). Computationally expensive enough to resist brute-force/dictionary attacks. |
 | **Immediate Session Token** | Issue JWT directly upon 201 Created | Eliminates the need for the frontend to perform a redundant secondary `POST /login` immediately after registration. |

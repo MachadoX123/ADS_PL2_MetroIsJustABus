@@ -96,6 +96,7 @@
   - **Password Upper Bound & Optional Name Decision:** During review of TASK-ACC-04, human supervisor identified that lacking an upper bound on password length creates a DoS vulnerability against BCrypt (which only hashes up to 72 bytes). Decided to add a maximum limit of 128 characters to password validation (@Size(min = 8, max = 128)) while keeping the name field optional with @Size(max = 100) to allow null/empty submissions without forcing an artificial minimum.
 - **Artifact refinements, if any:**  
   - Updated code locations in `validation.md` to match the exact paths in `DEV/services/core/`.
+  - **Specification & Design Alignment (CUID to UUID):** Refined `design.md` (§2.1 schema, §2.2 JPA entity, §2.3 DTOs, §4 sequence diagram, §5 decision matrix), `requirements.md` (§5.2, Scenario 1), and `tasks.md` (TASK-ACC-01, 02, 04, 05) to eliminate *specification drift* and keep the specification as a single source of truth consistent with the adopted PostgreSQL 16 and Java native `UUID` architecture.
   - **Test Fault Correction in `AuthIntegrationTest.java` (Line 92):** Following the justified architectural migration of the user identifier from CUID (`String`) to native `UUID`, AssertJ failed compilation on `.isNotBlank()` (which only applies to `CharSequence`). Diagnosed as a *Test fault* under PL7 Part 4 diagnosis rules. Refined assertion from `assertThat(savedUser.getId()).isNotBlank()` to `assertThat(savedUser.getId()).isNotNull();`, preserving the semantic verification of identifier persistence without weakening any acceptance criteria.
 
 ---
