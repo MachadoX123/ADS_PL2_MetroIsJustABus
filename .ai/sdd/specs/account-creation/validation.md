@@ -6,6 +6,7 @@
 - **Scenario 1 — Successful passenger account registration (Happy Path):** An unauthenticated visitor submits valid registration data (`email`, `password` >= 8 characters, and `name`), receiving an HTTP `201 Created` response containing the user profile (`id`, `email`, `name`, `role: passenger`, without password hash) and a signed 24h JWT authentication token.
 - **Scenario 2 — Registration rejected due to duplicate email:** A visitor attempts to register with an already registered email (testing case-insensitivity and leading/trailing whitespace normalization), receiving an HTTP `409 Conflict` response with error code `EMAIL_ALREADY_EXISTS`, ensuring no second user is created and the original account remains intact.
 - **Scenario 3 — Registration rejected due to short password:** A visitor supplies a password with fewer than 8 characters, receiving an HTTP `400 Bad Request` response with error code `VALIDATION_ERROR`, ensuring no user record is created in the database.
+- **Scenario 4 — Registration rejected due to invalid email format:** A visitor supplies an invalid email string (missing '@' or domain parts), receiving an HTTP `400 Bad Request` response with error code `VALIDATION_ERROR`, ensuring no user record is created in the database.
 
 | Requirement / scenario | Task | Code location | Test identifier | Final result |
 |---|---|---|---|---|
@@ -21,6 +22,8 @@
 | `REQ-ACC-02`, `REQ-ACC-09`, `Scenario 2` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `testDuplicateEmailWithWhitespaceNormalization_RejectsWithConflict409` | Pass |
 | `REQ-ACC-04`, `Scenario 3` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `testShortPasswordRegistration_RejectsWithBadRequest400` | Pass |
 | `REQ-ACC-04`, `Scenario 3` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `testLongPasswordRegistration_RejectsWithBadRequest400` | Pass |
+| `REQ-ACC-03`, `Scenario 4` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `testInvalidEmailFormat_RejectsWithBadRequest400` | Pass |
+| `REQ-ACC-03`, `Scenario 4` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `testMissingLocalPartEmailFormat_RejectsWithBadRequest400` | Pass |
 
 ---
 
@@ -146,6 +149,25 @@
   [INFO] ------------------------------------------------------------------------
   ```
 
+- **Scenario 4 Verification (Invalid Email Format Execution):** `docker run --rm -v "${PWD}/DEV/services/core:/app" -w /app maven:3.9-eclipse-temurin-21 mvn test "-Dtest=AuthIntegrationTest"`  
+  **Result:** 100% passing across all 7 integration tests (Scenario 1 Happy Path, Scenario 2 Duplicate Email Primary & Normalization, Scenario 3 Short Password & Long Password, Scenario 4 Malformed Email & Missing Local Part): 7 tests run, 0 failures, 0 errors, time elapsed 26.81 s, BUILD SUCCESS:
+  ```text
+  [INFO] Running com.metroisjustabus.core.auth.AuthIntegrationTest
+  2026-11-11T13:57:55.203Z  INFO 138 --- [core-service-test] [           main] c.m.core.auth.AuthIntegrationTest        : Started AuthIntegrationTest in 17.363 seconds (process running for 20.627)
+  [INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 26.81 s -- in com.metroisjustabus.core.auth.AuthIntegrationTest
+  [INFO] 
+  [INFO] Results:
+  [INFO] 
+  [INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+  [INFO] 
+  [INFO] ------------------------------------------------------------------------
+  [INFO] BUILD SUCCESS
+  [INFO] ------------------------------------------------------------------------
+  [INFO] Total time:  01:00 min
+  [INFO] Finished at: 2026-11-11T13:58:03Z
+  [INFO] ------------------------------------------------------------------------
+  ```
+
 ---
 
 ## AI assistance and human decisions
@@ -170,5 +192,5 @@
 
 ## Limitations and reflection
 
-- **Remaining work:** Negative scenarios (`Scenario 3` weak password < 8 chars, `Scenario 4` invalid RFC email format), frontend state management and registration UI (`TASK-ACC-08` and `TASK-ACC-09` in `DEV/frontend`), and end-to-end browser acceptance tests with Playwright (`TASK-ACC-10`) remain to be integrated as subsequent increments following this validated backend vertical slice.
+- **Remaining work:** All backend acceptance scenarios from the approved PL6 specification (`Scenario 1` happy path, `Scenario 2` duplicate email conflict & normalization, `Scenario 3` password length boundaries, and `Scenario 4` invalid RFC email format) are now 100% implemented and validated with automated integration tests in `DEV/services/core`. Frontend state management and registration UI (`TASK-ACC-08` and `TASK-ACC-09` in `DEV/frontend`), and end-to-end browser acceptance tests with Playwright (`TASK-ACC-10`) remain to be integrated as subsequent increments.
 - **Reflection:** The rigorous specification developed in PL6 (explicit REST contracts, Gherkin acceptance criteria, and task decomposition) directly constrained the AI assistant to produce focused, contract-compliant components without hallucinated business rules or scope bloat. The execution of negative acceptance scenarios (Scenario 2) proved vital: while individual unit tests passed with clean mock data, the integrated test revealed an implementation bug where whitespace padding failed at Bean Validation before reaching the service layer. Classifying this failure under PL7 Part 4 as an implementation bug allowed us to fix it cleanly at the DTO construction level without relaxing acceptance criteria or modifying test expectations.

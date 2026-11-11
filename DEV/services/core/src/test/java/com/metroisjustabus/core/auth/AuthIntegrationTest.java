@@ -251,4 +251,62 @@ class AuthIntegrationTest {
         assertThat(userRepository.count()).isZero();
         assertThat(userRepository.findByEmailIgnoreCase("novo.long@example.com")).isEmpty();
     }
+
+    @Test
+    @DisplayName("Scenario 4: Registration rejected due to invalid email format (missing '@' and domain)")
+    void testInvalidEmailFormat_RejectsWithBadRequest400() throws Exception {
+        // 1. Arrange: Malformed email as specified in Gherkin Scenario 4
+        RegisterRequestDto invalidEmailPayload = new RegisterRequestDto(
+            "not-an-email",
+            "ValidPassword123",
+            "Invalid Email User"
+        );
+
+        // 2. Act: Send registration request
+        mockMvc.perform(post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(invalidEmailPayload)))
+
+            // 3. Assert: Observable HTTP Outcomes (REQ-ACC-03 & conventions.md)
+            .andExpect(status().isBadRequest())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.error.message").value("Invalid email address format"))
+            .andExpect(jsonPath("$.token").doesNotExist())
+            .andExpect(jsonPath("$.user").doesNotExist())
+            .andExpect(jsonPath("$.password").doesNotExist());
+
+        // 4. Assert: Database State (Zero records created, email not persisted)
+        assertThat(userRepository.count()).isZero();
+        assertThat(userRepository.findByEmailIgnoreCase("not-an-email")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Scenario 4 (Edge Case): Registration rejected due to missing local part before '@'")
+    void testMissingLocalPartEmailFormat_RejectsWithBadRequest400() throws Exception {
+        // 1. Arrange: Malformed email missing username before '@'
+        RegisterRequestDto missingLocalPartPayload = new RegisterRequestDto(
+            "@example.com",
+            "ValidPassword123",
+            "Invalid Email User"
+        );
+
+        // 2. Act: Send registration request
+        mockMvc.perform(post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(missingLocalPartPayload)))
+
+            // 3. Assert: Observable HTTP Outcomes (REQ-ACC-03 & conventions.md)
+            .andExpect(status().isBadRequest())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.error.message").value("Invalid email address format"))
+            .andExpect(jsonPath("$.token").doesNotExist())
+            .andExpect(jsonPath("$.user").doesNotExist())
+            .andExpect(jsonPath("$.password").doesNotExist());
+
+        // 4. Assert: Database State (Zero records created, email not persisted)
+        assertThat(userRepository.count()).isZero();
+        assertThat(userRepository.findByEmailIgnoreCase("@example.com")).isEmpty();
+    }
 }
