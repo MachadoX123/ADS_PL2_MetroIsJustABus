@@ -72,15 +72,16 @@ jobs:
       - name: Pull versioned images
         run: |
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
-          docker compose -f ${{ env.COMPOSE_FILE }} pull
+          export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
+          docker compose pull
 
       - name: Rolling update — deploy to prod (RP-025)
         run: |
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
-          COMPOSE="docker compose -f ${{ env.COMPOSE_FILE }}"
+          export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
           for svc in postgres rabbitmq core ticketing notifications frontend nginx; do
             echo "=== Rolling update: $svc ==="
-            $COMPOSE up -d --no-deps "$svc" || { echo "FAILED: $svc"; exit 1; }
+            docker compose up -d --no-deps "$svc" || { echo "FAILED: $svc"; exit 1; }
             sleep 5
           done
 
@@ -88,8 +89,8 @@ jobs:
         id: health
         run: |
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
-          COMPOSE="docker compose -f ${{ env.COMPOSE_FILE }}"
-          $COMPOSE ps --format json | jq -r '.[] | "\(.Name) \(.State) \(.Health)"'
+          export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
+          docker compose ps --format json | jq -r '.[] | "\(.Name) \(.State) \(.Health)"'
           FAIL=0
           for svc in core ticketing notifications; do
             if ! curl -sf "http://localhost/api/v1/$svc/health"; then
@@ -104,9 +105,9 @@ jobs:
         run: |
           echo "::warning::Deployment failed — rolling back to previous version"
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
-          COMPOSE="docker compose -f ${{ env.COMPOSE_FILE }}"
+          export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
           # Rollback: redeploy previous stable images
-          $COMPOSE up -d --no-deps --force-recreate || true
+          docker compose up -d --no-deps --force-recreate || true
           echo "::error::Production deployment failed and was rolled back. Check logs."
 
       - name: Record production deployment (RP-018 traceability)

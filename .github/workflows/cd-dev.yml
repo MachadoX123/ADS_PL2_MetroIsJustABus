@@ -56,29 +56,31 @@ jobs:
       - name: Pull versioned images (RP-018 traceability)
         run: |
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
-          docker compose -f ${{ env.COMPOSE_FILE }} pull --ignore-pull-failures || true
+          export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
+          docker compose pull --ignore-pull-failures || true
 
       - name: Rolling update — deploy services one at a time (RP-025)
         run: |
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
-          COMPOSE="docker compose -f ${{ env.COMPOSE_FILE }}"
+          export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
           # Rolling update: bring up each service individually
           for svc in postgres rabbitmq core ticketing notifications frontend nginx; do
             echo "=== Rolling update: $svc ==="
-            $COMPOSE up -d --no-deps "$svc" || { echo "FAILED: $svc"; exit 1; }
+            docker compose up -d --no-deps "$svc" || { echo "FAILED: $svc"; exit 1; }
             sleep 3
           done
 
       - name: Wait for services to be healthy
         run: |
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
-          docker compose -f ${{ env.COMPOSE_FILE }} ps
+          export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
+          docker compose ps
 
       - name: Health check — all services (RP-027 validation)
         run: |
           export IMAGE_TAG=${{ env.IMAGE_TAG }}
-          COMPOSE="docker compose -f ${{ env.COMPOSE_FILE }}"
-          $COMPOSE ps --format json | jq -r '.[] | "\(.Name) \(.State) \(.Health)"'
+          export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
+          docker compose ps --format json | jq -r '.[] | "\(.Name) \(.State) \(.Health)"'
           # Verify each service's /health endpoint via nginx gateway
           for svc in core ticketing notifications; do
             echo "Checking /api/v1/$svc/health ..."
