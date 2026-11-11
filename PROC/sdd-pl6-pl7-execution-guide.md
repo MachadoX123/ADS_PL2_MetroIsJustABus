@@ -8,9 +8,11 @@
 
 ## 📌 Regras de Ouro Transversais (Antes de Começar)
 
-1. **Registo Contínuo no Log de IA (`.ai/ai-interaction-log.md`):**
-   - Cada mensagem que envias à IA e cada resposta relevante devolvida **deve ser imediatamente registada** na tabela do ficheiro `.ai/ai-interaction-log.md`.
-   - Segue as 5 colunas obrigatórias:  
+1. **Registo de IA Desacoplado por Funcionalidade (Anti-Conflito no Git):**
+   - Para evitar conflitos de *merge* e *rebase* entre membros da equipa a trabalhar em paralelo, as interações de IA dividem-se em dois destinos (definidos em `.ai/ai-log-template.md` e `.ai/steering/conventions.md`):
+     - **Interações da Funcionalidade:** Registadas em `.ai/sdd/specs/<feature-name>/ai-interaction-log.md`.
+     - **Interações Globais do Repositório:** Registadas em `.ai/ai-interaction-log.md`.
+   - Cada mensagem que envias à IA e cada resposta relevante devolvida **deve ser imediatamente registada** seguindo as 5 colunas obrigatórias:  
      `| Timestamp | Parte do SDLC | LLM e Agente Usados | Prompt Fornecido pelo Utilizador | Prompt Devolvido pelo Agente |`
 2. **Supervisão Humana Ativa (A IA não decide regras de negócio):**
    - Se o enunciado oficial não detalhar uma regra, toma uma decisão de equipa explícita e documenta-a. Nunca aceites invenções cegas da IA.
@@ -26,8 +28,10 @@
 ```text
 ADS_PL2_MetroIsJustABus/
 ├── .ai/
-│   ├── ai-interaction-log.md       <-- Registo contínuo de todas as interações
+│   ├── ai-interaction-log.md       <-- Registo global/transversal do projeto
+│   ├── ai-log-template.md          <-- Diretrizes e template oficial de registo de IA
 │   └── sdd/specs/<feature-name>/   <-- Artefactos da Funcionalidade
+│       ├── ai-interaction-log.md   <-- Registo específico desta funcionalidade (anti-conflito Git)
 │       ├── requirements.md         <-- PL6 Parte 2 (Requisitos e Cenários Gherkin)
 │       ├── design.md               <-- PL6 Parte 3 (Desenho Técnico e Diagramas)
 │       ├── tasks.md                <-- PL6 Parte 4 (Decomposição de Tarefas)
@@ -85,7 +89,7 @@ ADS_PL2_MetroIsJustABus/
    - **Desafio de Testabilidade:** Os 3 cenários derivados para o requisito selecionado.
 4. **Commit da Ficha PL6:**
    ```powershell
-   git add .ai/sdd/specs/<feature-name>/ .ai/ai-interaction-log.md
+   git add .ai/sdd/specs/<feature-name>/
    git commit -m "docs(spec): [PL6] complete verifiable specification for <feature-name>"
    ```
 

@@ -65,3 +65,13 @@ Shared (all services):
 - Deployment strategy: rolling update per service; pipeline checks `/health` after deploy and rolls back on failure (RP-025/027).
 - Secrets via environment variables / secrets manager only — never in code or images (RNF-009).
 - Local: `docker compose up` runs the full stack (all services + PostgreSQL + RabbitMQ + Mailpit + Nginx).
+
+## AI Interaction Logging
+
+- **Obligatory Automated Logging:** Every AI assistant must record an entry at the end of each interaction turn according to the directives in `.ai/ai-log-template.md`.
+- **Log Routing (Git Merge/Rebase Anti-Conflict Rule):**
+  - **Feature-Specific Logs:** Interactions regarding requirements, design, tasks, code, tests, or validation of a specific feature MUST be logged in `.ai/sdd/specs/<feature-name>/ai-interaction-log.md`.
+  - **Global / Cross-Cutting Logs:** Repository-wide interactions (project kickoff, global architecture steering, shared CI/CD pipelines, team process guides in `PROC/`) MUST be logged in the root `.ai/ai-interaction-log.md`.
+- **Schema (5 Required Columns):**
+  `| Timestamp | Parte do SDLC | LLM e Agente Usados | Prompt Fornecido pelo Utilizador | Prompt Devolvido pelo Agente |`
+
