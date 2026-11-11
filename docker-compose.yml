@@ -22,6 +22,7 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-mjb}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mjb_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-mjb}
       POSTGRES_MULTIPLE_DATABASES: core_db,ticketing_db,notifications_db,disruptions_db
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -83,7 +84,7 @@ services:
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: ${RABBITMQ_USER:-mjb}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-mjb_dev_password}
-      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-in-prod}
+      JWT_SECRET: ${JWT_SECRET:-404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
       SERVER_PORT: 8080
     depends_on:
       postgres:
@@ -118,7 +119,7 @@ services:
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: ${RABBITMQ_USER:-mjb}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-mjb_dev_password}
-      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-in-prod}
+      JWT_SECRET: ${JWT_SECRET:-404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
       PAYMENT_GATEWAY_URL: http://payment-simulator:8080
       CORE_SERVICE_URL: http://core:8080
       ASPNETCORE_URLS: http://+:8080

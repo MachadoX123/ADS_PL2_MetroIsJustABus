@@ -15,4 +15,11 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.10" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Remove="Ticketing.Tests/**" />
+    <Content Remove="Ticketing.Tests/**" />
+    <EmbeddedResource Remove="Ticketing.Tests/**" />
+    <None Remove="Ticketing.Tests/**" />
+  </ItemGroup>
+
 </Project>
