@@ -109,7 +109,7 @@ services:
       dockerfile: Dockerfile
     container_name: mjb-ticketing
     environment:
-      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: ticketing_db
@@ -120,9 +120,7 @@ services:
       RABBITMQ_USER: ${RABBITMQ_USER:-mjb}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-mjb_dev_password}
       JWT_SECRET: ${JWT_SECRET:-404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
-      PAYMENT_GATEWAY_URL: http://payment-simulator:8080
-      CORE_SERVICE_URL: http://core:8080
-      ASPNETCORE_URLS: http://+:8080
+      SERVER_PORT: 8080
     depends_on:
       postgres:
         condition: service_healthy
@@ -184,7 +182,7 @@ services:
       dockerfile: Dockerfile
     container_name: mjb-disruptions
     environment:
-      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: disruptions_db
@@ -194,7 +192,7 @@ services:
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: ${RABBITMQ_USER:-mjb}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-mjb_dev_password}
-      ASPNETCORE_URLS: http://+:8080
+      SERVER_PORT: 8080
     depends_on:
       postgres:
         condition: service_healthy

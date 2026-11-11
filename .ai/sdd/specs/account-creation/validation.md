@@ -39,9 +39,9 @@
 | `REQ-ACC-01`, `Scenario 1` | `TASK-ACC-09` | `DEV/frontend/src/features/auth/RegisterForm.tsx` | `submit_successfulRegistration_triggersNavigationCallback` | Pass |
 | `REQ-ACC-01`, `RNF-012` | `TASK-ACC-09` | `DEV/frontend/src/pages/Register.tsx` | `render_unauthenticatedUser_displaysRegistrationHeaderAndForm` | Pass |
 | `REQ-ACC-01`, `REQ-ACC-07` | `TASK-ACC-09` | `DEV/frontend/src/pages/Register.tsx` | `render_authenticatedUser_displaysAlreadySignedInAlert` | Pass |
-| `REQ-ACC-08`, `Scenario 5` | `TASK-ACC-10` | `tests/e2e/auth-register.spec.ts` | `viewLines_unauthenticatedVisitor_allowsPublicAccessWithoutLogin` | Not run |
-| `REQ-ACC-01`, `Scenario 1` | `TASK-ACC-10` | `tests/e2e/auth-register.spec.ts` | `register_validPassengerCredentials_redirectsToDashboardWithAuthenticatedSession` | Not run |
-| `REQ-ACC-02`, `Scenario 2` | `TASK-ACC-10` | `tests/e2e/auth-register.spec.ts` | `register_duplicateEmailSubmission_displaysConflictAlertBanner` | Not run |
+| `REQ-ACC-08`, `Scenario 5` | `TASK-ACC-10` | `DEV/frontend/e2e/auth-register.spec.ts` | `viewLines_unauthenticatedVisitor_allowsPublicAccessWithoutLogin` | Pass |
+| `REQ-ACC-01`, `Scenario 1` | `TASK-ACC-10` | `DEV/frontend/e2e/auth-register.spec.ts` | `register_validPassengerCredentials_redirectsToDashboardWithAuthenticatedSession` | Pass |
+| `REQ-ACC-02`, `Scenario 2` | `TASK-ACC-10` | `DEV/frontend/e2e/auth-register.spec.ts` | `register_duplicateEmailSubmission_displaysConflictAlertBanner` | Pass |
 
 ---
 
@@ -230,13 +230,25 @@
 
 - **System Acceptance & E2E Verification (TASK-ACC-10):**
   - Working directory: `DEV/frontend` (or repository root)
-  - Prerequisites: Containerized full stack running (`frontend`, `core`, `core_db`, `gateway`), Playwright installed (`npx playwright install --with-deps chromium`).
-  - Test command: `npx playwright test` (ou via Docker: `docker run --rm --network host -v "${PWD}/DEV/frontend:/app" -w /app mcr.microsoft.com/playwright:v1.49.0-noble npx playwright test`)
+  - Prerequisites: Containerized full stack running (`mjb-frontend`, `mjb-core`, `mjb-postgres`, `mjb-ticketing`, `mjb-notifications`, `mjb-disruptions`, `mjb-nginx`), Playwright test suite in `DEV/frontend/e2e/auth-register.spec.ts`.
+  - Test command:
+    ```powershell
+    docker run --rm -e BASE_URL=http://host.docker.internal -v "${PWD}/DEV/frontend:/app" -w /app mcr.microsoft.com/playwright:v1.49.0-noble npx playwright test
+    ```
   - Scope: Validates end-to-end system scenarios across browser, frontend SPA, API gateway, Core Service, and PostgreSQL database:
     1. `viewLines_unauthenticatedVisitor_allowsPublicAccessWithoutLogin` (Scenario 5 / `REQ-ACC-08`)
     2. `register_validPassengerCredentials_redirectsToDashboardWithAuthenticatedSession` (Scenario 1 / `REQ-ACC-01`)
     3. `register_duplicateEmailSubmission_displaysConflictAlertBanner` (Scenario 2 / `REQ-ACC-02`)
-  - Execution Status: Prepared and ready for execution against the running stack / CI pipeline (`cd-dev.yml`).
+  - **Result:** 100% passing across all 3 end-to-end acceptance tests (3 passed, 1 worker, duration 10.2s):
+    ```text
+    Running 3 tests using 1 worker
+
+      ✓  1 [chromium] › auth-register.spec.ts:11:3 › account-creation (TASK-ACC-10): End-to-End Acceptance Tests › viewLines_unauthenticatedVisitor_allowsPublicAccessWithoutLogin (281ms)
+      ✓  2 [chromium] › auth-register.spec.ts:25:3 › account-creation (TASK-ACC-10): End-to-End Acceptance Tests › register_validPassengerCredentials_redirectsToDashboardWithAuthenticatedSession (741ms)
+      ✓  3 [chromium] › auth-register.spec.ts:65:3 › account-creation (TASK-ACC-10): End-to-End Acceptance Tests › register_duplicateEmailSubmission_displaysConflictAlertBanner (379ms)
+
+      3 passed (10.2s)
+    ```
 
 ---
 
@@ -264,5 +276,5 @@
 
 ## Limitations and reflection
 
-- **Remaining work:** All backend acceptance scenarios from the approved PL6 specification (`Scenario 1` happy path, `Scenario 2` duplicate email conflict & normalization, `Scenario 3` password length boundaries, and `Scenario 4` invalid RFC email format) are now 100% implemented and validated with automated integration tests in `DEV/services/core`. Frontend state management and registration UI (`TASK-ACC-08` and `TASK-ACC-09` in `DEV/frontend`), and end-to-end browser acceptance tests with Playwright (`TASK-ACC-10`) remain to be integrated as subsequent increments.
+- **Remaining work:** None for feature `account-creation`. All 10 tasks across backend data & security layer (`TASK-ACC-01` to `TASK-ACC-07`), frontend client store and UI (`TASK-ACC-08` and `TASK-ACC-09`), and end-to-end system acceptance tests with Playwright (`TASK-ACC-10`) are 100% implemented, verified with automated tests (25 total automated tests: 7 core integration, 15 frontend unit/component, 3 E2E system), and running successfully on the local containerized stack. Ready for Pull Request to `main`.
 - **Reflection:** The rigorous specification developed in PL6 (explicit REST contracts, Gherkin acceptance criteria, and task decomposition) directly constrained the AI assistant to produce focused, contract-compliant components without hallucinated business rules or scope bloat. The execution of negative acceptance scenarios (Scenario 2) proved vital: while individual unit tests passed with clean mock data, the integrated test revealed an implementation bug where whitespace padding failed at Bean Validation before reaching the service layer. Classifying this failure under PL7 Part 4 as an implementation bug allowed us to fix it cleanly at the DTO construction level without relaxing acceptance criteria or modifying test expectations.

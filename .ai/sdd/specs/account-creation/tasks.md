@@ -228,7 +228,8 @@ flowchart TD
 ### TASK-ACC-10: End-to-End Acceptance Tests (Playwright)
 
 - **Type:** Validation (System / E2E Testing)
-- **Repository Area:** `tests/e2e/auth-register.spec.ts`, `DEV/frontend/e2e/auth-register.spec.ts`
+- **Status:** Completed (3/3 E2E tests passing against running containerized stack)
+- **Repository Area:** `DEV/frontend/e2e/auth-register.spec.ts`
 - **Traceability:** `REQ-ACC-01`, `REQ-ACC-08`, `Scenario 1`, `Scenario 2`, `Scenario 5`
 - **Dependencies:** `TASK-ACC-07`, `TASK-ACC-09`
 - **Actionable Description:**  
