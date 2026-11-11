@@ -183,11 +183,19 @@ flowchart TD
 - **Traceability:** `REQ-ACC-07`, `Scenario 1`
 - **Dependencies:** `TASK-ACC-06`
 - **Actionable Description:**
-  1. Implement Zustand store `useAuthStore` managing `token: string | null`, `user: UserSummary | null`, and `isAuthenticated: boolean`.
-  2. Implement TanStack Query mutation hook `useRegisterMutation()` calling `POST /api/v1/auth/register` via Axios/Fetch.
-  3. On success, store the JWT in `useAuthStore` (and local storage/cookies) and navigate to dashboard.
+  1. Implement Zustand store `useAuthStore` managing `token: string | null`, `user: UserSummary | null`, and `isAuthenticated: boolean` with `localStorage` persistence.
+  2. Implement typed API client `registerUser()` in `authApi.ts` calling `POST /api/v1/auth/register` with Zod validation and structured `AuthApiError` parsing.
+  3. Implement TanStack Query mutation hook `useRegisterMutation()` calling `registerUser()`, updating `useAuthStore` on success, and invoking navigation callback.
+  4. Write unit tests adhering strictly to `Method_Scenario_ExpectedResult`:
+     - `getState_initialLoadWithoutStorage_returnsUnauthenticatedDefaultState`
+     - `setAuth_validCredentials_setsAuthenticatedStateAndPersistsSession`
+     - `logout_authenticatedSession_clearsStateAndResetsToUnauthenticated`
+     - `registerUser_validPassengerPayload_returnsCreatedUserAndToken`
+     - `registerUser_conflict409ErrorEnvelope_throwsAuthApiErrorWithSpecificCode`
+     - `registerUser_validationError400Envelope_throwsAuthApiErrorWithValidationDetails`
+     - `useRegisterMutation_successfulRegistration_transitionsStoreToAuthenticatedAndInvokesNavigation`
 - **Verifiable Completion Condition:**  
-  Frontend unit test verifies state transitions from unauthenticated to authenticated upon successful mock API response.
+  `npm run test:unit` in `DEV/frontend/` passes 100% on auth store and mutation tests, verifying state transition from unauthenticated to authenticated upon successful registration.
 
 ---
 

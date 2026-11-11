@@ -24,6 +24,13 @@
 | `REQ-ACC-04`, `Scenario 3` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `register_longPasswordExceeds128Chars_rejectsWithBadRequest400` | Pass |
 | `REQ-ACC-03`, `Scenario 4` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `register_invalidEmailFormat_rejectsWithBadRequest400` | Pass |
 | `REQ-ACC-03`, `Scenario 4` | `TASK-ACC-07` | `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/AuthIntegrationTest.java` | `register_missingLocalPartEmailFormat_rejectsWithBadRequest400` | Pass |
+| `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-08` | `DEV/frontend/src/features/auth/useAuthStore.ts` | `getState_initialLoadWithoutStorage_returnsUnauthenticatedDefaultState` | Pass |
+| `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-08` | `DEV/frontend/src/features/auth/useAuthStore.ts` | `setAuth_validCredentials_setsAuthenticatedStateAndPersistsSession` | Pass |
+| `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-08` | `DEV/frontend/src/features/auth/useAuthStore.ts` | `logout_authenticatedSession_clearsStateAndResetsToUnauthenticated` | Pass |
+| `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-08` | `DEV/frontend/src/features/auth/authApi.ts` | `registerUser_validPassengerPayload_returnsCreatedUserAndToken` | Pass |
+| `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-08` | `DEV/frontend/src/features/auth/authApi.ts` | `registerUser_conflict409ErrorEnvelope_throwsAuthApiErrorWithSpecificCode` | Pass |
+| `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-08` | `DEV/frontend/src/features/auth/authApi.ts` | `registerUser_validationError400Envelope_throwsAuthApiErrorWithValidationDetails` | Pass |
+| `REQ-ACC-07`, `Scenario 1` | `TASK-ACC-08` | `DEV/frontend/src/features/auth/useRegisterMutation.ts` | `useRegisterMutation_successfulRegistration_transitionsStoreToAuthenticatedAndInvokesNavigation` | Pass |
 
 ---
 
@@ -167,6 +174,26 @@
   [INFO] Finished at: 2026-11-11T13:58:03Z
   [INFO] ------------------------------------------------------------------------
   ```
+
+- **Scenario 1 Frontend Data Layer Verification (TASK-ACC-08):**
+  - Working directory: `DEV/frontend`
+  - Prerequisites: Node 20+ container (`node:20-alpine`).
+  - Test command: `docker run --rm -v "${PWD}/DEV/frontend:/app" -w /app node:20-alpine sh -c "npm install && npm run test:unit"`
+  - **Result:** 100% passing across frontend data layer (`useAuthStore` and `useRegisterMutation`): 2 test files, 7 tests run, 0 failures, 0 errors, time elapsed 6.65 s:
+    ```text
+    > metroisjustabus-frontend@0.0.1-stub test:unit
+    > vitest run
+
+     RUN  v2.1.9 /app
+
+     ✓ src/features/auth/__tests__/useAuthStore.test.ts (3 tests) 4ms
+     ✓ src/features/auth/__tests__/useRegisterMutation.test.tsx (4 tests) 75ms
+
+     Test Files  2 passed (2)
+          Tests  7 passed (7)
+       Start at  14:43:12
+       Duration  6.65s (transform 353ms, setup 1.97s, collect 853ms, tests 79ms, environment 6.99s, prepare 1.38s)
+    ```
 
 ---
 
