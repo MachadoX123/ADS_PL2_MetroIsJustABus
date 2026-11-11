@@ -16,6 +16,8 @@
    - Se o enunciado oficial não detalhar uma regra, toma uma decisão de equipa explícita e documenta-a. Nunca aceites invenções cegas da IA.
 3. **Ambiente de Testes (Docker Desktop):**
    - Se não tiveres o `mvn` (Maven), Java 21 ou Node.js configurados no teu PATH local do Windows, corre os testes através dos contentores Docker efémeros (ver comandos na secção final).
+4. **Sincronização Imediata contra 'Spec Drift' (Manter a Spec Viva):**
+   - Se durante a implementação (PL7) tomares uma decisão arquitetural ou de segurança diferente do rascunho inicial (ex: substituir CUID por UUID nativo, impor limite máximo de 128 na password), **atualiza no mesmo instante o `design.md` e o `tasks.md`**. Não deixes a especificação desatualizada para o fim! Isto garante que a spec é uma fonte de verdade viva (*living documentation*).
 
 ---
 
