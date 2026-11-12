@@ -141,6 +141,9 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
+      - name: Static analysis — RP-009 (non-blocking in stub phase)
+        run: mvn -B checkstyle:check pmd:check || echo "::warning::Static analysis reported issues (non-blocking)"
+
       - name: Build + tests — RP-005 / RP-006 / RP-012
         run: mvn -B verify
 
