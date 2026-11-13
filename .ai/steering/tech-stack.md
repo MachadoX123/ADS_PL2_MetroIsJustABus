@@ -15,11 +15,12 @@
 
 All backend microservices are Java 21 + Spring Boot 3.3+ — uniform stack, single build tool (Maven), shared conventions.
 
-- **Gateway:** Nginx reverse proxy routing `/api/v1/*`
+- **Gateway:** Nginx reverse proxy routing `/api/v1/*` with rate limiting and SSL termination
 - **Validation:** Jakarta/Bean Validation (`@Valid`, DTO records)
 - **Auth:** JWT with role claims (`passenger`/`staff`) + bcrypt
 - **Real-time:** SSE or WebSockets (live disruption alerts, occupancy updates)
 - **Messaging:** RabbitMQ v4 (AMQP 0-9-1), topic exchanges + DLQ via Spring AMQP
+- **Database Migrations:** Flyway for version-controlled SQL migrations (never edited after apply)
 
 #### 1. Core Service — Java (Spring Boot 3.3+, Java 21 LTS)
 
@@ -53,6 +54,7 @@ Passenger subscriptions (lines/stops/planned trips), preferences, affected-passe
 | Frontend | React `19.x`, TS `5.x`, Vite `6.x`, Tailwind `3.4+`/`4.x` |
 | Java | Java `21 LTS`, Spring Boot `3.3+`, Hibernate `6.x` |
 | Database | PostgreSQL `16` |
+| Migrations | Flyway `10.x` |
 | Broker | RabbitMQ `4.x` (or `3.13` Alpine) |
 | Containers | Docker `27.x`, Compose `v2.x` |
 
@@ -64,7 +66,7 @@ Passenger subscriptions (lines/stops/planned trips), preferences, affected-passe
 2. **Database-per-Service on one Postgres 16 container:** isolated logical DBs — `core_db`, `ticketing_db`, `notifications_db`.
 3. **Transactional Outbox + Idempotency:** event-emitting writes go to a local `outbox` table in the same ACID transaction; critical write endpoints enforce `Idempotency-Key` headers.
 4. **Eventual consistency for occupancy:** validations emit `validation.accepted` to RabbitMQ; Core consumes async — no cross-service sync updates.
-5. **API Gateway (Nginx):** unified reverse proxy serves the React frontend and routes `/api/v1/{service}` → respective microservices; eliminates CORS, unifies SSL/auth boundary.
+5. **API Gateway (Nginx):** unified reverse proxy serves the React frontend and routes `/api/v1/{service}` → respective microservices; eliminates CORS, unifies SSL/auth boundary, and provides rate limiting for public endpoints.
 6. **Simulated external services:** Payment Gateway Simulator (configurable latency + error injection) · Validator Simulator (load/event generator for validation stress-testing) · Mailpit (test SMTP with web UI to inspect emails).
 
 ### Why PostgreSQL?
