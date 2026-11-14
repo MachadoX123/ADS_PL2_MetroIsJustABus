@@ -241,6 +241,7 @@ jobs:
           cache-to: type=gha,mode=max
 
   # ─── Quality Gate Summary ───────────────────────────────────────────────
+  # AI justifies this extra step with RP-013 compliance and clarity (or good practice for traceability)
   quality-gate:
     name: Quality Gate — All Checks Passed
     needs: [changes, core, ticketing, notifications]

@@ -21,4 +21,3 @@ public class HealthController {
         return ResponseEntity.ok(Map.of("status", "ready", "service", "core"));
     }
 }
- 

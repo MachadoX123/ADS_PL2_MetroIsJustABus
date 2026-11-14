@@ -34,7 +34,6 @@ export async function registerUser(payload: RegisterRequest): Promise<RegisterRe
         response.status
       );
     }
-    
     throw new AuthApiError(
       'UNKNOWN_ERROR',
       response.statusText || 'An unexpected error occurred during registration',
