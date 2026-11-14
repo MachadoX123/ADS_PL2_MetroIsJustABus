@@ -16,3 +16,4 @@ public class HealthController {
         return ResponseEntity.ok(Map.of("status", "ok", "service", "ticketing"));
     }
 }
+ 
