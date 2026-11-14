@@ -10,10 +10,8 @@ name: CI — Build, Test & Quality Gate
 
 on:
   push:
-    branches: [main]
+    branches: ['*']
     tags: ['v*']
-  pull_request:
-    branches: [main]
 
 env:
   REGISTRY: ghcr.io
