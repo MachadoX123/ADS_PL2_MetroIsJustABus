@@ -1,0 +1,344 @@
+# Implementation & Validation Tasks: Ticket Purchase & Issuance
+
+**Feature Name:** Ticket Purchase & Issuance  
+**Directory:** `.ai/sdd/specs/ticket-purchase/tasks.md`  
+**Branch:** `4-feat-ticket-purchase`  
+**SDLC Phase:** PL6 — Part 4: Task Decomposition (Preparation for PL7)  
+**Status:** Initial Task Plan (Draft for Team Review; not implemented)  
+**Specification baseline:** [`requirements.md`](requirements.md), `REQ-TKP-01`–`REQ-TKP-12`, Scenarios 1–11; [`design.md`](design.md), Sections 1–6.
+
+**Authority and scope:** The official course project statement takes precedence over team requirements (`REQ/REQUISITOS.md`) and `.ai/steering/` decisions. The selected **initial PL7 vertical slice is Scenario 1** (authenticated passenger purchases one ticket after an approved *simulated* payment, and the purchase and ticket are durably persisted and retrievable). This is a **proposed** one-ticket-per-request boundary (`DEC-TKP-01`), not an imposed project rule. Additional scenarios in this plan complete the bounded purchase feature, not the entire Ticketing & Validation subsystem.
+
+**Planning-only notice:** Paths identify proposed work in the current repository; they do not imply that classes, migrations, tests or integrations already exist. No builds or tests were executed while drafting this plan. **Do not freeze the behavior affected by an open decision**; independent preparatory work (test setup, Java port/interfaces, Flyway scaffolding and initial reviewed tests) may proceed without silently accepting undecided business rules.
+
+---
+
+## 1. Task Dependency & Execution Graph
+
+```mermaid
+flowchart TD
+    T01["TASK-TKP-01: PL7 acceptance test baseline"]
+    T02["TASK-TKP-02: Ticketing persistence & test setup"]
+    T03["TASK-TKP-03: Flyway SQL migration"]
+    T04["TASK-TKP-04: JPA entities & repositories"]
+    T05["TASK-TKP-05: Passenger JWT authorization"]
+    T06["TASK-TKP-06: DTOs & error contract"]
+    T07["TASK-TKP-07: Catalogue read API"]
+    T08["TASK-TKP-08: Payment simulator adapter"]
+    T09["TASK-TKP-09: Idempotent purchase persistence"]
+    T10["TASK-TKP-10: Approved-payment purchase & issuance"]
+    T11["TASK-TKP-11: Purchase REST endpoint"]
+    T12["TASK-TKP-12: Payment failures & recovery"]
+    T13["TASK-TKP-13: My tickets API"]
+    T14["TASK-TKP-14: React purchase & tickets UI"]
+    T15["TASK-TKP-15: Acceptance, integration & E2E validation"]
+    T16["TASK-TKP-16: CI integration & evidence"]
+
+    T02 --> T01
+    T02 --> T03 --> T04
+    T04 --> T07
+    T04 --> T09
+    T05 --> T11
+    T06 --> T07
+    T06 --> T11
+    T08 --> T10
+    T09 --> T10
+    T04 --> T10
+    T10 --> T11
+    T04 --> T13
+    T05 --> T13
+    T06 --> T13
+    T10 --> T13
+    T11 --> T12
+    T08 --> T12
+    T07 --> T14
+    T11 --> T14
+    T13 --> T14
+    T01 --> T15
+    T12 --> T15
+    T13 --> T15
+    T14 --> T15
+    T15 --> T16
+```
+
+**Execution principle:** `TASK-TKP-01` provides the PL7 test-first baseline for Scenario 1 **before implementing purchase behavior**. Minimal environment/test configuration (`TASK-TKP-02`) can precede the first runnable tests; a compile/import/setup error does **not** count as an expected behavioral failure. Implement the small Scenario 1 slice first, then expand to failure/recovery scenarios. Tasks shown in parallel may proceed concurrently only if their interfaces have been agreed.
+
+**Approval gates (not silently assumed):**
+
+- **G1:** Confirm `DEC-TKP-01` one ticket/request, `DEC-TKP-02` initial `COMPRADO` state, and `DEC-TKP-03` paths/DTOs **before finalizing schema and Scenario 1 contract**. Also reconcile `RF-025` Portuguese states with `tech-stack.md` English labels; do not create two enums/state machines.
+- **G2:** The updated ZIP contains **no existing payment simulator/API**. The team must **choose and specify** an in-process `PaymentGateway` adapter or a separate simulator, with approve/reject/timeout, operation identity and failure controls, before marking integrated payment behavior complete. **An external HTTP API is not required**; port/test-first work is unblocked.
+- **G3:** **Observed already:** Core JWT `sub` is a user UUID, `role` is a claim, and Compose passes `JWT_SECRET` to both services. **Still required:** implement and verify Ticketing signature, expiry, allowed HMAC algorithm (`signWith(signingKey)` in Core does not guarantee HS256), and passenger-role checks with actual signed tokens **before `TASK-TKP-05` is complete**.
+- **G4:** Confirm `DEC-TKP-04` retry response, key scope/retention and recovery semantics **before finalizing Scenarios 4–5**.
+
+---
+
+## 2. Detailed Task Specifications
+
+### TASK-TKP-01: Derive and Execute the Initial PL7 Acceptance Test
+
+- **Type:** Validation (Test-first / API + Persistence)
+- **Repository Area:** `DEV/services/ticketing/src/test/java/com/metroisjustabus/ticketing/`; `.ai/sdd/specs/ticket-purchase/validation.md`
+- **Traceability:** `REQ-TKP-02`, `REQ-TKP-03`, `REQ-TKP-04`, `REQ-TKP-09`, `REQ-TKP-11`; **Scenario 1**; PL7 Parts 1–2.
+- **Dependencies:** `TASK-TKP-02` for a runnable PostgreSQL test environment; reviewed PL6 baseline and G1 for exact expectations. **Must precede purchase behavior implementation (`TASK-TKP-09`–`TASK-TKP-11`).**
+- **Actionable Description:**
+  1. Translate Scenario 1 into a small number of executable JUnit 5/Spring Boot tests against the real Ticketing application boundary and PostgreSQL (Testcontainers), not mocked purchase persistence.
+  2. Set up a reproducible authenticated passenger, configured ticket type and **controlled simulated-payment boundary**. A test double is allowed at the external payment boundary, clearly labeled; it is not proof that a real simulator integration works.
+  3. Verify the observable API outcome, **one persisted purchase**, **one persisted ticket** with correct passenger/type, no consumption/activation, and retrieval through the passenger's ticket list. Avoid inventing exact prices or expiry periods.
+  4. Execute the tests **before** implementing the missing purchase behavior. Record the exact command, working directory and observed result in `validation.md`. Separate genuine assertion failures from a test that cannot compile/start. If the scenario already passes, verify that it exercises real behavior and do not manufacture a failure.
+  5. Finalize names following `Method_Scenario_ExpectedResult`, then synchronize identifiers in **test source**, this `tasks.md`, and `validation.md`.
+- **Verifiable Completion Condition:** An executable, requirement-linked Scenario 1 test has an **actual initial execution record** and asserts persistent side effects as well as the response. No test result is claimed before execution.
+
+---
+
+### TASK-TKP-02: Configure PostgreSQL, Flyway and Test Dependencies in Ticketing
+
+- **Type:** Implementation (Backend infrastructure / database setup)
+- **Repository Area:** `DEV/services/ticketing/pom.xml`; `DEV/services/ticketing/src/main/resources/`; `DEV/services/ticketing/src/test/`; existing Docker Compose files.
+- **Traceability:** `REQ-TKP-04`, `REQ-TKP-11`; `RNF-014`, `RNF-015`; PL7 test setup.
+- **Dependencies:** None; reuse current project configuration rather than creating a second PostgreSQL server.
+- **Actionable Description:**
+  1. Add necessary Spring Data JPA, PostgreSQL JDBC, Flyway (`flyway-core` and PostgreSQL support), Jakarta Validation and Testcontainers PostgreSQL/test dependencies; keep Java 21/Spring Boot and Maven versions consistent with the repository.
+  2. Configure Ticketing to connect **only** to `ticketing_db`, using existing Compose-provided environment variables/secrets. Preserve the existing health endpoint and Docker build.
+  3. Configure Flyway migration discovery and `spring.jpa.hibernate.ddl-auto=validate` (or the team-approved equivalent) so schema creation is version controlled rather than implicit.
+  4. Make an isolated PostgreSQL/Testcontainers test profile runnable; do not use H2 tests as sole evidence of production PostgreSQL behavior.
+- **Verifiable Completion Condition:** Ticketing test configuration boots with a real PostgreSQL database and Flyway enabled; application starts with the agreed credentials/configuration and existing health functionality is unaffected. Record actual commands/results during PL7.
+
+---
+
+### TASK-TKP-03: Create Flyway Migration for the Ticketing Purchase Schema
+
+- **Type:** Implementation (Database / SQL)
+- **Repository Area:** `DEV/services/ticketing/src/main/resources/db/migration/`
+- **Traceability:** `REQ-TKP-01`, `REQ-TKP-04`, `REQ-TKP-05`, `REQ-TKP-09`, `REQ-TKP-10`, `REQ-TKP-11`; **Scenarios 1, 4, 7, 8**; `design.md` Section 2.1.
+- **Dependencies:** `TASK-TKP-02`; **G1** (especially purchase cardinality and initial state).
+- **Actionable Description:**
+  1. Inspect existing migrations on the **updated branch** before choosing the next version; add a new immutable Flyway migration (e.g. `V1__create_ticketing_purchase_tables.sql` **only if no Ticketing V1 exists**).
+  2. Define proposed `ticket_types`, `purchases` and `tickets` in PostgreSQL 16. Use plural `snake_case`, UUID `id`, `created_at`, `updated_at`, required columns, FKs **within `ticketing_db`**, useful indexes and check/uniqueness constraints as justified in `design.md`. Confirm one DB/API ticket-state representation or documented mapping: `RF-025` is in Portuguese whereas `tech-stack.md` uses English.
+  3. Include `(passenger_id, idempotency_key)` uniqueness and stable `payment_operation_id` uniqueness on purchases; `tickets.purchase_id UNIQUE` **only if** one ticket per purchase is approved.
+  4. Store `passenger_id` as an external Core UUID **without** a cross-database FK. Preserve purchase amount/currency snapshots if approved; keep time-pass first-validation/expiry fields unset on purchase.
+  5. Provide deterministic development/test catalogue fixtures for the **four team-defined types** using agreed configuration; do not invent official fare amounts, fixed single-ticket expiry or monthly interpretation.
+- **Verifiable Completion Condition:** Migration succeeds on a **fresh PostgreSQL 16 `ticketing_db`**, Flyway history records it, constraints reject relevant duplicate/invalid references, and restarting the service does not reapply or lose the schema. Applied migrations are not edited afterward.
+
+---
+
+### TASK-TKP-04: Implement JPA Entities, Repositories and Query Boundaries
+
+- **Type:** Implementation (Java / Persistence)
+- **Repository Area:** `DEV/services/ticketing/src/main/java/com/metroisjustabus/ticketing/{purchase,catalogue,ticket}/` (feature-based package layout)
+- **Traceability:** `REQ-TKP-01`, `REQ-TKP-04`, `REQ-TKP-05`, `REQ-TKP-08`–`REQ-TKP-11`; **Scenarios 1, 4, 6–8**.
+- **Dependencies:** `TASK-TKP-03`.
+- **Actionable Description:**
+  1. Create JPA persistence entities for catalogue types, purchase operations and issued tickets, aligned with the approved migration; keep persistence types out of REST responses.
+  2. Implement repositories for catalogue lookup, purchase lookup by **passenger + idempotency key**, ticket lookup by authenticated passenger, and atomic issue/finalization operations.
+  3. Model purchase status separately from ticket state. Keep the five `RF-025` states `COMPRADO`, `ATIVO`, `ESGOTADO`, `EXPIRADO`, `CANCELADO` in the draft; reconcile their English labels in `tech-stack.md` before implementing DB/API enum encoding. Do not invent automatic validation transitions.
+  4. Add PostgreSQL integration tests for unique constraints, owner-scoped queries and ticket/purchase relationships, using the agreed test naming convention.
+- **Verifiable Completion Condition:** Repository tests against Testcontainers PostgreSQL prove that a purchase and ticket can be written/retrieved, uniqueness is enforced at DB level, and a query for passenger A does not return passenger B's tickets.
+
+---
+
+### TASK-TKP-05: Verify Core-Issued JWTs and Enforce Passenger Authorization
+
+- **Type:** Implementation + Validation (Backend security)
+- **Repository Area:** `DEV/services/ticketing/src/main/java/com/metroisjustabus/ticketing/security/`; related tests.
+- **Traceability:** `REQ-TKP-02`, `REQ-TKP-08`, `REQ-TKP-12`; **Scenarios 2, 6**; `RNF-009`, `RNF-010`.
+- **Dependencies:** **G3**; can be developed alongside DB tasks after JWT contract confirmation.
+- **Actionable Description:**
+  1. Use the existing Core `JwtTokenProvider.java` contract (`sub` = UUID, `role` = `passenger`/`staff`, expiry default 24 h) and the Compose-provided `JWT_SECRET`; **implement and test** verification of signature, expiry, approved HMAC algorithm and `passenger` role. Core uses `signWith(signingKey)` without fixing HS256. Do not trust decoded-but-unverified claims.
+  2. Establish a verified principal/security context; obtain passenger UUID **server-side**, never from untrusted request body/query parameters.
+  3. Enforce `401` for missing/invalid credentials and `403` for a valid token without the required passenger role; no payment side effect on either path.
+  4. Reuse existing gateway/security patterns, propagate `X-Correlation-ID`, and ensure no tokens or personal data appear in logs.
+- **Verifiable Completion Condition:** MockMvc/integration tests using **validly signed** test tokens (plus invalid, expired and wrong-role tokens) demonstrate correct authorization, ownership isolation and **zero** payment/persistence effects on rejected requests.
+
+---
+
+### TASK-TKP-06: Finalize API DTOs, Input Validation and Consistent Errors
+
+- **Type:** Implementation (Backend API contracts)
+- **Repository Area:** `DEV/services/ticketing/src/main/java/com/metroisjustabus/ticketing/{purchase,ticket,catalogue}/api/` and exception-handling package.
+- **Traceability:** `REQ-TKP-01`–`REQ-TKP-06`, `REQ-TKP-08`; **Scenarios 1–4, 6, 8**; `design.md` Sections 2.3 and 3.
+- **Dependencies:** **G1/G4** for contract details; code can be shaped in parallel with `TASK-TKP-03` after team approval.
+- **Actionable Description:**
+  1. Review and approve proposed plural paths under the existing `/api/v1/ticketing/` Nginx prefix; align actual controller mappings with proxy rewrites.
+  2. Define Java `record` DTOs with Jakarta/Bean Validation for ticket types, purchase requests/responses and ticket summaries; expose no persistence entities.
+  3. Require `Idempotency-Key` for purchase writes; reject malformed/missing inputs with the agreed `400` envelope.
+  4. Implement/reuse `@RestControllerAdvice` with `{ "error": { "code": "...", "message": "..." } }` and standardized `400`, `401`, `403`, `404`, `409`, `422` **as applicable to agreed cases**, not invented failure categories.
+  5. Document the approved replay/pending response and status **before** encoding it as a test assertion.
+- **Verifiable Completion Condition:** Contract/MockMvc tests verify payload schemas, status codes, validation errors and absence of sensitive fields; OpenAPI/spec examples, if used, agree with implemented DTOs and `requirements.md`.
+
+---
+
+### TASK-TKP-07: Expose a Read-Only Ticket Catalogue
+
+- **Type:** Implementation + Validation (Backend catalogue)
+- **Repository Area:** `DEV/services/ticketing/src/main/java/com/metroisjustabus/ticketing/catalogue/`; tests.
+- **Traceability:** `REQ-TKP-01`; **Scenario 8**.
+- **Dependencies:** `TASK-TKP-04`, `TASK-TKP-06`; approved catalogue test fixture/configuration.
+- **Actionable Description:**
+  1. Add a read-only catalogue service and proposed `GET /api/v1/ticketing/ticket-types` route.
+  2. Return the **four configured** types and purchase-relevant pricing/conditions from persisted or agreed catalogue configuration, not hard-coded arbitrary example prices.
+  3. Keep staff catalogue creation/price edits **outside** this feature; if catalogue management is not available yet, use documented fixtures and identify this as an integration dependency.
+  4. Add a controller/repository acceptance test for Scenario 8.
+- **Verifiable Completion Condition:** With a controlled four-type catalogue, the endpoint returns correct configured type codes, prices and conditions without modifying catalogue data.
+
+---
+
+### TASK-TKP-08: Implement the Simulated Payment Gateway Boundary
+
+- **Type:** Implementation + Validation (Integration / simulated external dependency)
+- **Repository Area:** `DEV/services/ticketing/src/main/java/com/metroisjustabus/ticketing/purchase/payment/`; simulator integration/config; tests.
+- **Traceability:** `REQ-TKP-03`, `REQ-TKP-06`, `REQ-TKP-07`, `REQ-TKP-12`; **Scenarios 1, 3, 5**.
+- **Dependencies:** **G2** — team selection of the simulator implementation/contract. **Not blocked for port/interface or controlled test-first work**; the current repo has no existing simulator, and a separate HTTP API is not mandatory. Full integration and failure/recovery evidence depend on the agreed implementation.
+- **Actionable Description:**
+  1. Define the application-facing `PaymentGateway` port with a **stable payment operation ID**, agreed amount/currency and correlation ID.
+  2. Implement the **team-approved simulated adapter**, in-process behind this Java port or as a separate component if justified, exposing **approved**, **definitively rejected** and **unknown/timeout** outcomes. Do not integrate a real provider or assume existing HTTP endpoints.
+  3. Confirm whether repeated calls with the same operation ID are deduplicated or queryable, and how technical compensation/reconciliation works before enabling those paths.
+  4. Write controlled adapter/contract tests; distinguish a mocked boundary from a successful call to the deployed simulator.
+- **Verifiable Completion Condition:** The **implemented, configured** simulated adapter (not merely an external-boundary mock) demonstrably handles approved, rejected and timeout outcomes via executable tests; identity/repeat semantics are documented. If the selected implementation is unavailable, mark full integration **Blocked**, not `Pass`.
+
+---
+
+### TASK-TKP-09: Persist and Claim Idempotent Purchase Operations
+
+- **Type:** Implementation + Validation (Java / transactional persistence)
+- **Repository Area:** `DEV/services/ticketing/src/main/java/com/metroisjustabus/ticketing/purchase/`; database integration tests.
+- **Traceability:** `REQ-TKP-04`, `REQ-TKP-05`, `REQ-TKP-11`; **Scenarios 1, 4**.
+- **Dependencies:** `TASK-TKP-04`, `TASK-TKP-06`; **G4** for replay/change-payload response and key scope.
+- **Actionable Description:**
+  1. Persist or look up a purchase operation scoped by verified `passenger_id` and `Idempotency-Key`; include the request fingerprint.
+  2. Reuse the original purchase/operation on same-key/same-payload retry without issuing another ticket or initiating a second payment operation; reject same-key/different-payload according to approved contract.
+  3. Handle concurrent same-key requests using DB uniqueness and a bounded claim/lease or other **documented** safe coordination mechanism; retain stable payment operation identity.
+  4. Keep the gateway call **outside** long-running DB transactions/locks; avoid holding transactions open while waiting on network requests.
+  5. Test sequential and concurrent duplicates, not merely frontend double-click prevention.
+- **Verifiable Completion Condition:** PostgreSQL integration tests show **at most one purchase operation/payment identity** per accepted idempotency key and prevent duplicate ticket issuance under concurrent requests; no unapproved replay code/status is asserted.
+
+---
+
+### TASK-TKP-10: Implement Approved-Payment Purchase and Atomic Ticket Issuance
+
+- **Type:** Implementation + Validation (Backend business logic)
+- **Repository Area:** `DEV/services/ticketing/src/main/java/com/metroisjustabus/ticketing/purchase/`; ticket persistence; tests.
+- **Traceability:** `REQ-TKP-02`–`REQ-TKP-05`, `REQ-TKP-09`–`REQ-TKP-11`; **Scenarios 1, 7**.
+- **Dependencies:** `TASK-TKP-04`, `TASK-TKP-08`, `TASK-TKP-09`; **G1/G2**.
+- **Actionable Description:**
+  1. Implement the proposed one-ticket purchase flow: authorize passenger, find configured type, claim/persist pending operation, request **simulated** payment, and finalize only on confirmed approval.
+  2. In **one local `@Transactional` finalization**, mark purchase as completed and insert its issued ticket with the authenticated passenger, selected type and approved initial state (`DEC-TKP-02`).
+  3. Never issue a usable ticket for unknown/rejected payment; never use Core's database tables directly.
+  4. For a pass, persist `first_validated_at = NULL` and do not start the time window or consume journeys at purchase. Preserve catalogue-defined limits without inventing specific durations.
+  5. Run and refine the prewritten **Scenario 1** tests from `TASK-TKP-01`, preserving their reviewed expectations; add an explicit Scenario 7 persistence test.
+- **Verifiable Completion Condition:** Approved-payment Scenario 1 passes **against actual Spring Boot code and PostgreSQL**: one completed purchase, exactly one issued ticket, correct authenticated owner/type, stable fields, no activation/consumption, and a ticket query can retrieve it once the query API is in place.
+
+---
+
+### TASK-TKP-11: Expose the Purchase REST Endpoint
+
+- **Type:** Implementation + Validation (Backend API)
+- **Repository Area:** `DEV/services/ticketing/src/main/java/com/metroisjustabus/ticketing/purchase/api/`; MockMvc tests; Nginx route checks.
+- **Traceability:** `REQ-TKP-02`–`REQ-TKP-06`, `REQ-TKP-09`; **Scenarios 1–4**.
+- **Dependencies:** `TASK-TKP-05`, `TASK-TKP-06`, `TASK-TKP-10`.
+- **Actionable Description:**
+  1. Implement approved `POST /api/v1/ticketing/purchases` controller (`@RestController`, `@Valid`) with server-side verified passenger identity and `Idempotency-Key`.
+  2. Map purchase result to contract DTO, including issued ticket reference on completed success. **Do not** report success when payment/issuance status is uncertain.
+  3. Apply standard error envelope and documented statuses. Confirm gateway routing preserves authentication and correlation headers.
+  4. Add MockMvc tests for authenticated success and unauthorized/invalid requests; ensure no payment side effects on denied access.
+- **Verifiable Completion Condition:** HTTP integration tests exercise the real controller/service/persistence flow with required headers and documented statuses; verified `401/403` requests invoke neither payment nor ticket issuance.
+
+---
+
+### TASK-TKP-12: Implement Rejection, Timeouts, Compensation and Safe Recovery
+
+- **Type:** Implementation + Validation (Backend resilience / Saga)
+- **Repository Area:** `DEV/services/ticketing/src/main/java/com/metroisjustabus/ticketing/purchase/`; simulator adapter and tests.
+- **Traceability:** `REQ-TKP-03`, `REQ-TKP-05`–`REQ-TKP-07`, `REQ-TKP-12`; **Scenarios 3–5, 9–10**.
+- **Dependencies:** `TASK-TKP-08`, `TASK-TKP-09`, `TASK-TKP-10`, `TASK-TKP-11`; **G2/G4, approved recovery capabilities**.
+- **Actionable Description:**
+  1. On confirmed payment refusal, record a non-success purchase outcome and issue **no** usable ticket; return the agreed error contract (Scenario 3).
+  2. On timeout/ambiguous payment, keep an explicitly recoverable state; query/reconcile using the stable operation reference before reissuing any request with financial effect.
+  3. If a payment was approved but ticket finalization fails, arrange **technical compensation or safe finalization/reconciliation** (Saga). Do not claim instant reversal or call an API that does not exist.
+  4. Implement bounded retries with durable state and observability; ensure duplicate client requests/worker retries never create a second ticket.
+  5. Write failure-injection tests for refusal, timeout, issuance failure, recovery, concurrent retries, and failure isolation from Notifications (Scenario 9), and unknown-payment recovery (Scenario 10).
+- **Verifiable Completion Condition:** Controlled integration tests demonstrate no ticket on refused payment, no duplicate payment/ticket on uncertain retry, and eventual **verified** consistent outcomes after induced issuance failure; unresolved simulator capability stays **Blocked**, not falsely passing.
+
+---
+
+### TASK-TKP-13: Expose Passenger-Scoped Ticket Listing
+
+- **Type:** Implementation + Validation (Backend query API)
+- **Repository Area:** `DEV/services/ticketing/src/main/java/com/metroisjustabus/ticketing/ticket/`; tests.
+- **Traceability:** `REQ-TKP-08`, `REQ-TKP-09`, `REQ-TKP-10`; **Scenarios 1, 6, 7**.
+- **Dependencies:** `TASK-TKP-04`, `TASK-TKP-05`, `TASK-TKP-06`, `TASK-TKP-10` for end-to-end issued-ticket retrieval.
+- **Actionable Description:**
+  1. Implement approved `GET /api/v1/ticketing/tickets` returning DTOs scoped to **verified JWT `sub`**, including type, state, remaining journeys where applicable and available validity data.
+  2. Expose `null` or documented absence for time-pass activation/expiry values not yet determined; never fabricate first validation time on purchase.
+  3. Ensure unauthorized visitors cannot query tickets and client-provided alternative passenger IDs do not bypass repository-level filtering.
+  4. Add PostgreSQL-backed two-passenger integration test and ticket-list controller test.
+- **Verifiable Completion Condition:** Scenario 6 passes with real persistence: passenger A sees A's tickets and never B's, including through modified request parameters; Scenario 1's issued ticket appears in its owner's listing.
+
+---
+
+### TASK-TKP-14: Implement Passenger Catalogue, Checkout and My Tickets UI
+
+- **Type:** Implementation + Validation (Frontend React)
+- **Repository Area:** `DEV/frontend/src/features/ticketing/`; `DEV/frontend/src/pages/`; associated Vitest tests.
+- **Traceability:** `REQ-TKP-01`–`REQ-TKP-06`, `REQ-TKP-08`–`REQ-TKP-10`; **Scenarios 1–4, 6–8**.
+- **Dependencies:** `TASK-TKP-07`, `TASK-TKP-11`, `TASK-TKP-13`; agreed API DTOs.
+- **Actionable Description:**
+  1. Reuse the **existing shared React SPA and auth store**; do not create a new Ticketing frontend or duplicate server data in Zustand.
+  2. Build catalogue read, ticket selection/checkout, pending/failure feedback, and My Tickets displays using existing Tailwind/shadcn components.
+  3. Use TanStack Query hooks (`useQuery`/`useMutation`), Zod for API payloads, the agreed error envelope and toasts; preserve an `Idempotency-Key` when retrying **the same** intended operation, rather than generating a new key for every HTTP retry.
+  4. Use named exports and team file naming conventions; protect routes appropriately without relying on client-side checks as the security boundary.
+  5. Write Vitest/Testing Library tests for catalogue, successful purchase, failed payment feedback, retry behavior and owner ticket list rendering.
+- **Verifiable Completion Condition:** Frontend unit/component tests pass using the established toolchain; against a running dev stack a passenger can purchase via the shared UI and see the issued ticket. UI-only/mocked tests do **not** prove persisted issuance.
+
+---
+
+### TASK-TKP-15: Complete Scenario-Based Integration and End-to-End Validation
+
+- **Type:** Validation (Unit / PostgreSQL integration / system E2E)
+- **Repository Area:** `DEV/services/ticketing/src/test/`; `DEV/frontend/src/features/ticketing/**/__tests__/`; `DEV/frontend/e2e/`; `.ai/sdd/specs/ticket-purchase/validation.md`.
+- **Traceability:** **Scenarios 1–11**; `REQ-TKP-01`–`REQ-TKP-12`; PL7 Parts 3–5.
+- **Dependencies:** `TASK-TKP-01`, `TASK-TKP-07`, `TASK-TKP-11`–`TASK-TKP-14`; resolved simulator/recovery gates for failure scenarios.
+- **Actionable Description:**
+  1. Complete acceptance coverage for **each** Gherkin Scenarios 1–11 in `requirements.md`, with tests mapped to IDs. Include meaningful **failure/recovery** coverage, not merely `/health` or mocked business logic.
+  2. Use JUnit 5/MockMvc + **Testcontainers PostgreSQL** for real state assertions; use Vitest/Testing Library for UI, Playwright or REST-level full-stack tests for deployed behavior.
+  3. Test duplicate requests under concurrency, rejected/unknown payment, issuance failure and recovery, auth/ownership boundaries, unchanged pass activation, catalogue types, Notifications-down isolation (Scenario 9), and persistence across Ticketing restart (Scenario 11) where applicable.
+  4. Verify failure causes before corrections; never weaken accepted assertions merely to obtain green checks. Run regression checks after changes.
+  5. In `validation.md` record exact commands, directory/prerequisites, initial failing baseline (or justified absence), final outputs, failures and blocked cases, traceability, human review, AI interventions and limits. Use exact synchronized `Method_Scenario_ExpectedResult` method names finalized in PL7.
+  6. Verify Scenario 11 with a Ticketing application-container restart while PostgreSQL persistent data remain intact; confirm original ticket retrieval and no replayed payment.
+- **Verifiable Completion Condition:** The selected **complete Scenario 1** has passing executable tests of production behavior and persistence, human-reviewed implementation and reproducible evidence; broader scenarios are marked individually **Pass / Fail / Blocked / Not run** based on reality, not assumed complete.
+
+---
+
+### TASK-TKP-16: Integrate Ticket Purchase into CI/CD and Record Reviewable Evidence
+
+- **Type:** Implementation + Validation (CI / delivery / evidence)
+- **Repository Area:** Existing `.github/workflows/ci.yml`, `.github/workflows/cd-dev.yml`, Docker/Compose configuration, feature documentation. Changes to shared files require coordination with the CI/CD owner.
+- **Traceability:** `REQ-TKP-11`, `REQ-TKP-12`; **Scenario 1** and applicable scenarios; project requirements for testing, containerization and CI/CDE/CD.
+- **Dependencies:** `TASK-TKP-15` for finished acceptance evidence, plus existing shared pipeline/runtime.
+- **Actionable Description:**
+  1. Ensure the Ticketing Maven build, quality checks and automated tests are actually executed as required in CI; do not hide test failures behind permissive commands or a green gate with skipped tests.
+  2. Confirm the Ticketing Docker image is versioned and can be deployed to dev with matching image/tag or other **documented, traceable** artifact promotion; do not claim CI-tested artifact deployment if CD rebuilds a different image locally.
+  3. Run end-to-end/system checks on the deployed dev version, including Scenario 1's observable API + persisted ticket, as available to the group.
+  4. Preserve deployment/test logs and link the corresponding commit, image, job and evidence in `validation.md` / final team report.
+  5. Keep the work limited to this feature; coordinate any shared workflow changes to avoid interfering with the imminent Checkpoint 2.
+- **Verifiable Completion Condition:** A real pipeline execution (not just committed YAML) supplies a green, non-skipped Ticketing build/test/quality result and a traceable deployable version; deployed acceptance evidence is reproducible or explicitly marked **Blocked / Not run**.
+
+---
+
+## 3. Explicitly Deferred, Conditional or Blocked Work
+
+| Item / gate | Status and decision owner | Why it matters / allowed work meanwhile |
+|---|---|---|
+| **`DEC-TKP-01` one ticket/request** | **Team review required** (G1) | Affects purchase DTO/cardinality and `tickets.purchase_id UNIQUE`. Can prepare documentation and tests, but not approve this silently. |
+| **`DEC-TKP-02` initial `COMPRADO` and `DEC-TKP-03` routes/DTOs** | **Team review required** (G1) | Needed to freeze Scenario 1 API and state assertions. Reconcile Portuguese `RF-025` vs. English `tech-stack.md` state labels; the existing Nginx `/api/v1/ticketing/` route is confirmed, but DTO/resource contracts remain proposals. |
+| **Payment simulator boundary** | **Team implementation choice required** (G2) | No simulator exists in the snapshot. Define a `PaymentGateway` port now; choose and implement an in-process adapter or separate simulator before counting integrated Scenario 1/failure tests. A missing external HTTP service is **not** an intrinsic blocker. |
+| **Ticketing JWT verification contract** | **Claims/secret observed; implementation pending** (G3) | Core issues JWTs with `sub` UUID and `role`; Compose shares `JWT_SECRET`. Ticketing must still verify signature, algorithm, expiry and role with compatible real tokens. No mandatory Core database lookup is established. |
+| **`DEC-TKP-04` idempotency replay, retention, key scoping** | **Team review required** (G4) | Needed to finalize Scenario 4 and concurrent retry handling; no duplicate issuance is already mandatory. |
+| **Saga compensation / reconciliation** | **Conditional on confirmed simulator capabilities** | If payment outcome/reversal cannot be determined safely, Scenario 5 remains blocked pending a real recovery contract; not solved by ignoring errors. |
+| **Catalogue administration, validation, occupancy, Notifications UI** | **Out of this feature** | Separate features own these capabilities; do not silently implement them under Ticket Purchase. Read-only catalogue fixtures are permitted when identified as fixtures. |
+| **New `purchase.*` events / outbox** | **Deferred unless a consumer/event contract is approved** | Do not introduce RabbitMQ integration only to make the diagram more distributed; when required, use a local transactional outbox and documented event schema. |
+| **Exact fare prices, single/10-journey expiry and monthly-pass interpretation** | **Not imposed by assignment** | Use team-approved catalogue data/policy or mark as open for the later validation feature; never fabricate business rules. |
+| **Production deployment / refund-to-passenger UI / transfer flow** | **Outside this bounded PL7 slice** | Production and cross-service behavior remain group-level final-delivery concerns; technical compensation is still in scope for purchase recovery. |
+
+**PL6 → PL7 transition gate:** `review.md` must record at least **two genuine findings**, decisions (accept/reject/defer), a requirements-to-design-to-tasks-to-acceptance traceability matrix, and the three-scenario testability challenge. Do not invent findings or claim human approvals that have not happened. Begin PL7 implementation only after the **selected Scenario 1** is testable and its blocking G1–G3 decisions are clarified.
+
+**No spec drift:** When PL7 generates definitive test method names, immediately update the corresponding `TASK-TKP-*` descriptions here and the exact identifiers in `validation.md`. A requirement/scenario ID points to an artifact; it does not automatically supply the artifact's contents.
