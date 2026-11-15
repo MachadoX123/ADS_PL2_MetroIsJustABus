@@ -4,12 +4,12 @@
 **Directory:** `.ai/sdd/specs/ticket-purchase/tasks.md`  
 **Branch:** `4-feat-ticket-purchase`  
 **SDLC Phase:** PL6 — Part 4: Task Decomposition (Preparation for PL7)  
-**Status:** Initial Task Plan (Draft for Team Review; not implemented)  
+**Status:** Draft plan for team review; `TASK-TKP-02` implemented and locally validated on 2026-11-15 (CI/Linux and Compose runtime not yet verified); remaining tasks pending.
 **Specification baseline:** [`requirements.md`](requirements.md), `REQ-TKP-01`–`REQ-TKP-12`, Scenarios 1–11; [`design.md`](design.md), Sections 1–6.
 
 **Authority and scope:** The official course project statement takes precedence over team requirements (`REQ/REQUISITOS.md`) and `.ai/steering/` decisions. The selected **initial PL7 vertical slice is Scenario 1** (authenticated passenger purchases one ticket after an approved *simulated* payment, and the purchase and ticket are durably persisted and retrievable). This is a **proposed** one-ticket-per-request boundary (`DEC-TKP-01`), not an imposed project rule. Additional scenarios in this plan complete the bounded purchase feature, not the entire Ticketing & Validation subsystem.
 
-**Planning-only notice:** Paths identify proposed work in the current repository; they do not imply that classes, migrations, tests or integrations already exist. No builds or tests were executed while drafting this plan. **Do not freeze the behavior affected by an open decision**; independent preparatory work (test setup, Java port/interfaces, Flyway scaffolding and initial reviewed tests) may proceed without silently accepting undecided business rules.
+**Planning and execution notice:** Except for the implemented `TASK-TKP-02` configuration and its test class, paths identify proposed work; they do not imply that purchase classes, schema migrations, acceptance tests or integrations already exist. No builds or tests were executed when the PL6 draft was originally prepared; the subsequent PL7 `TASK-TKP-02` executions are recorded in [`validation.md`](validation.md). **Do not freeze the behavior affected by an open decision**; independent preparatory work may proceed without silently accepting undecided business rules.
 
 ---
 
@@ -17,22 +17,38 @@
 
 ```mermaid
 flowchart TD
-    T01["TASK-TKP-01: PL7 acceptance test baseline"]
-    T02["TASK-TKP-02: Ticketing persistence & test setup"]
-    T03["TASK-TKP-03: Flyway SQL migration"]
-    T04["TASK-TKP-04: JPA entities & repositories"]
-    T05["TASK-TKP-05: Passenger JWT authorization"]
-    T06["TASK-TKP-06: DTOs & error contract"]
-    T07["TASK-TKP-07: Catalogue read API"]
-    T08["TASK-TKP-08: Payment simulator adapter"]
-    T09["TASK-TKP-09: Idempotent purchase persistence"]
-    T10["TASK-TKP-10: Approved-payment purchase & issuance"]
-    T11["TASK-TKP-11: Purchase REST endpoint"]
-    T12["TASK-TKP-12: Payment failures & recovery"]
-    T13["TASK-TKP-13: My tickets API"]
-    T14["TASK-TKP-14: React purchase & tickets UI"]
-    T15["TASK-TKP-15: Acceptance, integration & E2E validation"]
-    T16["TASK-TKP-16: CI integration & evidence"]
+    subgraph BACKEND["Backend — Ticketing Service (Java 21 / Spring Boot 3)"]
+        T02["TASK-TKP-02: Ticketing persistence & test setup"]
+        T03["TASK-TKP-03: Flyway SQL migration"]
+        T04["TASK-TKP-04: JPA entities & repositories"]
+        T05["TASK-TKP-05: Passenger JWT authorization"]
+        T06["TASK-TKP-06: DTOs & error contract"]
+        T07["TASK-TKP-07: Catalogue read API"]
+        T08["TASK-TKP-08: Payment simulator adapter"]
+        T09["TASK-TKP-09: Idempotent purchase persistence"]
+        T10["TASK-TKP-10: Approved-payment purchase & issuance"]
+        T11["TASK-TKP-11: Purchase REST endpoint"]
+        T12["TASK-TKP-12: Payment failures & recovery"]
+        T13["TASK-TKP-13: My tickets API"]
+    end
+
+    subgraph FRONTEND["Frontend — Web Application (React 19 + TypeScript)"]
+        T14["TASK-TKP-14: React purchase & tickets UI"]
+    end
+
+    subgraph TESTING["Testing & Validation"]
+        T01["TASK-TKP-01: PL7 acceptance test baseline"]
+        T15["TASK-TKP-15: Acceptance, integration & E2E validation"]
+    end
+
+    subgraph DELIVERY["CI/CD & Evidence"]
+        T16["TASK-TKP-16: CI integration & evidence"]
+    end
+
+    style BACKEND fill:#fffde6,stroke:#cbbf69,stroke-width:1px
+    style FRONTEND fill:#fffde6,stroke:#cbbf69,stroke-width:1px
+    style TESTING fill:#fffde6,stroke:#cbbf69,stroke-width:1px
+    style DELIVERY fill:#fffde6,stroke:#cbbf69,stroke-width:1px
 
     T02 --> T01
     T02 --> T03 --> T04
@@ -101,7 +117,11 @@ flowchart TD
   2. Configure Ticketing to connect **only** to `ticketing_db`, using existing Compose-provided environment variables/secrets. Preserve the existing health endpoint and Docker build.
   3. Configure Flyway migration discovery and `spring.jpa.hibernate.ddl-auto=validate` (or the team-approved equivalent) so schema creation is version controlled rather than implicit.
   4. Make an isolated PostgreSQL/Testcontainers test profile runnable; do not use H2 tests as sole evidence of production PostgreSQL behavior.
+  5. Configuration smoke tests (`TicketingPersistenceConfigurationTest`): `database_RealPostgres_ConnectsToTicketingDb`, `flyway_RealPostgres_InitializesMigrationEngine`, `healthEndpoint_RealPostgres_ReturnsOk`; keep names synchronized with `validation.md`.
 - **Verifiable Completion Condition:** Ticketing test configuration boots with a real PostgreSQL database and Flyway enabled; application starts with the agreed credentials/configuration and existing health functionality is unaffected. Record actual commands/results during PL7.
+- **Implementation and local test status (2026-11-15):** Persistence/test dependencies, datasource properties, test profile, Flyway migration directory, and three `TicketingPersistenceConfigurationTest` smoke tests implemented. Testcontainers version pinned to `1.21.4` in Ticketing's `pom.xml` after the initially inherited version failed against Docker Engine 29.9.3 (client API `1.32`, minimum accepted `1.40`).
+- **Observed verification:** `mvn -B "-Dtest=TicketingPersistenceConfigurationTest" test` — **BUILD SUCCESS, 3 tests, 0 failures/errors/skips**; `mvn -B verify` — **BUILD SUCCESS, 4 tests, 0 failures/errors/skips**, executable Spring Boot JAR created. Both commands were executed from `DEV/services/ticketing` on Windows 11 / Java 21 / Maven 3.9.11 with Docker Engine 29.9.3 and real PostgreSQL 16 via Testcontainers. The original `TicketingApplicationTest` also passed. See [`validation.md`](validation.md) for timestamps, test names, failure and repair details.
+- **Remaining verification boundary:** Direct application startup with the repository's Docker Compose stack and Linux/CI results have **not** been observed; no business migrations, purchase behavior or Scenario 1 acceptance tests are claimed. Team review/approval is still pending.
 
 ---
 
