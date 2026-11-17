@@ -18,7 +18,7 @@ The system SHALL authenticate passengers and operational staff using their email
 - **THEN** the system returns HTTP 401 Unauthorized with standard error code `"INVALID_CREDENTIALS"` and message `"Invalid email or password"` without revealing whether the email exists.
 
 #### Scenario: Failed login due to invalid request format
-- **WHEN** a client submits a login request with missing email, invalid email format, or blank password
+- **WHEN** a client submits a login request with missing email, invalid email format, blank password, or password exceeding 128 characters
 - **THEN** the system returns HTTP 400 Bad Request with field-level validation errors.
 
 ### Requirement: User Session Termination and Logout

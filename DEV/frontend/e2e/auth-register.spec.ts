@@ -8,6 +8,15 @@ test.describe('account-creation (TASK-ACC-10): End-to-End Acceptance Tests', () 
     password: 'Password123',
   };
 
+  test('rootRoute_unauthenticatedVisitor_redirectsToLines', async ({ page }) => {
+    // Root route redirects to /lines per AS-19
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/lines/);
+    await expect(
+      page.getByRole('heading', { name: /Public Timetables & Lines/i })
+    ).toBeVisible();
+  });
+
   test('viewLines_unauthenticatedVisitor_allowsPublicAccessWithoutLogin', async ({ page }) => {
     // E2E-01: Visitor loads /lines and views timetables without logging in (REQ-ACC-08, Scenario 5)
     await page.goto('/lines');

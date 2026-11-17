@@ -2,10 +2,13 @@ package com.metroisjustabus.core.service;
 
 import com.metroisjustabus.core.domain.User;
 import com.metroisjustabus.core.domain.UserRepository;
+import com.metroisjustabus.core.dto.LoginRequestDto;
+import com.metroisjustabus.core.dto.LoginResponseDto;
 import com.metroisjustabus.core.dto.RegisterRequestDto;
 import com.metroisjustabus.core.dto.RegisterResponseDto;
 import com.metroisjustabus.core.dto.UserSummaryDto;
 import com.metroisjustabus.core.exception.EmailAlreadyExistsException;
+import com.metroisjustabus.core.exception.InvalidCredentialsException;
 import com.metroisjustabus.core.security.JwtTokenProvider;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -82,5 +85,36 @@ public class AuthService {
         );
 
         return new RegisterResponseDto(userSummary, token);
+    }
+
+    /**
+     * Authenticates a user (passenger or staff) via email and password credentials.
+     *
+     * @param request the validated login request payload
+     * @return LoginResponseDto containing signed 24h JWT token and user summary
+     * @throws InvalidCredentialsException if the email is not found or password does not match
+     */
+    @Transactional(readOnly = true)
+    public LoginResponseDto login(LoginRequestDto request) {
+        String normalizedEmail = request.email().trim().toLowerCase();
+
+        User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
+            .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
+
+        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            throw new InvalidCredentialsException("Invalid email or password");
+        }
+
+        String token = jwtTokenProvider.generateToken(user);
+
+        UserSummaryDto userSummary = new UserSummaryDto(
+            user.getId(),
+            user.getEmail(),
+            user.getName(),
+            user.getRole(),
+            user.getCreatedAt()
+        );
+
+        return new LoginResponseDto(token, userSummary);
     }
 }

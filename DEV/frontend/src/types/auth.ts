@@ -22,6 +22,21 @@ export const RegisterResponseSchema = z.object({
 });
 export type RegisterResponse = z.infer<typeof RegisterResponseSchema>;
 
+export const LoginRequestSchema = z.object({
+  email: z.string().trim().email('Invalid email address format'),
+  password: z
+    .string()
+    .min(1, 'Password is required')
+    .max(128, 'Password must not exceed 128 characters'),
+});
+export type LoginRequest = z.infer<typeof LoginRequestSchema>;
+
+export const LoginResponseSchema = z.object({
+  user: UserSummarySchema,
+  token: z.string(),
+});
+export type LoginResponse = z.infer<typeof LoginResponseSchema>;
+
 export const ApiErrorDetailsSchema = z.object({
   code: z.string(),
   message: z.string(),

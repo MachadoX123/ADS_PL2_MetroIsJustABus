@@ -32,15 +32,15 @@ graph TD
 
 ## 2. Actionable Task Breakdown
 
-- [ ] **TASK-AUTH-01: Create backend login DTOs and exception mapping**
+- [x] **TASK-AUTH-01: Create backend login DTOs and exception mapping**
   * **Type:** Backend Development
   * **Repository Area:** `DEV/services/core/src/main/java/com/metroisjustabus/core/`
   * **Traceability:** `RF-057`, Scenarios 1, 2, 3, 4
   * **Dependencies:** None
-  * **Description:** Create `LoginRequestDto` record with Jakarta Bean Validation (`@NotBlank`, `@Email`) and `LoginResponseDto` record. Create `InvalidCredentialsException` and update `GlobalExceptionHandler` to map it to HTTP 401 Unauthorized with standard `ApiErrorResponse` (`code = "INVALID_CREDENTIALS"`).
+  * **Description:** Create `LoginRequestDto` record with Jakarta Bean Validation (`@NotBlank`, `@Email`, `@Size(max = 128)`) and `LoginResponseDto` record. Create `InvalidCredentialsException` and update `GlobalExceptionHandler` to map it to HTTP 401 Unauthorized with standard `ApiErrorResponse` (`code = "INVALID_CREDENTIALS"`).
   * **Completion Condition:** Unit tests in `GlobalExceptionHandlerTest` pass confirming HTTP 401 mapping and DTO validation.
 
-- [ ] **TASK-AUTH-02: Implement credential verification and login in AuthService**
+- [x] **TASK-AUTH-02: Implement credential verification and login in AuthService**
   * **Type:** Backend Development
   * **Repository Area:** `DEV/services/core/src/main/java/com/metroisjustabus/core/service/`
   * **Traceability:** `RF-057`, `RF-016`, Scenarios 1, 2, 3
@@ -48,7 +48,7 @@ graph TD
   * **Description:** Add `login(LoginRequestDto)` to `AuthService`. Normalize email with `.toLowerCase().trim()`, look up user in `UserRepository`. Verify password hash with `passwordEncoder.matches()`. On failure, throw `InvalidCredentialsException`. On success, generate JWT via `jwtTokenProvider.generateToken(user)` and return `LoginResponseDto`.
   * **Completion Condition:** Unit tests in `AuthServiceTest` pass verifying successful token generation and rejection of wrong password or non-existent email.
 
-- [ ] **TASK-AUTH-03: Expose POST /api/v1/auth/login endpoint in AuthController**
+- [x] **TASK-AUTH-03: Expose POST /api/v1/auth/login endpoint in AuthController**
   * **Type:** Backend Development
   * **Repository Area:** `DEV/services/core/src/main/java/com/metroisjustabus/core/controller/`
   * **Traceability:** `RF-057`, Scenarios 1, 4
@@ -56,7 +56,7 @@ graph TD
   * **Description:** Add `@PostMapping("/login")` method in `AuthController` accepting `@Valid @RequestBody LoginRequestDto` and returning `ResponseEntity.ok(authService.login(dto))`.
   * **Completion Condition:** Controller compiles and routes requests to `AuthService`.
 
-- [ ] **TASK-AUTH-04: Automated backend integration tests for login scenarios**
+- [x] **TASK-AUTH-04: Automated backend integration tests for login scenarios**
   * **Type:** Backend Integration Testing
   * **Repository Area:** `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/`
   * **Traceability:** `RF-057`, Scenarios 1, 2, 3, 4
@@ -68,7 +68,7 @@ graph TD
     * `login_invalidEmailFormat_returns400WithValidationError`
   * **Completion Condition:** All integration tests pass against live PostgreSQL container.
 
-- [ ] **TASK-AUTH-05: Create frontend TypeScript types, Zod schemas, and API client**
+- [x] **TASK-AUTH-05: Create frontend TypeScript types, Zod schemas, and API client**
   * **Type:** Frontend Development
   * **Repository Area:** `DEV/frontend/src/`
   * **Traceability:** `RF-057`, Scenarios 1, 4
@@ -76,7 +76,7 @@ graph TD
   * **Description:** Define `LoginRequest`, `LoginResponse`, and `LoginResponseSchema` in `types/auth.ts`. Implement `loginSchema.ts` with Zod validation. Add `loginUser(payload: LoginRequest): Promise<LoginResponse>` in `features/auth/authApi.ts` with proper error handling and `AuthApiError` extraction.
   * **Completion Condition:** Type checks pass with `npm run type-check`.
 
-- [ ] **TASK-AUTH-06: Implement LoginForm component and useLoginMutation hook**
+- [x] **TASK-AUTH-06: Implement LoginForm component and useLoginMutation hook**
   * **Type:** Frontend Development
   * **Repository Area:** `DEV/frontend/src/features/auth/`
   * **Traceability:** `RF-057`, `RNF-012`, Scenarios 1, 2, 3, 4
@@ -84,7 +84,7 @@ graph TD
   * **Description:** Create `useLoginMutation.ts` integrating TanStack Query and `useAuthStore.setAuth(token, user)`. Create `LoginForm.tsx` using Tailwind CSS and shadcn/ui components (`Input`, `Button`, `Alert`), handling submission, loading state, error alert banners, and redirecting on success. Create `/login` route page.
   * **Completion Condition:** Form renders cleanly, validates inputs, and submits to API.
 
-- [ ] **TASK-AUTH-07: Implement navigation header with authentication state and Logout**
+- [x] **TASK-AUTH-07: Implement navigation header with authentication state and Logout**
   * **Type:** Frontend Development
   * **Repository Area:** `DEV/frontend/src/components/` and `DEV/frontend/src/features/auth/`
   * **Traceability:** `RF-058`, Scenarios 5, 6
@@ -92,7 +92,7 @@ graph TD
   * **Description:** Update application header/navbar to observe `useAuthStore`. When unauthenticated, show "Sign In" / "Register" links. When authenticated, show user greeting, role badge, and "Logout" button. Clicking Logout calls `useAuthStore.logout()` and `queryClient.clear()` to purge cached private data, clearing token and redirecting to `/login`.
   * **Completion Condition:** User can trigger logout, observing session clearance and query cache eviction.
 
-- [ ] **TASK-AUTH-08: Automated frontend unit and component tests**
+- [x] **TASK-AUTH-08: Automated frontend unit and component tests**
   * **Type:** Frontend Testing
   * **Repository Area:** `DEV/frontend/src/features/auth/__tests__/`
   * **Traceability:** `RF-057`, `RF-058`
@@ -104,9 +104,9 @@ graph TD
     * `authApi_loginUser_handles401ErrorCorrectly`
   * **Completion Condition:** `npm run test:unit -- --coverage` passes with >= 90% coverage.
 
-- [ ] **TASK-AUTH-09: End-to-end system validation with Playwright**
+- [x] **TASK-AUTH-09: End-to-end system validation with Playwright**
   * **Type:** System / E2E Testing
-  * **Repository Area:** `DEV/e2e/tests/`
+  * **Repository Area:** `DEV/frontend/e2e/`
   * **Traceability:** `RF-057`, `RF-058`, Scenarios 1, 2, 5
   * **Dependencies:** `TASK-AUTH-04`, `TASK-AUTH-07`
   * **Description:** Add Playwright tests against containerized environment:

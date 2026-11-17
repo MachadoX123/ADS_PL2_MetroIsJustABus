@@ -1,5 +1,7 @@
 package com.metroisjustabus.core.controller;
 
+import com.metroisjustabus.core.dto.LoginRequestDto;
+import com.metroisjustabus.core.dto.LoginResponseDto;
 import com.metroisjustabus.core.dto.RegisterRequestDto;
 import com.metroisjustabus.core.dto.RegisterResponseDto;
 import com.metroisjustabus.core.service.AuthService;
@@ -40,5 +42,18 @@ public class AuthController {
     public ResponseEntity<RegisterResponseDto> register(@Valid @RequestBody RegisterRequestDto dto) {
         RegisterResponseDto response = authService.register(dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    /**
+     * Authenticates an existing user (passenger or staff).
+     * Traceability: RF-057, Scenarios 1, 4, TASK-AUTH-03
+     *
+     * @param dto the validated login credentials
+     * @return 200 OK with LoginResponseDto containing signed JWT and user profile
+     */
+    @PostMapping("/login")
+    public ResponseEntity<LoginResponseDto> login(@Valid @RequestBody LoginRequestDto dto) {
+        LoginResponseDto response = authService.login(dto);
+        return ResponseEntity.ok(response);
     }
 }
