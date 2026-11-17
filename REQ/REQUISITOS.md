@@ -16,6 +16,7 @@ O MetroIsJustABus gere uma rede urbana de autocarros (linhas, paragens, horário
 | Prioridade (MoSCoW) | **M** Must · **S** Should · **C** Could · **W** Won't (fora do âmbito) |
 | Fonte / Citação | Citação literal em inglês do enunciado + secção. A coluna "AS" identifica as decisões ou pressupostos relacionados. |
 | Ator | **Passageiro**, **Staff** (pessoal operacional), **Sistema**, **Validador** (dispositivo/simulador) |
+| Estado / Branch | **Implementado** (`<branch>`, merged `main`), **Parcial** (`<branch>`), **Em curso** (`<branch>`), **Pendente** |
 
 ### 0.4 Glossário
 | Termo | Definição |
@@ -37,131 +38,131 @@ O MetroIsJustABus gere uma rede urbana de autocarros (linhas, paragens, horário
 
 ### 1.1 Rede e horários
 
-| ID | Requisito | Ator | Prio | AS | Fonte / Citação |
-|---|---|---|---|---|---|
-| RF-001 | O sistema deve permitir consultar as linhas da rede. | Passageiro | M | AS-21 | "Passengers should be able to consult the network, lines, stops, schedules, and scheduled trips." (*Technical Description*) |
-| RF-002 | O sistema deve permitir consultar as paragens da rede, incluindo as linhas que as servem. | Passageiro | M | AS-21 | idem |
-| RF-003 | Cada linha deve definir uma sequência ordenada de paragens, apresentada pela ordem correta. | Sistema | M | AS-21 | "A line defines an ordered sequence of stops." (*Technical Description*) |
-| RF-004 | O sistema deve permitir consultar os horários e as viagens planeadas de cada linha, com as horas esperadas em cada paragem. | Passageiro | M | AS-21 | "schedules, which define the trips planned for each line and the expected times at which those trips serve each stop" (*Technical Description*) |
-| RF-005 | Os horários devem poder variar por dia da semana ou outras condições operacionais. | Sistema | M | AS-21 | "Schedules may vary according to the day of the week or other operational conditions." (*Technical Description*) |
-| RF-006 | O modelo de horários deve seguir a hierarquia Horário (template) → Viagem planeada → Ocorrência diária (instância com data). | Sistema | M | AS-03 | "scheduled trips may be delayed, cancelled, diverted, or otherwise disrupted" (*Technical Description*) |
+| ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
+|---|---|---|---|---|---|---|
+| RF-001 | O sistema deve permitir consultar as linhas da rede. | Passageiro | M | AS-21 | "Passengers should be able to consult the network, lines, stops, schedules, and scheduled trips." (*Technical Description*) | Em curso (`3-feat-network-line-and-stop-consultation`) |
+| RF-002 | O sistema deve permitir consultar as paragens da rede, incluindo as linhas que as servem. | Passageiro | M | AS-21 | idem | Em curso (`3-feat-network-line-and-stop-consultation`) |
+| RF-003 | Cada linha deve definir uma sequência ordenada de paragens, apresentada pela ordem correta. | Sistema | M | AS-21 | "A line defines an ordered sequence of stops." (*Technical Description*) | Em curso (`3-feat-network-line-and-stop-consultation`) |
+| RF-004 | O sistema deve permitir consultar os horários e as viagens planeadas de cada linha, com as horas esperadas em cada paragem. | Passageiro | M | AS-21 | "schedules, which define the trips planned for each line and the expected times at which those trips serve each stop" (*Technical Description*) | Em curso (`3-feat-network-line-and-stop-consultation`) |
+| RF-005 | Os horários devem poder variar por dia da semana ou outras condições operacionais. | Sistema | M | AS-21 | "Schedules may vary according to the day of the week or other operational conditions." (*Technical Description*) | Em curso (`3-feat-network-line-and-stop-consultation`) |
+| RF-006 | O modelo de horários deve seguir a hierarquia Horário (template) → Viagem planeada → Ocorrência diária (instância com data). | Sistema | M | AS-03 | "scheduled trips may be delayed, cancelled, diverted, or otherwise disrupted" (*Technical Description*) | Em curso (`3-feat-network-line-and-stop-consultation`) |
 
 ### 1.2 Disrupções
 
-| ID | Requisito | Ator | Prio | AS | Fonte / Citação |
-|---|---|---|---|---|---|
-| RF-007 | O staff deve poder registar disrupções dos tipos atraso, cancelamento, desvio e outras. | Staff | M | AS-04 | "scheduled trips may be delayed, cancelled, diverted, or otherwise disrupted" (*Technical Description*) |
-| RF-008 | Uma disrupção deve poder afetar uma linha completa, paragens individuais, viagens particulares ou períodos de operação. | Staff | M | AS-04 | "Disruptions may affect a complete line, individual stops, particular trips, or periods of operation." (*Technical Description*) |
-| RF-009 | O staff deve poder atualizar e resolver/terminar disrupções. | Staff | M | AS-22 | "registering and managing disruptions" (*Technical Description*) |
-| RF-010 | Os atrasos e disrupções são introduzidos manualmente pelo staff; o sistema não depende de GPS nem de posição em tempo real. | Sistema | M | AS-04 | "Information about disruptions should be reflected in the information provided to passengers." (*Technical Description*) |
-| RF-011 | As disrupções ativas devem refletir-se na informação de linhas, paragens, horários e viagens mostrada ao passageiro. | Passageiro | M | AS-22 | "Information presented to passengers should consider known changes to normal operation." (*Technical Description*) |
+| ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
+|---|---|---|---|---|---|---|
+| RF-007 | O staff deve poder registar disrupções dos tipos atraso, cancelamento, desvio e outras. | Staff | M | AS-04 | "scheduled trips may be delayed, cancelled, diverted, or otherwise disrupted" (*Technical Description*) | Pendente |
+| RF-008 | Uma disrupção deve poder afetar uma linha completa, paragens individuais, viagens particulares ou períodos de operação. | Staff | M | AS-04 | "Disruptions may affect a complete line, individual stops, particular trips, or periods of operation." (*Technical Description*) | Pendente |
+| RF-009 | O staff deve poder atualizar e resolver/terminar disrupções. | Staff | M | AS-22 | "registering and managing disruptions" (*Technical Description*) | Pendente |
+| RF-010 | Os atrasos e disrupções são introduzidos manualmente pelo staff; o sistema não depende de GPS nem de posição em tempo real. | Sistema | M | AS-04 | "Information about disruptions should be reflected in the information provided to passengers." (*Technical Description*) | Pendente |
+| RF-011 | As disrupções ativas devem refletir-se na informação de linhas, paragens, horários e viagens mostrada ao passageiro. | Passageiro | M | AS-22 | "Information presented to passengers should consider known changes to normal operation." (*Technical Description*) | Pendente |
 
 ### 1.3 Consulta pelo passageiro
 
-| ID | Requisito | Ator | Prio | AS | Fonte / Citação |
-|---|---|---|---|---|---|
-| RF-012 | A web app deve permitir ao passageiro (com ou sem conta) consultar rede, linhas, paragens, horários e viagens. | Passageiro | M | AS-19 | "A passenger-facing web application;" (*Application and Architecture*) |
-| RF-013 | A consulta deve mostrar o estado atual (normal, atrasada, cancelada, desviada) das ocorrências afetadas. | Passageiro | M | AS-22 | "Information presented to passengers should consider known changes to normal operation." (*Technical Description*) |
-| RF-014 | A consulta deve mostrar, quando apropriado, a ocupação/capacidade disponível de uma ocorrência diária. | Passageiro | S | AS-11 | "Capacity information should be available to operational staff and, where appropriate, to passengers." (*Technical Description*) |
+| ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
+|---|---|---|---|---|---|---|
+| RF-012 | A web app deve permitir ao passageiro (com ou sem conta) consultar rede, linhas, paragens, horários e viagens. | Passageiro | M | AS-19 | "A passenger-facing web application;" (*Application and Architecture*) | Em curso (`3-feat-network-line-and-stop-consultation`) |
+| RF-013 | A consulta deve mostrar o estado atual (normal, atrasada, cancelada, desviada) das ocorrências afetadas. | Passageiro | M | AS-22 | "Information presented to passengers should consider known changes to normal operation." (*Technical Description*) | Pendente |
+| RF-014 | A consulta deve mostrar, quando apropriado, a ocupação/capacidade disponível de uma ocorrência diária. | Passageiro | S | AS-11 | "Capacity information should be available to operational staff and, where appropriate, to passengers." (*Technical Description*) | Pendente |
 
 ### 1.4 Contas e autenticação
 
-| ID | Requisito | Ator | Prio | AS | Fonte / Citação |
-|---|---|---|---|---|---|
-| RF-015 | O passageiro deve poder criar uma conta. | Passageiro | M | AS-19 | "Passengers may create accounts and subscribe to information relevant to them." (*Technical Description*) |
-| RF-016 | O sistema deve autenticar utilizadores (passageiros e staff). | Sistema | M | AS-02 | idem |
-| RF-017 | O acesso deve ser controlado por papéis (RBAC): passageiro vs. staff; as funcionalidades de staff ficam numa secção protegida da mesma web app, sem app de backoffice separada. | Sistema | M | AS-02 | "Operational staff require mechanisms for maintaining network and schedule information" (*Technical Description*) |
+| ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
+|---|---|---|---|---|---|---|
+| RF-015 | O passageiro deve poder criar uma conta. | Passageiro | M | AS-19 | "Passengers may create accounts and subscribe to information relevant to them." (*Technical Description*) | **Implementado** (`1-feat-account-creation`, merged `main`) |
+| RF-016 | O sistema deve autenticar utilizadores (passageiros e staff). | Sistema | M | AS-02 | idem | **Parcial** (`1-feat-account-creation`, merged `main` — emissão de JWT pós-registo) |
+| RF-017 | O acesso deve ser controlado por papéis (RBAC): passageiro vs. staff; as funcionalidades de staff ficam numa secção protegida da mesma web app, sem app de backoffice separada. | Sistema | M | AS-02 | "Operational staff require mechanisms for maintaining network and schedule information" (*Technical Description*) | **Parcial** (`1-feat-account-creation`, merged `main` — papel default `passenger`) |
 
 ### 1.5 Bilhetes e compra
 
-| ID | Requisito | Ator | Prio | AS | Fonte / Citação |
-|---|---|---|---|---|---|
-| RF-018 | O sistema deve suportar quatro tipos de bilhete: viagem única, 10 viagens, passe diário (24 h) e passe mensal. | Sistema | M | AS-06 | "Ticket types may differ in their price, period of validity, conditions of use, or number of permitted journeys." (*Technical Description*) |
-| RF-019 | O catálogo de tipos de bilhete e respetivos preços (fixos por tipo) deve ser gerido pelo staff. | Staff | M | AS-06 | "managing ticket-related information" (*Technical Description*) |
-| RF-020 | O passageiro autenticado deve poder adquirir bilhetes. | Passageiro | M | AS-23 | "Passengers should be able to acquire tickets and consult the tickets associated with their account." (*Technical Description*) |
-| RF-021 | O pagamento é simulado por um gateway fictício com falhas configuráveis (para testes de falha). | Sistema | M | AS-05 | "handle communication failures without causing unintended effects, such as issuing the same ticket" (*Technical Description*) |
-| RF-022 | Uma compra repetida por falha/reenvio de comunicação não pode emitir o mesmo bilhete mais do que uma vez. | Sistema | M | AS-18 | "such as issuing the same ticket, recording the same validation, or sending the same notification multiple times" (*Technical Description*) |
-| RF-023 | Se o pagamento ou a emissão falharem, a operação deve ser compensada (saga), sem bilhete emitido sem pagamento nem pagamento sem bilhete. | Sistema | M | AS-18 | "Appropriate mechanisms for maintaining consistency when an operation involves multiple components." (*Communication and Integration*) |
-| RF-024 | O passageiro deve poder consultar os bilhetes da sua conta, com tipo, estado, viagens restantes e validade. | Passageiro | M | AS-23 | "consult the tickets associated with their account" (*Technical Description*) |
-| RF-025 | Cada bilhete tem um dos estados COMPRADO, ATIVO, ESGOTADO, EXPIRADO, CANCELADO. | Sistema | M | AS-08 | "Ticket validity may depend on the type of ticket, its current state, previous validations, and the time at which it is used." (*Technical Description*) |
-| RF-026 | Viagem única e 10 viagens ficam ativas até ao uso, com prazo máximo de validade; os passes têm validade contada desde a 1.ª validação. | Sistema | M | AS-07 | "period of validity" (*Technical Description*) |
+| ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
+|---|---|---|---|---|---|---|
+| RF-018 | O sistema deve suportar quatro tipos de bilhete: viagem única, 10 viagens, passe diário (24 h) e passe mensal. | Sistema | M | AS-06 | "Ticket types may differ in their price, period of validity, conditions of use, or number of permitted journeys." (*Technical Description*) | Em curso (`4-feat-ticket-purchase`) |
+| RF-019 | O catálogo de tipos de bilhete e respetivos preços (fixos por tipo) deve ser gerido pelo staff. | Staff | M | AS-06 | "managing ticket-related information" (*Technical Description*) | Pendente |
+| RF-020 | O passageiro autenticado deve poder adquirir bilhetes. | Passageiro | M | AS-23 | "Passengers should be able to acquire tickets and consult the tickets associated with their account." (*Technical Description*) | Em curso (`4-feat-ticket-purchase`) |
+| RF-021 | O pagamento é simulado por um gateway fictício com falhas configuráveis (para testes de falha). | Sistema | M | AS-05 | "handle communication failures without causing unintended effects, such as issuing the same ticket" (*Technical Description*) | Em curso (`4-feat-ticket-purchase`) |
+| RF-022 | Uma compra repetida por falha/reenvio de comunicação não pode emitir o mesmo bilhete mais do que uma vez. | Sistema | M | AS-18 | "such as issuing the same ticket, recording the same validation, or sending the same notification multiple times" (*Technical Description*) | Em curso (`4-feat-ticket-purchase`) |
+| RF-023 | Se o pagamento ou a emissão falharem, a operação deve ser compensada (saga), sem bilhete emitido sem pagamento nem pagamento sem bilhete. | Sistema | M | AS-18 | "Appropriate mechanisms for maintaining consistency when an operation involves multiple components." (*Communication and Integration*) | Em curso (`4-feat-ticket-purchase`) |
+| RF-024 | O passageiro deve poder consultar os bilhetes da sua conta, com tipo, estado, viagens restantes e validade. | Passageiro | M | AS-23 | "consult the tickets associated with their account" (*Technical Description*) | Em curso (`4-feat-ticket-purchase`) |
+| RF-025 | Cada bilhete tem um dos estados COMPRADO, ATIVO, ESGOTADO, EXPIRADO, CANCELADO. | Sistema | M | AS-08 | "Ticket validity may depend on the type of ticket, its current state, previous validations, and the time at which it is used." (*Technical Description*) | Em curso (`4-feat-ticket-purchase`) |
+| RF-026 | Viagem única e 10 viagens ficam ativas até ao uso, com prazo máximo de validade; os passes têm validade contada desde a 1.ª validação. | Sistema | M | AS-07 | "period of validity" (*Technical Description*) | Em curso (`4-feat-ticket-purchase`) |
 
 ### 1.6 Validação de bilhetes
 
-| ID | Requisito | Ator | Prio | AS | Fonte / Citação |
-|---|---|---|---|---|---|
-| RF-027 | O sistema deve validar um bilhete no momento de uso e determinar se é válido para a utilização pretendida. | Validador | M | AS-09 | "MetroIsJustABus must determine whether a ticket is valid for the attempted use and record successful validations." (*Technical Description*) |
-| RF-028 | Uma validação é aceite se o bilhete não estiver expirado/cancelado/esgotado, estiver dentro da janela de validade, restarem viagens e não existir validação anterior na mesma ocorrência diária. | Sistema | M | AS-09 | "Ticket validity may depend on the type of ticket, its current state, previous validations, and the time at which it is used." (*Technical Description*) |
-| RF-029 | Cada validação aceite deve ser registada (bilhete, ocorrência diária, instante, resultado) e as rejeitadas devem indicar o motivo. | Sistema | M | AS-09 | "record successful validations" (*Technical Description*) |
-| RF-030 | Uma validação reenviada não pode ser registada duas vezes. | Sistema | M | AS-18 | "recording the same validation" (*Technical Description*) |
-| RF-031 | Uma validação aceite deve atualizar o estado do bilhete (consumir viagem, ativar passe, esgotar). | Sistema | M | AS-07, AS-08 | "Ticket validity may depend on ... previous validations" (*Technical Description*) |
-| RF-032 | Deve existir um simulador de validador que invoque a API de validação. | Validador | M | AS-23 | "Tickets must be validated when they are used." (*Technical Description*) |
+| ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
+|---|---|---|---|---|---|---|
+| RF-027 | O sistema deve validar um bilhete no momento de uso e determinar se é válido para a utilização pretendida. | Validador | M | AS-09 | "MetroIsJustABus must determine whether a ticket is valid for the attempted use and record successful validations." (*Technical Description*) | Pendente |
+| RF-028 | Uma validação é aceite se o bilhete não estiver expirado/cancelado/esgotado, estiver dentro da janela de validade, restarem viagens e não existir validação anterior na mesma ocorrência diária. | Sistema | M | AS-09 | "Ticket validity may depend on the type of ticket, its current state, previous validations, and the time at which it is used." (*Technical Description*) | Pendente |
+| RF-029 | Cada validação aceite deve ser registada (bilhete, ocorrência diária, instante, resultado) e as rejeitadas devem indicar o motivo. | Sistema | M | AS-09 | "record successful validations" (*Technical Description*) | Pendente |
+| RF-030 | Uma validação reenviada não pode ser registada duas vezes. | Sistema | M | AS-18 | "recording the same validation" (*Technical Description*) | Pendente |
+| RF-031 | Uma validação aceite deve atualizar o estado do bilhete (consumir viagem, ativar passe, esgotar). | Sistema | M | AS-07, AS-08 | "Ticket validity may depend on ... previous validations" (*Technical Description*) | Pendente |
+| RF-032 | Deve existir um simulador de validador que invoque a API de validação. | Validador | M | AS-23 | "Tickets must be validated when they are used." (*Technical Description*) | Pendente |
 
 ### 1.7 Ocupação e capacidade
 
-| ID | Requisito | Ator | Prio | AS | Fonte / Citação |
-|---|---|---|---|---|---|
-| RF-033 | O staff define a capacidade total de cada viagem planeada; não existe entidade veículo. | Staff | M | AS-10 | "monitoring the occupancy of scheduled trips and their available capacity" (*Technical Description*) |
-| RF-034 | A ocupação de uma ocorrência diária é o nº de validações aceites e só aumenta. | Sistema | M | AS-11 | "Passenger activity, including ticket validations, may affect the occupancy information associated with a trip." (*Technical Description*) |
-| RF-035 | A ocupação é atualizada a partir de eventos de validação (consistência eventual). | Sistema | M | AS-11 | idem |
-| RF-036 | Quando a ocupação atinge a capacidade, a viagem é sinalizada como cheia, sem bloquear validações. | Sistema | M | AS-11 | idem |
-| RF-037 | A capacidade/ocupação deve estar disponível ao staff e, quando apropriado, ao passageiro. | Staff, Passageiro | M | AS-24 | "Capacity information should be available to operational staff and, where appropriate, to passengers." (*Technical Description*) |
+| ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
+|---|---|---|---|---|---|---|
+| RF-033 | O staff define a capacidade total de cada viagem planeada; não existe entidade veículo. | Staff | M | AS-10 | "monitoring the occupancy of scheduled trips and their available capacity" (*Technical Description*) | Pendente |
+| RF-034 | A ocupação de uma ocorrência diária é o nº de validações aceites e só aumenta. | Sistema | M | AS-11 | "Passenger activity, including ticket validations, may affect the occupancy information associated with a trip." (*Technical Description*) | Pendente |
+| RF-035 | A ocupação é atualizada a partir de eventos de validação (consistência eventual). | Sistema | M | AS-11 | idem | Pendente |
+| RF-036 | Quando a ocupação atinge a capacidade, a viagem é sinalizada como cheia, sem bloquear validações. | Sistema | M | AS-11 | idem | Pendente |
+| RF-037 | A capacidade/ocupação deve estar disponível ao staff e, quando apropriado, ao passageiro. | Staff, Passageiro | M | AS-24 | "Capacity information should be available to operational staff and, where appropriate, to passengers." (*Technical Description*) | Pendente |
 
 ### 1.8 Subscrições e notificações
 
-| ID | Requisito | Ator | Prio | AS | Fonte / Citação |
-|---|---|---|---|---|---|
-| RF-038 | O passageiro pode subscrever uma linha, uma paragem ou uma viagem planeada recorrente. | Passageiro | M | AS-12 | "a passenger may be interested in a particular line, stop, or scheduled trip" (*Technical Description*) |
-| RF-039 | Subscrição de uma ocorrência diária pontual. | Passageiro | C | AS-12 | idem |
-| RF-040 | O passageiro pode criar, listar e cancelar as suas subscrições. | Passageiro | M | AS-25 | "Passengers should be able to control their subscriptions and notification preferences." (*Technical Description*) |
-| RF-041 | O passageiro pode definir preferências de notificação (canais e tipos de evento). | Passageiro | M | AS-25 | idem |
-| RF-042 | Ao ocorrer uma alteração relevante, o sistema determina os passageiros afetados e notifica-os. | Sistema | M | AS-25 | "MetroIsJustABus should determine which passengers are affected and notify them." (*Technical Description*) |
-| RF-043 | Os eventos notificáveis são criação, atualização e resolução de disrupções e alterações de horário que afetem o alvo subscrito. | Sistema | M | AS-13 | "Changes made by operational staff may affect information already being used by passengers and may result in notifications being generated." (*Technical Description*) |
-| RF-044 | Notificações por ocupação ALTA/CHEIA. | Sistema | C | AS-13 | idem |
-| RF-045 | Canais: in-app (obrigatório) e email simulado (SMTP de teste); sem push/SMS. | Sistema | M | AS-14 | "A notification capability implemented across an independent application boundary;" (*Application and Architecture*) |
-| RF-046 | O passageiro pode consultar as notificações recebidas in-app. | Passageiro | M | AS-14 | "Passengers should be able to control their subscriptions and notification preferences." (*Technical Description*) |
-| RF-047 | A entrega é at-least-once com deduplicação por (evento, passageiro, canal); retries limitados e dead-letter. | Sistema | M | AS-15 | "sending the same notification multiple times" (*Technical Description*) |
+| ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
+|---|---|---|---|---|---|---|
+| RF-038 | O passageiro pode subscrever uma linha, uma paragem ou uma viagem planeada recorrente. | Passageiro | M | AS-12 | "a passenger may be interested in a particular line, stop, or scheduled trip" (*Technical Description*) | Pendente |
+| RF-039 | Subscrição de uma ocorrência diária pontual. | Passageiro | C | AS-12 | idem | Pendente |
+| RF-040 | O passageiro pode criar, listar e cancelar as suas subscrições. | Passageiro | M | AS-25 | "Passengers should be able to control their subscriptions and notification preferences." (*Technical Description*) | Pendente |
+| RF-041 | O passageiro pode definir preferências de notificação (canais e tipos de evento). | Passageiro | M | AS-25 | idem | Pendente |
+| RF-042 | Ao ocorrer uma alteração relevante, o sistema determina os passageiros afetados e notifica-os. | Sistema | M | AS-25 | "MetroIsJustABus should determine which passengers are affected and notify them." (*Technical Description*) | Pendente |
+| RF-043 | Os eventos notificáveis são criação, atualização e resolução de disrupções e alterações de horário que afetem o alvo subscrito. | Sistema | M | AS-13 | "Changes made by operational staff may affect information already being used by passengers and may result in notifications being generated." (*Technical Description*) | Pendente |
+| RF-044 | Notificações por ocupação ALTA/CHEIA. | Sistema | C | AS-13 | idem | Pendente |
+| RF-045 | Canais: in-app (obrigatório) e email simulado (SMTP de teste); sem push/SMS. | Sistema | M | AS-14 | "A notification capability implemented across an independent application boundary;" (*Application and Architecture*) | Pendente |
+| RF-046 | O passageiro pode consultar as notificações recebidas in-app. | Passageiro | M | AS-14 | "Passengers should be able to control their subscriptions and notification preferences." (*Technical Description*) | Pendente |
+| RF-047 | A entrega é at-least-once com deduplicação por (evento, passageiro, canal); retries limitados e dead-letter. | Sistema | M | AS-15 | "sending the same notification multiple times" (*Technical Description*) | Pendente |
 
 ### 1.9 Gestão operacional (staff)
 
-| ID | Requisito | Ator | Prio | AS | Fonte / Citação |
-|---|---|---|---|---|---|
-| RF-048 | O staff gere linhas, paragens e a sequência de paragens de cada linha. | Staff | M | AS-02 | "maintaining network and schedule information" (*Technical Description*) |
-| RF-049 | O staff gere horários, viagens planeadas e respetivas capacidades. | Staff | M | AS-03 | idem |
-| RF-050 | O staff gere o catálogo de bilhetes. | Staff | M | AS-06 | "managing ticket-related information" (*Technical Description*) |
-| RF-051 | O staff regista e gere disrupções (ver 1.2). | Staff | M | AS-04 | "registering and managing disruptions" (*Technical Description*) |
-| RF-052 | O staff consulta informação de utilização de bilhetes e atividade de validação (filtrável por período, linha, viagem, tipo). | Staff | M | AS-27 | "Operational staff should be able to obtain information about ticket usage and validation activity." (*Technical Description*) |
-| RF-053 | As alterações do staff propagam-se à informação já usada pelos passageiros e podem gerar notificações. | Sistema | M | AS-13 | "Changes made by operational staff may affect information already being used by passengers" (*Technical Description*) |
+| ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
+|---|---|---|---|---|---|---|
+| RF-048 | O staff gere linhas, paragens e a sequência de paragens de cada linha. | Staff | M | AS-02 | "maintaining network and schedule information" (*Technical Description*) | Pendente |
+| RF-049 | O staff gere horários, viagens planeadas e respetivas capacidades. | Staff | M | AS-03 | idem | Pendente |
+| RF-050 | O staff gere o catálogo de bilhetes. | Staff | M | AS-06 | "managing ticket-related information" (*Technical Description*) | Pendente |
+| RF-051 | O staff regista e gere disrupções (ver 1.2). | Staff | M | AS-04 | "registering and managing disruptions" (*Technical Description*) | Pendente |
+| RF-052 | O staff consulta informação de utilização de bilhetes e atividade de validação (filtrável por período, linha, viagem, tipo). | Staff | M | AS-27 | "Operational staff should be able to obtain information about ticket usage and validation activity." (*Technical Description*) | Pendente |
+| RF-053 | As alterações do staff propagam-se à informação já usada pelos passageiros e podem gerar notificações. | Sistema | M | AS-13 | "Changes made by operational staff may affect information already being used by passengers" (*Technical Description*) | Pendente |
 
 ### 1.10 Histórico
 
-| ID | Requisito | Ator | Prio | AS | Fonte / Citação |
-|---|---|---|---|---|---|
-| RF-054 | O sistema distingue informação estável (rede) de informação com ciclo de vida (horários, viagens, disrupções, bilhetes, validações, subscrições, notificações). | Sistema | M | AS-27 | "Some information represents relatively stable aspects of the transport network, while schedules, trips, disruptions, tickets, validations, subscriptions, and notifications change over time." (*Technical Description*) |
-| RF-055 | O sistema mantém histórico de disrupções, validações, bilhetes e notificações, sem apagar dados passados por alterações posteriores. | Sistema | M | AS-27 | "Historical information may be relevant for understanding previous system activity and operation." (*Technical Description*) |
-| RF-056 | O staff pode consultar o histórico de atividade (disrupções, validações). | Staff | S | AS-27 | idem |
+| ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
+|---|---|---|---|---|---|---|
+| RF-054 | O sistema distingue informação estável (rede) de informação com ciclo de vida (horários, viagens, disrupções, bilhetes, validações, subscrições, notificações). | Sistema | M | AS-27 | "Some information represents relatively stable aspects of the transport network, while schedules, trips, disruptions, tickets, validations, subscriptions, and notifications change over time." (*Technical Description*) | Pendente |
+| RF-055 | O sistema mantém histórico de disrupções, validações, bilhetes e notificações, sem apagar dados passados por alterações posteriores. | Sistema | M | AS-27 | "Historical information may be relevant for understanding previous system activity and operation." (*Technical Description*) | Pendente |
+| RF-056 | O staff pode consultar o histórico de atividade (disrupções, validações). | Staff | S | AS-27 | idem | Pendente |
 
 ---
 
 ## 2. Requisitos Não-Funcionais
 
-| ID | Categoria | Requisito | Prio | AS | Fonte / Citação |
-|---|---|---|---|---|---|
-| RNF-001 | Escala | Dimensionamento piloto: ~1000 passageiros, ~100 utilizadores concorrentes, 20 linhas, 300 paragens, ~20 validações/s no pico. | M | AS-16 | "Teams are responsible for provisioning and configuring the infrastructure required to develop, deploy, and operate MetroIsJustABus." (*Deployment and Infrastructure*) |
-| RNF-002 | Desempenho | Consultas de rede/horários e validações devem responder em tempo adequado à escala piloto (limiares a definir na fase ARCH/PROD). | S | AS-26 | "The system should also support monitoring the occupancy" (*Technical Description*) |
-| RNF-003 | Disponibilidade | Disponibilidade alvo de 99% em produção. | M | AS-17 | "Temporary failures of individual parts of MetroIsJustABus should not unnecessarily make the entire system unavailable." (*Technical Description*) |
-| RNF-004 | Isolamento de falhas | A falha do serviço de Notificações não pode afetar consulta de rede/horários nem compra de bilhetes. | M | AS-17 | "a failure of the notification functionality should not prevent passengers from consulting lines, stops, and schedules" (*Technical Description*) |
-| RNF-005 | Resiliência | Se o Core falhar, o validador rejeita validações e os eventos pendentes são reenviados após recuperação (outbox/fila). | M | AS-17 | "Handling of communication failures, timeouts, and temporary component unavailability;" (*Communication and Integration*) |
-| RNF-006 | Resiliência | Timeouts, retries e tratamento de indisponibilidade em todas as chamadas entre componentes. | M | AS-26 | idem |
-| RNF-007 | Idempotência | Escritas críticas (compra, validação) exigem Idempotency-Key; eventos têm ID único com deduplicação no consumidor. | M | AS-18 | "Appropriate handling of retries and duplicate messages or operations;" (*Communication and Integration*) |
-| RNF-008 | Consistência | Operações multi-componente usam saga com compensação e eventos via outbox; sem 2PC; consistência eventual aceite para ocupação e notificações. | M | AS-18 | "Appropriate mechanisms for maintaining consistency when an operation involves multiple components." (*Communication and Integration*) |
-| RNF-009 | Segurança | Autenticação, autorização por papel, passwords armazenadas com hash e comunicação protegida; segredos fora do código. | M | AS-26 | "Management of configuration, secrets, persistent data, networks, and service dependencies;" (*Deployment and Infrastructure*) |
-| RNF-010 | Privacidade/RGPD | Minimização de dados pessoais; dados de passageiros acessíveis só ao próprio e ao staff autorizado. | S | AS-26 | "Passengers may create accounts" (*Technical Description*) |
-| RNF-011 | Observabilidade | Logs estruturados, identificador de correlação entre componentes, métricas e health checks de cada serviço. | S | AS-26 | "Mechanisms for validating deployments and recovering from unsuccessful deployments." (*Deployment and Infrastructure*) |
-| RNF-012 | Usabilidade | Web app clara e utilizável em dispositivos móveis e desktop; acessibilidade básica. | S | AS-26 | "A passenger-facing web application;" (*Application and Architecture*) |
-| RNF-013 | Interoperabilidade | Interfaces explícitas e versionadas (APIs síncronas e eventos assíncronos) com contratos documentados; formatos justificados. | M | AS-26 | "Explicitly defined interfaces and data exchanged between components;" (*Communication and Integration*) |
-| RNF-014 | Manutenibilidade | Componentes independentemente implantáveis, com BD própria por serviço e baixo acoplamento; qualidade verificada por análise estática. | M | AS-01 | "independently deployable supporting components or services" (*Application and Architecture*) |
-| RNF-015 | Persistência | Dados persistentes preservados em reinícios e em novas versões. | M | AS-27 | "persistent data" (*Deployment and Infrastructure*) |
+| ID | Categoria | Requisito | Prio | AS | Fonte / Citação | Estado / Branch |
+|---|---|---|---|---|---|---|
+| RNF-001 | Escala | Dimensionamento piloto: ~1000 passageiros, ~100 utilizadores concorrentes, 20 linhas, 300 paragens, ~20 validações/s no pico. | M | AS-16 | "Teams are responsible for provisioning and configuring the infrastructure required to develop, deploy, and operate MetroIsJustABus." (*Deployment and Infrastructure*) | Pendente |
+| RNF-002 | Desempenho | Consultas de rede/horários e validações devem responder em tempo adequado à escala piloto (limiares a definir na fase ARCH/PROD). | S | AS-26 | "The system should also support monitoring the occupancy" (*Technical Description*) | Pendente |
+| RNF-003 | Disponibilidade | Disponibilidade alvo de 99% em produção. | M | AS-17 | "Temporary failures of individual parts of MetroIsJustABus should not unnecessarily make the entire system unavailable." (*Technical Description*) | Pendente |
+| RNF-004 | Isolamento de falhas | A falha do serviço de Notificações não pode afetar consulta de rede/horários nem compra de bilhetes. | M | AS-17 | "a failure of the notification functionality should not prevent passengers from consulting lines, stops, and schedules" (*Technical Description*) | Pendente |
+| RNF-005 | Resiliência | Se o Core falhar, o validador rejeita validações e os eventos pendentes são reenviados após recuperação (outbox/fila). | M | AS-17 | "Handling of communication failures, timeouts, and temporary component unavailability;" (*Communication and Integration*) | Pendente |
+| RNF-006 | Resiliência | Timeouts, retries e tratamento de indisponibilidade em todas as chamadas entre componentes. | M | AS-26 | idem | Pendente |
+| RNF-007 | Idempotência | Escritas críticas (compra, validação) exigem Idempotency-Key; eventos têm ID único com deduplicação no consumidor. | M | AS-18 | "Appropriate handling of retries and duplicate messages or operations;" (*Communication and Integration*) | Em curso (`4-feat-ticket-purchase`) |
+| RNF-008 | Consistência | Operações multi-componente usam saga com compensação e eventos via outbox; sem 2PC; consistência eventual aceite para ocupação e notificações. | M | AS-18 | "Appropriate mechanisms for maintaining consistency when an operation involves multiple components." (*Communication and Integration*) | Em curso (`4-feat-ticket-purchase`) |
+| RNF-009 | Segurança | Autenticação, autorização por papel, passwords armazenadas com hash e comunicação protegida; segredos fora do código. | M | AS-26 | "Management of configuration, secrets, persistent data, networks, and service dependencies;" (*Deployment and Infrastructure*) | **Implementado** (`1-feat-account-creation`, merged `main` — BCrypt cost 12, JWT 24h) |
+| RNF-010 | Privacidade/RGPD | Minimização de dados pessoais; dados de passageiros acessíveis só ao próprio e ao staff autorizado. | S | AS-26 | "Passengers may create accounts" (*Technical Description*) | Pendente |
+| RNF-011 | Observabilidade | Logs estruturados, identificador de correlação entre componentes, métricas e health checks de cada serviço. | S | AS-26 | "Mechanisms for validating deployments and recovering from unsuccessful deployments." (*Deployment and Infrastructure*) | Pendente |
+| RNF-012 | Usabilidade | Web app clara e utilizável em dispositivos móveis e desktop; acessibilidade básica. | S | AS-26 | "A passenger-facing web application;" (*Application and Architecture*) | **Implementado** (`1-feat-account-creation`, merged `main` — UI acessível e responsiva) |
+| RNF-013 | Interoperabilidade | Interfaces explícitas e versionadas (APIs síncronas e eventos assíncronos) com contratos documentados; formatos justificados. | M | AS-26 | "Explicitly defined interfaces and data exchanged between components;" (*Communication and Integration*) | Pendente |
+| RNF-014 | Manutenibilidade | Componentes independentemente implantáveis, com BD própria por serviço e baixo acoplamento; qualidade verificada por análise estática. | M | AS-01 | "independently deployable supporting components or services" (*Application and Architecture*) | Pendente |
+| RNF-015 | Persistência | Dados persistentes preservados em reinícios e em novas versões. | M | AS-27 | "persistent data" (*Deployment and Infrastructure*) | **Implementado** (`1-feat-account-creation`, merged `main` — PostgreSQL `core_db` e migrações Flyway) |
 
 ---
 

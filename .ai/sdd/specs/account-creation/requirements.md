@@ -24,17 +24,18 @@ Public consultation of the transport network (lines, stops, published timetables
 
 This feature is grounded in the following requirements from the official project description (`Automated_Software_Development_Project_Complete.v1.0.pdf`) and the project requirements baseline (`REQ/REQUISITOS.md`):
 
-| Source Document          | Section / ID          | Project Statement Quote / Requirement                                                                   |
-| ------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------- |
-| Project Statement (p. 7) | Technical Description | _"Passengers may create accounts and subscribe to information relevant to them."_                       |
-| Project Statement (p. 7) | Technical Description | _"Passengers should be able to acquire tickets and consult the tickets associated with their account."_ |
-| Project Statement (p. 7) | Technical Description | _"Passengers should be able to control their subscriptions and notification preferences."_              |
-| Project Statement (p. 7) | Technical Description | _"Passengers should be able to consult the network, lines, stops, schedules, and scheduled trips."_     |
-| `REQUISITOS.md`          | `RF-015`              | O passageiro deve poder criar uma conta.                                                                |
-| `REQUISITOS.md`          | `RF-016`              | O sistema deve autenticar utilizadores (passageiros e staff).                                           |
-| `REQUISITOS.md`          | `RF-017`              | O acesso deve ser controlado por papéis (RBAC): passageiro vs. staff.                                   |
-| `REQUISITOS.md`          | `RNF-009`             | Segurança: Autenticação, senhas armazenadas com hash e comunicação protegida.                           |
-| `REQUISITOS.md`          | `AS-19`               | A consulta da rede e horários não exige conta; compra de bilhetes e subscrições exigem autenticação.    |
+| Source Document          | Section / ID          | Project Statement Quote / Requirement                                                                           |
+| ------------------------ | --------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Project Statement (p. 7) | Technical Description | _"Passengers may create accounts and subscribe to information relevant to them."_                               |
+| Project Statement (p. 7) | Technical Description | _"Passengers should be able to acquire tickets and consult the tickets associated with their account."_         |
+| Project Statement (p. 7) | Technical Description | _"Passengers should be able to control their subscriptions and notification preferences."_                      |
+| Project Statement (p. 7) | Technical Description | _"Passengers should be able to consult the network, lines, stops, schedules, and scheduled trips."_             |
+| `REQUISITOS.md`          | `RF-015`              | O passageiro deve poder criar uma conta.                                                                        |
+| `REQUISITOS.md`          | `RF-016`              | O sistema deve autenticar utilizadores (passageiros e staff).                                                   |
+| `REQUISITOS.md`          | `RF-017`              | O acesso deve ser controlado por papéis (RBAC): passageiro vs. staff.                                           |
+| `REQUISITOS.md`          | `RNF-009`             | Segurança: Autenticação, senhas armazenadas com hash e comunicação protegida.                                   |
+| `REQUISITOS.md`          | `AS-19`               | A consulta da rede e horários não exige conta; compra de bilhetes e subscrições exigem autenticação.            |
+| `REQUISITOS.md`          | `AS-02`               | A autenticação é unificada na web app com controlo de acessos baseado em papéis (RBAC) para passageiro e staff. |
 
 ---
 
