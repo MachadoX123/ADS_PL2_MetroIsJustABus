@@ -174,3 +174,23 @@ sequenceDiagram
 3. **Email Normalization:** Emails are normalized with `.toLowerCase().trim()` before querying the repository.
 4. **Token Security:** Tokens are signed with HMAC-SHA256 using the configured secret key. Expiration is enforced at 24 hours.
 5. **Session Revocation:** For stateless JWT pilots, client-side token deletion provides prompt session termination.
+
+---
+
+## 6. Key Engineering & Design Decisions (Refinements)
+
+Through human engineering review and iterative architectural alignment, the following design refinements were established:
+
+1. **Password Length Validation (OWASP & Anti-DoS):**
+   * *Login:* Enforces `min: 1` and `max: 128`. We explicitly do NOT enforce `min: 8` at login time (per OWASP Authentication Cheat Sheet) to avoid leaking policy rules or breaking access if registration constraints evolve. The ceiling of 128 characters protects the backend against computationally heavy BCrypt hashing DoS attacks.
+   * *Registration:* Continues to enforce `min: 8, max: 128`.
+2. **Session Termination & Query Cache Eviction:**
+   * On logout, `queryClient.clear()` is called alongside `useAuthStore.logout()`. This immediately purges all in-memory TanStack Query caches, guaranteeing that private passenger data cannot be viewed by subsequent browser history navigation.
+3. **Application Default Route Alignment (`AS-19`):**
+   * The root route `/` redirects to `/lines` (public timetables and lines consultation) instead of forcing visitors directly onto `/register`. Unauthenticated visitors can consult public transportation networks freely per `AS-19`.
+4. **Form Accessibility & UI Integration:**
+   * Forms maintain `noValidate` on `<form>` to suppress browser-native popup tooltips while adding `required` and `aria-required="true"` to input elements for assistive technology and screen reader compliance.
+5. **Error Handling Architecture (Single Source of Truth):**
+   * Both `RegisterForm.tsx` and `LoginForm.tsx` dynamically consume `mutation.error.message` from the backend's standard `ApiErrorResponse` envelope (`{ error: { code, message } }`), with fallback only for unexpected network drops. This avoids fragile hardcoded error strings in the frontend and guarantees centralized error governance at the backend level.
+6. **User Enumeration Mitigation (`AS-32`):**
+   * Duplicate email registration error message was refined from `"An account with this email address already exists."` to `"Unable to register with this email. If you already have an account, please try signing in."`, balancing anti-enumeration defense with proactive UX guidance.

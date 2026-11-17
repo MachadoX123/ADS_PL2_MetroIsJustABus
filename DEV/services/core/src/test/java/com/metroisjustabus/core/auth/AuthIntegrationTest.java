@@ -133,7 +133,7 @@ class AuthIntegrationTest {
             .andExpect(status().isConflict())
             .andExpect(content().contentType(MediaType.APPLICATION_JSON))
             .andExpect(jsonPath("$.error.code").value("EMAIL_ALREADY_EXISTS"))
-            .andExpect(jsonPath("$.error.message").value("An account with this email address already exists."))
+            .andExpect(jsonPath("$.error.message").value("Unable to register with this email. If you already have an account, please try signing in."))
 
             // Security Assertion: Ensure no tokens or credentials leak in conflict error
             .andExpect(jsonPath("$.token").doesNotExist())
@@ -178,7 +178,7 @@ class AuthIntegrationTest {
             .andExpect(status().isConflict())
             .andExpect(content().contentType(MediaType.APPLICATION_JSON))
             .andExpect(jsonPath("$.error.code").value("EMAIL_ALREADY_EXISTS"))
-            .andExpect(jsonPath("$.error.message").value("An account with this email address already exists."))
+            .andExpect(jsonPath("$.error.message").value("Unable to register with this email. If you already have an account, please try signing in."))
 
             // Security Assertion: Ensure no tokens or credentials leak in conflict error
             .andExpect(jsonPath("$.token").doesNotExist())

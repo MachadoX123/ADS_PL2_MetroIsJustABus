@@ -38,7 +38,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
         ApiErrorResponse response = new ApiErrorResponse(
-            new ApiErrorResponse.ErrorDetails("EMAIL_ALREADY_EXISTS", "A user with this email already exists.")
+            new ApiErrorResponse.ErrorDetails("EMAIL_ALREADY_EXISTS", "Unable to register with this email. If you already have an account, please try signing in.")
         );
         return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
     }

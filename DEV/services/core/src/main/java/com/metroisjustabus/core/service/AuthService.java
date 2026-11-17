@@ -57,7 +57,7 @@ public class AuthService {
 
         // 2. REQ-ACC-02: Enforce global email uniqueness (case-insensitive check)
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
-            throw new EmailAlreadyExistsException("An account with this email address already exists.");
+            throw new EmailAlreadyExistsException("Unable to register with this email. If you already have an account, please try signing in.");
         }
 
         // 3. REQ-ACC-05: Secure one-way password hashing using BCrypt (work factor 12)

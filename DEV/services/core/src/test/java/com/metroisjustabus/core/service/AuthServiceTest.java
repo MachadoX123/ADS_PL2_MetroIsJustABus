@@ -98,7 +98,7 @@ class AuthServiceTest {
         // Act & Assert
         assertThatThrownBy(() -> authService.register(request))
             .isInstanceOf(EmailAlreadyExistsException.class)
-            .hasMessage("An account with this email address already exists.");
+            .hasMessage("Unable to register with this email. If you already have an account, please try signing in.");
 
         verify(userRepository, never()).save(any(User.class));
         verify(jwtTokenProvider, never()).generateToken(any(User.class));

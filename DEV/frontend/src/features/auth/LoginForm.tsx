@@ -39,9 +39,6 @@ export function LoginForm({ onSuccessNavigate }: LoginFormProps) {
 
   const getApiErrorMessage = () => {
     if (!mutation.error) return null;
-    if (mutation.error.code === 'INVALID_CREDENTIALS') {
-      return 'Invalid email or password';
-    }
     return mutation.error.message || 'Login failed. Please verify your credentials and try again.';
   };
 

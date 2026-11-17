@@ -41,9 +41,6 @@ export function RegisterForm({ onSuccessNavigate }: RegisterFormProps) {
 
   const getApiErrorMessage = () => {
     if (!mutation.error) return null;
-    if (mutation.error.code === 'EMAIL_ALREADY_EXISTS') {
-      return 'An account with this email address already exists.';
-    }
     return mutation.error.message || 'Registration failed. Please check your data and try again.';
   };
 

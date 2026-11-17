@@ -248,6 +248,7 @@ Os IDs `AS-01` a `AS-31` são sequenciais e usados no documento para identificar
 | AS-17 | A disponibilidade alvo em produção é 99%; falhas de Notificações não afetam consulta/compra e, se o Core falhar, o validador rejeita pedidos e os eventos pendentes são reenviados após recuperação. | Concretiza os objetivos de disponibilidade e isolamento de falhas. |
 | AS-18 | Escritas críticas usam Idempotency-Key; eventos têm ID único e deduplicação no consumidor; operações distribuídas usam saga com compensação, sem 2PC. | Evita duplicações e define como manter consistência entre componentes. |
 | AS-31 | O sistema disponibiliza fluxos explícitos de início de sessão (login) e encerramento de sessão (logout) para passageiro e staff na web app. | Embora o enunciado não mencione login/logout literalmente, a gestão de sessão é necessária para consultar bilhetes associados à conta e aceder à área restrita de staff. |
+| AS-32 | No registo de conta, a resposta a email duplicado (HTTP 409) é formulada de modo a mitigar enumeração de utilizadores (OWASP), orientando para início de sessão; as mensagens de erro são consumidas dinamicamente pelo frontend (SSOT). | Equilibra usabilidade e segurança (OWASP Authentication Cheat Sheet) sem expor confirmação categórica da base de dados, garantindo desacoplamento na UI. |
 
 ### 5.2 Pressupostos adotados
 

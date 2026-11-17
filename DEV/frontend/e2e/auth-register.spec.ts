@@ -92,7 +92,7 @@ test.describe('account-creation (TASK-ACC-10): End-to-End Acceptance Tests', () 
     const errorAlert = page.getByTestId('api-error-alert');
     await expect(errorAlert).toBeVisible({ timeout: 10000 });
     await expect(errorAlert).toContainText(
-      'An account with this email address already exists.'
+      'Unable to register with this email. If you already have an account, please try signing in.'
     );
 
     // Verify user remains on the registration page and was NOT redirected

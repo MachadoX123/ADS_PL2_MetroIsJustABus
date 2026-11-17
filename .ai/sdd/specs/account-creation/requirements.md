@@ -80,7 +80,7 @@ This feature is grounded in the following requirements from the official project
      {
        "error": {
          "code": "EMAIL_ALREADY_EXISTS",
-         "message": "An account with this email address already exists."
+         "message": "Unable to register with this email. If you already have an account, please try signing in."
        }
      }
      ```
@@ -148,7 +148,7 @@ Scenario: Visitor attempts to register with an already registered email
     {
       "error": {
         "code": "EMAIL_ALREADY_EXISTS",
-        "message": "An account with this email address already exists."
+        "message": "Unable to register with this email. If you already have an account, please try signing in."
       }
     }
     """

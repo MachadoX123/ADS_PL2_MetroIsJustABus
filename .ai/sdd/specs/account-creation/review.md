@@ -18,6 +18,7 @@ During the validation of `requirements.md`, `design.md`, and `tasks.md`, the fol
 | **Finding 3: DTO and Exception Handling Traceability in Tasks.**<br/>`TASK-ACC-04` originally referenced `REQ-ACC-09` (normalization, which belongs to service logic) instead of referencing the DTO contracts (`REQ-ACC-01`, `REQ-ACC-03`, `REQ-ACC-04`, `REQ-ACC-07`).    | Human Team               | **Accept**                     | Corrected `tasks.md` `TASK-ACC-04` to trace directly to DTO validation requirements and error envelopes (`Scenario 2`, `Scenario 3`, `Scenario 4`). Moved `REQ-ACC-09` to `TASK-ACC-05` (AuthService).  |
 | **Finding 4: Inconsistent Story ID vs Requirement ID in E2E task.**<br/>`TASK-ACC-10` used user story keys (`US-ACC-01`, `US-ACC-02`) breaking uniform requirement traceability across the task list.                                                                       | Human Team               | **Accept**                     | Replaced story keys with formal atomic requirement identifiers `REQ-ACC-01` and `REQ-ACC-08` in `TASK-ACC-10`.                                                                                          |
 | **Finding 5: Email verification link & password reset scope creep.**<br/>Email confirmation loops and password recovery were evaluated for inclusion in the initial registration specification.                                                                             | AI & Human               | **Defer**                      | Deferred to post-MVP per `.ai/steering/principles.md` (_"If you are uncertain whether something is in scope, it is not"_). Enforcing email verification would block PL7 testing on SMTP infrastructure. |
+| **Finding 6: User Enumeration vs. UX Trade-off on Duplicate Email & Frontend Decoupling.**<br/>The original duplicate message ("An account with this email address already exists.") affirmed the existence of the account in the database, introducing user enumeration exposure under OWASP guidelines. Additionally, the frontend duplicated and hardcoded error strings in `RegisterForm.tsx` rather than dynamically displaying the backend message. | Human Team & AI          | **Accept**                     | Refined backend error message to "Unable to register with this email. If you already have an account, please try signing in.", balancing anti-enumeration defense with user guidance to `/login`. Refactored `RegisterForm.tsx` and `LoginForm.tsx` to dynamically render `mutation.error.message` (Single Source of Truth), eliminating UI-level hardcoding. |
 
 ---
 
@@ -64,7 +65,7 @@ Scenario: Registration rejected when submitting identical existing email
     {
       "error": {
         "code": "EMAIL_ALREADY_EXISTS",
-        "message": "An account with this email address already exists."
+        "message": "Unable to register with this email. If you already have an account, please try signing in."
       }
     }
     """
@@ -89,7 +90,7 @@ Scenario: Registration rejected when submitting existing email in different casi
     {
       "error": {
         "code": "EMAIL_ALREADY_EXISTS",
-        "message": "An account with this email address already exists."
+        "message": "Unable to register with this email. If you already have an account, please try signing in."
       }
     }
     """
@@ -114,7 +115,7 @@ Scenario: Registration rejected when submitting existing email with surrounding 
     {
       "error": {
         "code": "EMAIL_ALREADY_EXISTS",
-        "message": "An account with this email address already exists."
+        "message": "Unable to register with this email. If you already have an account, please try signing in."
       }
     }
     """
