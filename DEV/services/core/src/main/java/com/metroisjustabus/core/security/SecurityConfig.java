@@ -34,8 +34,8 @@ public class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                // Allow unauthenticated registration (REQ-ACC-01)
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/register").permitAll()
+                // Allow unauthenticated registration and login (REQ-ACC-01, RF-057, TASK-AUTH-03)
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                 // Allow unauthenticated public endpoints
                 .requestMatchers("/api/v1/core/health", "/api/v1/core/health/**", "/api/v1/lines/**", "/api/v1/schedules/**").permitAll()
                 // All other requests require valid JWT authentication
