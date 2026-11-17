@@ -70,8 +70,10 @@ O MetroIsJustABus gere uma rede urbana de autocarros (linhas, paragens, horário
 | ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
 |---|---|---|---|---|---|---|
 | RF-015 | O passageiro deve poder criar uma conta. | Passageiro | M | AS-19 | "Passengers may create accounts and subscribe to information relevant to them." (*Technical Description*) | **Implementado** (`1-feat-account-creation`, merged `main`) |
-| RF-016 | O sistema deve autenticar utilizadores (passageiros e staff). | Sistema | M | AS-02 | idem | **Parcial** (`1-feat-account-creation`, merged `main` — emissão de JWT pós-registo) |
+| RF-016 | O sistema deve autenticar utilizadores (passageiros e staff). | Sistema | M | AS-02 | idem | **Implementado** (`1-feat-account-creation`, merged `main` — hashing BCrypt e emissão/validação de JWT; fluxos dedicados em RF-057 e RF-058) |
 | RF-017 | O acesso deve ser controlado por papéis (RBAC): passageiro vs. staff; as funcionalidades de staff ficam numa secção protegida da mesma web app, sem app de backoffice separada. | Sistema | M | AS-02 | "Operational staff require mechanisms for maintaining network and schedule information" (*Technical Description*) | **Parcial** (`1-feat-account-creation`, merged `main` — papel default `passenger`) |
+| RF-057 | O utilizador (passageiro e staff) deve poder iniciar sessão (login) na aplicação web introduzindo as suas credenciais (email e palavra-passe). | Passageiro, Staff | M | AS-19, AS-31 | Decisão de equipa (gestão do ciclo de vida da sessão e persistência de acesso) [AS-31] | Pendente |
+| RF-058 | O utilizador autenticado deve poder terminar a sua sessão (logout) na aplicação web em qualquer momento, revogando o acesso ativo e limpando o estado de sessão. | Passageiro, Staff | M | AS-19, AS-31 | Decisão de equipa (gestão do ciclo de vida da sessão e segurança) [AS-31] | Pendente |
 
 ### 1.5 Bilhetes e compra
 
@@ -209,7 +211,7 @@ Cada RF, RNF e RP tem a coluna "Fonte / Citação" com excerto literal do enunci
 
 | Secção do enunciado | Requisitos |
 |---|---|
-| *Technical Description* | RF-001…RF-056, RNF-002…RNF-005, RNF-010, RNF-015 |
+| *Technical Description* | RF-001…RF-058, RNF-002…RNF-005, RNF-010, RNF-015 |
 | *Application and Architecture* | RF-012, RNF-014, RP-001…RP-003 |
 | *Communication and Integration* | RF-023, RNF-005…RNF-008, RNF-013, RP-004 |
 | *Testing and Verification* | RP-005…RP-011 |
@@ -221,7 +223,7 @@ Cada RF, RNF e RP tem a coluna "Fonte / Citação" com excerto literal do enunci
 
 ## 5. Decisões e pressupostos
 
-Os IDs `AS-01` a `AS-30` são sequenciais e usados no documento para identificar decisões, pressupostos adotados e ambiguidades por esclarecer. As decisões confirmadas distinguem-se dos pressupostos inferidos e das interpretações provisórias.
+Os IDs `AS-01` a `AS-31` são sequenciais e usados no documento para identificar decisões, pressupostos adotados e ambiguidades por esclarecer. As decisões confirmadas distinguem-se dos pressupostos inferidos e das interpretações provisórias.
 
 ### 5.1 Decisões confirmadas
 
@@ -245,12 +247,13 @@ Os IDs `AS-01` a `AS-30` são sequenciais e usados no documento para identificar
 | AS-16 | A escala de referência do piloto é ~1000 passageiros, ~100 utilizadores concorrentes, 20 linhas, 300 paragens e ~20 validações/s no pico. | Fornece uma base de dimensionamento. |
 | AS-17 | A disponibilidade alvo em produção é 99%; falhas de Notificações não afetam consulta/compra e, se o Core falhar, o validador rejeita pedidos e os eventos pendentes são reenviados após recuperação. | Concretiza os objetivos de disponibilidade e isolamento de falhas. |
 | AS-18 | Escritas críticas usam Idempotency-Key; eventos têm ID único e deduplicação no consumidor; operações distribuídas usam saga com compensação, sem 2PC. | Evita duplicações e define como manter consistência entre componentes. |
+| AS-31 | O sistema disponibiliza fluxos explícitos de início de sessão (login) e encerramento de sessão (logout) para passageiro e staff na web app. | Embora o enunciado não mencione login/logout literalmente, a gestão de sessão é necessária para consultar bilhetes associados à conta e aceder à área restrita de staff. |
 
 ### 5.2 Pressupostos adotados
 
 | ID | Pressuposto | Requisitos relacionados |
 |---|---|---|
-| AS-19 | A consulta da rede e dos horários não exige conta; compra, consulta de bilhetes e subscrições exigem autenticação. | RF-012, RF-015, RF-016 |
+| AS-19 | A consulta da rede e dos horários não exige conta; compra, consulta de bilhetes e subscrições exigem autenticação. | RF-012, RF-015, RF-016, RF-057, RF-058 |
 | AS-20 | O uso de IA acompanha as atividades do projeto previstas no enunciado; a recolha de evidências é tratada separadamente. | RP-028…RP-030 |
 | AS-21 | A rede (linhas e paragens) é relativamente estável; os horários podem variar por dia da semana ou condições operacionais. | RF-001…RF-005 |
 | AS-22 | As disrupções têm âmbito, tipo, período e estado; as que estão ativas refletem-se na informação apresentada ao passageiro. | RF-009, RF-011, RF-013 |
@@ -344,8 +347,8 @@ flowchart LR
 
 | Componente | Responsabilidades | Requisitos principais |
 |---|---|---|
-| Web App | UI passageiro (consulta, conta, bilhetes, subscrições, notificações) e secção staff protegida por RBAC. | RF-012…RF-017, RF-024, RF-040, RF-046, RF-048…RF-052 |
-| Core Service | Rede, horários, viagens, ocorrências, disrupções, contas/auth, capacidade e ocupação; publica eventos de disrupção/horário. | RF-001…RF-011, RF-015…RF-017, RF-033…RF-037, RF-043, RF-048…RF-051, RF-053 |
+| Web App | UI passageiro (consulta, conta, bilhetes, subscrições, notificações) e secção staff protegida por RBAC. | RF-012…RF-017, RF-024, RF-040, RF-046, RF-048…RF-052, RF-057, RF-058 |
+| Core Service | Rede, horários, viagens, ocorrências, disrupções, contas/auth, capacidade e ocupação; publica eventos de disrupção/horário. | RF-001…RF-011, RF-015…RF-017, RF-033…RF-037, RF-043, RF-048…RF-051, RF-053, RF-057, RF-058 |
 | Ticketing/Validation Service | Catálogo, compra (saga), bilhetes, regras de validação, registo de validações; publica eventos de validação; relatórios de uso. | RF-018…RF-032, RF-052, RF-055 |
 | Notification Service | Subscrições, preferências, determinação de afetados, entrega in-app/email, dedup, retries, DLQ. | RF-038…RF-047 |
 | Message Broker | Transporte assíncrono de eventos, entrega at-least-once. | RF-035, RF-042, RNF-005, RNF-007 |
