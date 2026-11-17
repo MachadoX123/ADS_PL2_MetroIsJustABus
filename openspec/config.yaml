@@ -1,0 +1,83 @@
+schema: spec-driven
+
+context: |
+  MetroIsJustABus is a distributed urban mobility platform where passengers consult network/lines/stops/schedules/trips
+  and receive disruption updates, while staff maintain network data and ticket catalogues.
+  The system must be resilient: one component's failure must not block unrelated services.
+  NOT in scope: monolithic backend, real-time GPS tracking, real payment providers.
+  Server-side authorization is mandatory.
+  Multi-resource operations must be atomic or use explicit compensation.
+  Uniqueness must be enforced at the database level.
+  Validate before trusting: code, migrations, config, tests, infra must be verified.
+  Explicit contracts: APIs, events, schemas must be clear, versioned, documented.
+
+rules:
+  proposal:
+    - Reference explicit project statement quotes from Automated_Software_Development_Project_Complete.v1.0.pdf
+    - State what is OUT of scope explicitly
+    - Include traceability matrix to project statement sections
+    - Keep proposals under 1000 words
+
+  requirements:
+    - Every requirement must trace to project statement quote or documented assumption
+    - Use MoSCoW priority
+    - Include acceptance scenarios in Gherkin format
+    - Every Gherkin scenario must be testable
+
+  design:
+    - Follow API conventions REST routes at /api/v1/resource plural
+    - Database plural snake_case tables with id uuid created_at updated_at
+    - Use Flyway for version-controlled SQL migrations
+    - Java package by feature records for DTOs constructor injection
+    - Include error handling with standard shape
+    - HTTP status codes 400 401 403 404 409 422
+    - Include sequence diagrams for cross-component interactions
+
+  tasks:
+    - Break tasks into chunks of max 2 hours
+    - Each task must specify Type Repository Area Traceability Dependencies
+    - Include verifiable completion conditions
+    - Unit tests must follow naming Method_Scenario_ExpectedResult
+
+  validation:
+    - Every Gherkin scenario must have corresponding automated test
+    - Include failure modes payment timeout duplicate operations consumer crashes DLQ
+
+  archive:
+    - Summarize archive outcome before finishing
+    - Include evidence of implemented vs deferred items
+
+operations:
+  apply:
+    guidance:
+      - Keep test summaries concise
+      - Test names must follow Method_Scenario_ExpectedResult pattern
+      - Every implementation task must have corresponding validation task
+
+  archive:
+    guidance:
+      - Summarize the archive outcome in less than 200 words
+      - Reference the ai-interaction-log.md for audit trail
+
+tech_constraints:
+  - Frontend React 19 TypeScript Vite Tailwind CSS TanStack Query Zustand
+  - Backend Java 21 Spring Boot 3 PostgreSQL 16 Flyway RabbitMQ Nginx
+  - Architecture Distributed multi-component Core Ticketing Notifications
+  - Patterns Transactional Outbox Idempotency-Key
+
+ai_requirements:
+  logging:
+    mandatory: true
+    location:
+      - Feature-specific .ai/sdd/specs/feature-name/ai-interaction-log.md
+      - Global .ai/ai-interaction-log.md
+    schema: "| Timestamp | Parte do SDLC | LLM e Agente Usados | Prompt Fornecido pelo Utilizador | Prompt Devolvido pelo Agente |"
+
+rate_limiting:
+  enabled: true
+  implementation: Nginx gateway
+
+failure_isolation:
+  notifications_down: Must not affect network consultation or ticket purchase
+  core_down: Validator rejects validations events retry after recovery
+  payment_failure: Saga compensates no ticket without payment
