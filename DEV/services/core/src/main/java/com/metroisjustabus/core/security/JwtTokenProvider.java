@@ -49,6 +49,7 @@ public class JwtTokenProvider {
             .subject(user.getId() != null ? user.getId().toString() : UUID.randomUUID().toString())
             .claim("email", user.getEmail())
             .claim("role", user.getRole() != null ? user.getRole() : "passenger")
+            .claim("ver", user.getTokenVersion())
             .issuedAt(Date.from(now))
             .expiration(Date.from(expiry))
             .signWith(signingKey)
@@ -93,5 +94,12 @@ public class JwtTokenProvider {
      */
     public String getRoleFromToken(String token) {
         return getClaimsFromToken(token).get("role", String.class);
+    }
+
+    /**
+     * Extracts the token version (ver claim) from the token.
+     */
+    public Integer getTokenVersionFromToken(String token) {
+        return getClaimsFromToken(token).get("ver", Integer.class);
     }
 }

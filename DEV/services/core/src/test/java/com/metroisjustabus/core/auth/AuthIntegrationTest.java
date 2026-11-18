@@ -416,4 +416,69 @@ class AuthIntegrationTest {
             .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
             .andExpect(jsonPath("$.token").doesNotExist());
     }
+
+    @Test
+    @DisplayName("logout: Authenticated user calling logout increments token_version and returns 200 OK (RF-058, TASK-AUTH-13)")
+    void logout_authenticatedUser_incrementsTokenVersionAndReturns200() throws Exception {
+        // 1. Arrange: Create user and login to obtain valid token
+        User user = new User("passenger@example.com", passwordEncoder.encode("Password123!"), "Jane Doe", "passenger");
+        userRepository.save(user);
+
+        String loginResponseJson = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new LoginRequestDto("passenger@example.com", "Password123!"))))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+
+        String token = objectMapper.readTree(loginResponseJson).get("token").asText();
+
+        // 2. Act: Call POST /api/v1/auth/logout with Bearer token
+        mockMvc.perform(post("/api/v1/auth/logout")
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.message").value("Successfully logged out"));
+
+        // 3. Assert: DB token_version incremented
+        User updatedUser = userRepository.findByEmailIgnoreCase("passenger@example.com").orElseThrow();
+        assertThat(updatedUser.getTokenVersion()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("logout: Replaying revoked token after logout returns 401 INVALID_TOKEN (RF-058, AS-31, TASK-AUTH-13)")
+    void authenticatedEndpoint_replayingRevokedTokenAfterLogout_returns401InvalidToken() throws Exception {
+        // 1. Arrange: Login to get token
+        User user = new User("alice@example.com", passwordEncoder.encode("SecretPass123!"), "Alice", "passenger");
+        userRepository.save(user);
+
+        String loginResponseJson = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new LoginRequestDto("alice@example.com", "SecretPass123!"))))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+
+        String oldToken = objectMapper.readTree(loginResponseJson).get("token").asText();
+
+        // 2. Logout (increments token version in DB)
+        mockMvc.perform(post("/api/v1/auth/logout")
+                .header("Authorization", "Bearer " + oldToken))
+            .andExpect(status().isOk());
+
+        // 3. Act & Assert: Replaying the old token must be rejected with 401 INVALID_TOKEN
+        mockMvc.perform(post("/api/v1/auth/logout")
+                .header("Authorization", "Bearer " + oldToken))
+            .andExpect(status().isUnauthorized())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.error.code").value("INVALID_TOKEN"))
+            .andExpect(jsonPath("$.error.message").value("Token has been revoked or expired"));
+    }
+
+    @Test
+    @DisplayName("logout: Calling logout without Authorization header returns 401 UNAUTHORIZED (RF-058, TASK-AUTH-13)")
+    void logout_withoutToken_returns401Unauthorized() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/logout"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+    }
 }

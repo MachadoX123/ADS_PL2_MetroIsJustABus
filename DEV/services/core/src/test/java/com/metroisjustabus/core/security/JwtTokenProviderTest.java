@@ -28,7 +28,7 @@ class JwtTokenProviderTest {
     @DisplayName("Generated JWT contains correct claims, UUID subject, passenger role and 24h expiration (REQ-ACC-07)")
     void generateToken_containsExpectedClaimsAnd24hExpiration() {
         UUID userId = UUID.randomUUID();
-        User user = new User(userId, "ana.costa@example.com", "hashed_pwd", "Ana Costa", "passenger");
+        User user = new User(userId, "ana.costa@example.com", "hashed_pwd", "Ana Costa", "passenger", 1);
 
         Instant beforeCreation = Instant.now().minus(1, ChronoUnit.SECONDS);
         String token = jwtTokenProvider.generateToken(user);
@@ -41,6 +41,8 @@ class JwtTokenProviderTest {
         assertThat(claims.getSubject()).isEqualTo(userId.toString());
         assertThat(claims.get("email", String.class)).isEqualTo("ana.costa@example.com");
         assertThat(claims.get("role", String.class)).isEqualTo("passenger");
+        assertThat(claims.get("ver", Integer.class)).isEqualTo(1);
+        assertThat(jwtTokenProvider.getTokenVersionFromToken(token)).isEqualTo(1);
 
         // Verify expiration is strictly ~24 hours from issuance (within 5 seconds tolerance)
         Instant expiration = claims.getExpiration().toInstant();
@@ -51,7 +53,7 @@ class JwtTokenProviderTest {
     @Test
     @DisplayName("Validating a tampered token returns false")
     void validateToken_tamperedToken_returnsFalse() {
-        User user = new User(UUID.randomUUID(), "test@example.com", "hashed", "Test", "passenger");
+        User user = new User(UUID.randomUUID(), "test@example.com", "hashed", "Test", "passenger", 1);
         String validToken = jwtTokenProvider.generateToken(user);
         String tamperedToken = validToken.substring(0, validToken.length() - 5) + "abcde";
 

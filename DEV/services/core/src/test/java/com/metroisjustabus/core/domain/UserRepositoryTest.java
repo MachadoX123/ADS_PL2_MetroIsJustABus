@@ -42,6 +42,27 @@ class UserRepositoryTest {
         assertThat(savedUser.getCreatedAt()).isNotNull();
         assertThat(savedUser.getUpdatedAt()).isNotNull();
         assertThat(savedUser.getRole()).isEqualTo("passenger");
+        assertThat(savedUser.getTokenVersion()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Incrementing token_version persists updated version (RF-058, AS-31)")
+    void persistUser_incrementTokenVersion_persistsUpdatedVersion() {
+        User user = new User("diogo.valente@example.com", "$2a$12$hashedpassword", "Diogo Valente", "passenger");
+        User savedUser = userRepository.save(user);
+        entityManager.flush();
+        entityManager.clear();
+
+        User retrieved = userRepository.findById(savedUser.getId()).orElseThrow();
+        assertThat(retrieved.getTokenVersion()).isEqualTo(1);
+
+        retrieved.setTokenVersion(retrieved.getTokenVersion() + 1);
+        userRepository.save(retrieved);
+        entityManager.flush();
+        entityManager.clear();
+
+        User updated = userRepository.findById(savedUser.getId()).orElseThrow();
+        assertThat(updated.getTokenVersion()).isEqualTo(2);
     }
 
     @Test

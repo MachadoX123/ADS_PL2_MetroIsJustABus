@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Register } from './pages/Register';
 import { Login } from './pages/Login';
 import { Navbar } from './components/Navbar';
+import { useAuthStore } from './features/auth/useAuthStore';
+import { validateSession } from './features/auth/authApi';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -15,6 +17,23 @@ const queryClient = new QueryClient({
 });
 
 export function App() {
+  const token = useAuthStore((state) => state.token);
+  const setAuth = useAuthStore((state) => state.setAuth);
+  const logout = useAuthStore((state) => state.logout);
+
+  useEffect(() => {
+    if (token) {
+      validateSession(token)
+        .then((user) => {
+          setAuth(token, user);
+        })
+        .catch(() => {
+          logout();
+          queryClient.clear();
+        });
+    }
+  }, [token, setAuth, logout]);
+
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>

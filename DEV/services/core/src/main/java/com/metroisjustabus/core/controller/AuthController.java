@@ -1,13 +1,18 @@
 package com.metroisjustabus.core.controller;
 
+import com.metroisjustabus.core.domain.User;
 import com.metroisjustabus.core.dto.LoginRequestDto;
 import com.metroisjustabus.core.dto.LoginResponseDto;
+import com.metroisjustabus.core.dto.LogoutResponseDto;
 import com.metroisjustabus.core.dto.RegisterRequestDto;
 import com.metroisjustabus.core.dto.RegisterResponseDto;
+import com.metroisjustabus.core.dto.UserSummaryDto;
 import com.metroisjustabus.core.service.AuthService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -55,5 +60,38 @@ public class AuthController {
     public ResponseEntity<LoginResponseDto> login(@Valid @RequestBody LoginRequestDto dto) {
         LoginResponseDto response = authService.login(dto);
         return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Terminates an active user session by invalidating tokens server-side.
+     * Traceability: RF-058, AS-31, TASK-AUTH-12
+     *
+     * @param user the authenticated User principal
+     * @return 200 OK with LogoutResponseDto confirmation
+     */
+    @PostMapping("/logout")
+    public ResponseEntity<LogoutResponseDto> logout(@AuthenticationPrincipal User user) {
+        LogoutResponseDto response = authService.logout(user.getId());
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Returns the profile of the currently authenticated user.
+     * Validates that the token's version is currently active in the database.
+     * Traceability: RF-016, RF-058, AS-31, TASK-AUTH-14
+     *
+     * @param user the authenticated User principal
+     * @return 200 OK with UserSummaryDto
+     */
+    @GetMapping("/me")
+    public ResponseEntity<UserSummaryDto> getCurrentUser(@AuthenticationPrincipal User user) {
+        UserSummaryDto summary = new UserSummaryDto(
+            user.getId(),
+            user.getEmail(),
+            user.getName(),
+            user.getRole(),
+            user.getCreatedAt()
+        );
+        return ResponseEntity.ok(summary);
     }
 }

@@ -254,4 +254,36 @@ class AuthServiceTest {
         // Assert
         verify(userRepository).findByEmailIgnoreCase("passenger@example.com");
     }
+
+    @Test
+    @DisplayName("Logout increments token_version and returns success response (RF-058, AS-31, TASK-AUTH-12)")
+    void logout_existingUser_incrementsTokenVersionAndSaves() {
+        // Arrange
+        UUID userId = UUID.randomUUID();
+        User existingUser = new User(userId, "passenger@example.com", "$2a$12$hashedPassword", "Jane Doe", "passenger", 1);
+        when(userRepository.findById(userId)).thenReturn(Optional.of(existingUser));
+
+        // Act
+        var response = authService.logout(userId);
+
+        // Assert
+        assertThat(response).isNotNull();
+        assertThat(response.message()).isEqualTo("Successfully logged out");
+        assertThat(existingUser.getTokenVersion()).isEqualTo(2);
+        verify(userRepository).save(existingUser);
+    }
+
+    @Test
+    @DisplayName("Logout with non-existent user throws InvalidCredentialsException")
+    void logout_nonExistentUser_throwsException() {
+        // Arrange
+        UUID userId = UUID.randomUUID();
+        when(userRepository.findById(userId)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        assertThatThrownBy(() -> authService.logout(userId))
+            .isInstanceOf(InvalidCredentialsException.class)
+            .hasMessage("User not found");
+        verify(userRepository, never()).save(any());
+    }
 }

@@ -1,8 +1,17 @@
 package com.metroisjustabus.core.domain;
 
-import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
 
 /**
  * Domain entity representing a user in the MetroIsJustABus platform.
@@ -34,6 +43,9 @@ public class User {
     @Column(name = "role", nullable = false, length = 30)
     private String role; // "passenger" or "staff"
 
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion = 1;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -48,16 +60,18 @@ public class User {
         this.passwordHash = passwordHash;
         this.name = name;
         this.role = role != null ? role : "passenger";
+        this.tokenVersion = 1;
         this.createdAt = Instant.now();
         this.updatedAt = Instant.now();
     }
 
-    public User(UUID id, String email, String passwordHash, String name, String role) {
+    public User(UUID id, String email, String passwordHash, String name, String role, int tokenVersion) {
         this.id = id;
         this.email = email;
         this.passwordHash = passwordHash;
         this.name = name;
         this.role = role != null ? role : "passenger";
+        this.tokenVersion = tokenVersion > 0 ? tokenVersion : 1;
         this.createdAt = Instant.now();
         this.updatedAt = Instant.now();
     }
@@ -72,6 +86,9 @@ public class User {
         }
         if (this.role == null) {
             this.role = "passenger";
+        }
+        if (this.tokenVersion <= 0) {
+            this.tokenVersion = 1;
         }
     }
 
@@ -120,6 +137,14 @@ public class User {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public int getTokenVersion() {
+        return tokenVersion;
+    }
+
+    public void setTokenVersion(int tokenVersion) {
+        this.tokenVersion = tokenVersion;
     }
 
     public Instant getCreatedAt() {

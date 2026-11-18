@@ -134,9 +134,9 @@ graph TD
 
 ---
 
-### Session Invalidation & LocalStorage Sanitization Enhancement (Pending)
+### Session Invalidation & LocalStorage Sanitization Enhancement (Completed)
 
-- [ ] **TASK-AUTH-10: Flyway migration V2__add_token_version_to_users and User entity update**
+- [x] **TASK-AUTH-10: Flyway migration V2__add_token_version_to_users and User entity update**
   * **Type:** Database & Backend Development
   * **Repository Area:** `DEV/services/core/src/main/resources/db/migration/` and `DEV/services/core/src/main/java/com/metroisjustabus/core/domain/User.java`
   * **Traceability:** `RF-058`, `AS-31`
@@ -144,7 +144,7 @@ graph TD
   * **Description:** Create migration `V2__add_token_version_to_users.sql` adding column `token_version INT NOT NULL DEFAULT 1`. Update `User.java` domain entity to map `token_version` with default value 1, getter, and setter. Update constructors and builder accordingly.
   * **Completion Condition:** Flyway migration applies successfully in PostgreSQL container; entity tests in `UserTest` pass.
 
-- [ ] **TASK-AUTH-11: Token version claim in JwtTokenProvider and server-side token validation**
+- [x] **TASK-AUTH-11: Token version claim in JwtTokenProvider and server-side token validation**
   * **Type:** Backend Security Development
   * **Repository Area:** `DEV/services/core/src/main/java/com/metroisjustabus/core/security/`
   * **Traceability:** `RF-058`, `RNF-009`
@@ -152,7 +152,7 @@ graph TD
   * **Description:** Update `JwtTokenProvider.generateToken(User user)` to include claim `"ver": user.getTokenVersion()`. Implement `getTokenVersion(String token)`. Implement `JwtAuthenticationFilter` (or integrate in security chain) validating that token claim `ver` matches `user.getTokenVersion()` loaded from DB. If mismatched or revoked, respond with HTTP 401 Unauthorized and standard error code `"INVALID_TOKEN"`.
   * **Completion Condition:** Unit tests in `JwtTokenProviderTest` and `JwtAuthenticationFilterTest` pass verifying version inclusion and rejection of stale version claims.
 
-- [ ] **TASK-AUTH-12: Expose POST /api/v1/auth/logout endpoint and implement AuthService.logout**
+- [x] **TASK-AUTH-12: Expose POST /api/v1/auth/logout endpoint and implement AuthService.logout**
   * **Type:** Backend Development
   * **Repository Area:** `DEV/services/core/src/main/java/com/metroisjustabus/core/controller/` and `DEV/services/core/src/main/java/com/metroisjustabus/core/service/`
   * **Traceability:** `RF-058`, `AS-31`
@@ -160,7 +160,7 @@ graph TD
   * **Description:** In `AuthService`, implement `logout(UUID userId)` which increments `tokenVersion` on the User entity and saves it. In `AuthController`, expose `@PostMapping("/logout")` requiring authentication (Bearer token) and returning HTTP 200 OK with `{ "message": "Successfully logged out" }`. Update `SecurityConfig` to protect `/api/v1/auth/logout`.
   * **Completion Condition:** Calling `POST /api/v1/auth/logout` with valid token returns 200 OK and increments `token_version` in the database.
 
-- [ ] **TASK-AUTH-13: Backend integration tests for logout and token replay rejection**
+- [x] **TASK-AUTH-13: Backend integration tests for logout and token replay rejection**
   * **Type:** Backend Integration Testing
   * **Repository Area:** `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/`
   * **Traceability:** `RF-058`, `RNF-009`
@@ -171,15 +171,15 @@ graph TD
     * `logout_withoutToken_returns401Unauthorized`
   * **Completion Condition:** All tests pass against PostgreSQL Testcontainer.
 
-- [ ] **TASK-AUTH-14: Refactor useAuthStore to persist exclusively the token and decode profile**
-  * **Type:** Frontend Development
-  * **Repository Area:** `DEV/frontend/src/features/auth/useAuthStore.ts`
+- [x] **TASK-AUTH-14: Refactor useAuthStore to persist exclusively the token and decode profile**
+  * **Type:** Frontend Development & API Integration
+  * **Repository Area:** `DEV/frontend/src/features/auth/useAuthStore.ts`, `DEV/frontend/src/App.tsx`, and `DEV/services/core/src/main/java/com/metroisjustabus/core/controller/AuthController.java`
   * **Traceability:** `RF-058`, `RNF-009`
   * **Dependencies:** None
-  * **Description:** Refactor `useAuthStore.ts` with `partialize: (state) => ({ token: state.token })`. Add in-memory profile decoding from JWT payload (extracting `id`, `name`, `email`, `role`). Derive `isAuthenticated` from non-null, valid token. Clear local storage on token expiration or invalidity.
-  * **Completion Condition:** Unit tests in `useAuthStore.test.ts` verify that only `{ token }` is written to `localStorage['auth-storage']`, and user profile is hydrated in memory.
+  * **Description:** Refactor `useAuthStore.ts` with `partialize: (state) => ({ token: state.token })`. Add in-memory profile decoding from JWT payload (extracting `id`, `name`, `email`, `role`). Expose `GET /api/v1/auth/me` in `AuthController` and add active session revalidation on startup in `App.tsx` via `validateSession()` so that revoked tokens replayed on page reload (F5) are instantly rejected with 401 and cleared from client storage.
+  * **Completion Condition:** Unit tests in `useAuthStore.test.ts` verify that only `{ token }` is written to `localStorage['auth-storage']`, and user profile is hydrated in memory; replaying a revoked token on reload automatically triggers session clearance.
 
-- [ ] **TASK-AUTH-15: Update Navbar role badge visibility and integrate logout API call**
+- [x] **TASK-AUTH-15: Update Navbar role badge visibility and integrate logout API call**
   * **Type:** Frontend Development
   * **Repository Area:** `DEV/frontend/src/components/Navbar.tsx` and `DEV/frontend/src/features/auth/authApi.ts`
   * **Traceability:** `RF-058`, `RNF-012`
@@ -187,7 +187,7 @@ graph TD
   * **Description:** Add `logoutUser(): Promise<void>` in `authApi.ts` invoking `POST /api/v1/auth/logout`. In `Navbar.tsx`, call `logoutUser()` before `logout()` in a try/finally block so storage is cleared even if network fails. Conditionally display role badge only when `user.role === 'staff'`.
   * **Completion Condition:** Unit tests in `Navbar.test.tsx` verify staff badge renders while passenger badge is hidden; clicking logout calls `authApi.logoutUser`.
 
-- [ ] **TASK-AUTH-16: End-to-end Playwright tests for token invalidation and replay protection**
+- [x] **TASK-AUTH-16: End-to-end Playwright tests for token invalidation and replay protection**
   * **Type:** System / E2E Testing
   * **Repository Area:** `DEV/frontend/e2e/`
   * **Traceability:** `RF-058`, `RNF-009`

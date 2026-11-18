@@ -2,17 +2,22 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../features/auth/useAuthStore';
+import { logoutUser } from '../features/auth/authApi';
 import { Button } from './ui/button';
 
 export function Navbar() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { isAuthenticated, user, logout } = useAuthStore();
+  const { isAuthenticated, user, token, logout } = useAuthStore();
 
-  const handleLogout = () => {
-    logout();
-    queryClient.clear();
-    navigate('/login');
+  const handleLogout = async () => {
+    try {
+      await logoutUser(token);
+    } finally {
+      logout();
+      queryClient.clear();
+      navigate('/login');
+    }
   };
 
   return (
@@ -40,9 +45,12 @@ export function Navbar() {
               <span className="text-sm text-gray-700" data-testid="user-greeting">
                 Signed in as <strong className="font-semibold">{user.name || user.email}</strong>
               </span>
-              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 capitalize" data-testid="user-role-badge">
-                {user.role}
-              </span>
+              {/* Role badge displayed strictly for staff users (RF-017, RNF-012, TASK-AUTH-15) */}
+              {user.role === 'staff' && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 capitalize" data-testid="user-role-badge">
+                  {user.role}
+                </span>
+              )}
               <Button
                 variant="outline"
                 size="sm"

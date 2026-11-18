@@ -4,6 +4,7 @@ import com.metroisjustabus.core.domain.User;
 import com.metroisjustabus.core.domain.UserRepository;
 import com.metroisjustabus.core.dto.LoginRequestDto;
 import com.metroisjustabus.core.dto.LoginResponseDto;
+import com.metroisjustabus.core.dto.LogoutResponseDto;
 import com.metroisjustabus.core.dto.RegisterRequestDto;
 import com.metroisjustabus.core.dto.RegisterResponseDto;
 import com.metroisjustabus.core.dto.UserSummaryDto;
@@ -13,6 +14,8 @@ import com.metroisjustabus.core.security.JwtTokenProvider;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
 
 /**
  * Service managing user authentication and account registration workflows.
@@ -116,5 +119,23 @@ public class AuthService {
         );
 
         return new LoginResponseDto(token, userSummary);
+    }
+
+    /**
+     * Terminates an active user session by incrementing the user's token version in the database.
+     * This invalidates all tokens previously issued for this user (RF-058, AS-31).
+     *
+     * @param userId the UUID of the authenticated user
+     * @return LogoutResponseDto confirmation message
+     */
+    @Transactional
+    public LogoutResponseDto logout(UUID userId) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new InvalidCredentialsException("User not found"));
+
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        userRepository.save(user);
+
+        return new LogoutResponseDto("Successfully logged out");
     }
 }

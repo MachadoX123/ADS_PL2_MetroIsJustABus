@@ -1,5 +1,6 @@
 package com.metroisjustabus.core.security;
 
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -10,13 +11,14 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 /**
  * Spring Security Configuration for Core Service.
  * Configures BCryptPasswordEncoder (work factor 12 per REQ-ACC-05 / design.md)
- * and sets up stateless session management with public routes for registration.
+ * and sets up stateless session management with JwtAuthenticationFilter.
  *
- * Traceability: REQ-ACC-01, REQ-ACC-05, RNF-009, TASK-ACC-03
+ * Traceability: REQ-ACC-01, REQ-ACC-05, RF-057, RF-058, RNF-009, TASK-AUTH-11
  */
 @Configuration
 @EnableWebSecurity
@@ -29,18 +31,28 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+        HttpSecurity http,
+        JwtAuthenticationFilter jwtAuthenticationFilter
+    ) throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> {
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.setContentType("application/json");
+                response.setCharacterEncoding("UTF-8");
+                response.getWriter().write("{\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"Authentication is required to access this resource\"}}");
+            }))
             .authorizeHttpRequests(auth -> auth
                 // Allow unauthenticated registration and login (REQ-ACC-01, RF-057, TASK-AUTH-03)
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                 // Allow unauthenticated public endpoints
                 .requestMatchers("/api/v1/core/health", "/api/v1/core/health/**", "/api/v1/lines/**", "/api/v1/schedules/**").permitAll()
-                // All other requests require valid JWT authentication
+                // All other requests require valid JWT authentication (e.g. POST /api/v1/auth/logout)
                 .anyRequest().authenticated()
-            );
+            )
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

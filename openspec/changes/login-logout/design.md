@@ -136,6 +136,30 @@ public record LogoutResponseDto(
   }
   ```
 
+### 3.3 Endpoint: `GET /api/v1/auth/me`
+
+* **Public:** No (Requires `Authorization: Bearer <token>`)
+* **Purpose:** Lightweight session re-validation endpoint used by frontend on initial boot / page reload (F5) to detect server-side revoked tokens and purge stale localStorage immediately.
+* **Success (HTTP 200 OK):**
+  ```json
+  {
+    "id": "f049882e-1234-467a-9a0b-b7a1cd1d1010",
+    "name": "Jane Doe",
+    "email": "passenger@example.com",
+    "role": "passenger",
+    "createdAt": "2026-11-17T17:00:00Z"
+  }
+  ```
+* **Revoked / Stale Token (HTTP 401 Unauthorized):**
+  ```json
+  {
+    "error": {
+      "code": "INVALID_TOKEN",
+      "message": "Token has been revoked or expired"
+    }
+  }
+  ```
+
 ---
 
 ## 4. Server-Side Token Invalidation & Client Sanitization Mechanics
