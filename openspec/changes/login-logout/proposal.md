@@ -1,10 +1,10 @@
-# Proposal: User Login and Logout (Authentication Session Management)
+# Proposal: User Login, Logout & Session Invalidation Management
 
 ## 1. Executive Summary
 
-This proposal specifies the implementation of explicit user authentication session management (**Login** and **Logout**) for MetroIsJustABus. While initial registration was established in `1-feat-account-creation`, passengers and operational staff currently lack a mechanism to authenticate into an existing account upon return, or to terminate an active session. 
+This proposal specifies the implementation of comprehensive user authentication and session management (**Login**, **Logout**, and **Server-Side Session Invalidation**) for MetroIsJustABus. While initial registration was established in `1-feat-account-creation`, passengers and operational staff require mechanisms to authenticate into an existing account, securely terminate active sessions, prevent post-logout token reuse, and protect client state against unauthorized role tampering.
 
-This change delivers the backend credential verification endpoint (`POST /api/v1/auth/login`), security exception handling (HTTP 401), client-side session persistence and revocation (Zustand + local storage), and user-facing web interface components for logging in and out.
+This change delivers the credential verification endpoint (`POST /api/v1/auth/login`), server-side token invalidation via user token versioning (`POST /api/v1/auth/logout`), client-side storage sanitization isolating exclusively the JWT token in `localStorage`, dynamic profile hydration, and conditional role indicator presentation.
 
 ---
 
@@ -21,10 +21,11 @@ In Milestone 1, the baseline established that passengers must be able to acquire
 > *"Operational staff require mechanisms for maintaining network and schedule information, managing ticket-related information, and registering and managing disruptions."*  
 > — *Technical Description, p. 7*
 
-Without an explicit login workflow:
-1. Returning passengers cannot access previously purchased tickets or active subscriptions if their browser cache/storage is cleared or if accessing from a different browser/device.
-2. Operational staff cannot authenticate with staff privileges to access administrative capabilities defined in `AS-02`.
-3. Users cannot securely terminate their session when using public or shared computers (`RF-058`, `AS-31`).
+Without explicit login and robust session revocation:
+1. Returning passengers cannot access previously purchased tickets or active subscriptions across browser sessions.
+2. Operational staff cannot authenticate with staff privileges to access administrative capabilities (`AS-02`).
+3. Purely stateless JWTs allow post-logout token replay: if a user logs out on a shared machine, a previously copied token pasted back into `localStorage` would rehydrate the session without password verification (`RF-058`, `AS-31`).
+4. Storing plaintext `role` and `isAuthenticated` flags in `localStorage` invites client-side state manipulation.
 
 ---
 
@@ -33,27 +34,28 @@ Without an explicit login workflow:
 ### 3.1 In Scope
 
 * **Backend (`DEV/services/core`):**
-  * `LoginRequestDto` record validating email format and non-blank password.
-  * `LoginResponseDto` record returning JWT token and sanitized `UserSummaryDto`.
+  * `LoginRequestDto` validating email format and non-blank password (max 128 chars).
+  * `LoginResponseDto` returning JWT token and sanitized `UserSummaryDto`.
   * `POST /api/v1/auth/login` endpoint verifying credentials using BCrypt.
-  * `BadCredentialsException` mapped to HTTP 401 Unauthorized with standard API error format `{ "error": { "code": "INVALID_CREDENTIALS", "message": "Invalid email or password" } }`.
-  * Integration tests verifying successful and rejected login attempts.
+  * Flyway migration `V2__add_token_version_to_users.sql` adding `token_version INT NOT NULL DEFAULT 1` to `users`.
+  * `JwtTokenProvider` embedding private claim `"ver"` matching user's `token_version`.
+  * `JwtAuthenticationFilter` verifying token version against PostgreSQL, returning HTTP 401 Unauthorized (`"INVALID_TOKEN"`) on revocation.
+  * `POST /api/v1/auth/logout` endpoint incrementing `token_version`, revoking all prior tokens.
+  * Integration tests verifying login, logout, and rejection of replayed revoked tokens.
 * **Frontend (`DEV/frontend`):**
-  * `loginSchema` using Zod for client-side input validation.
-  * `loginUser` API client in `authApi.ts`.
-  * `useLoginMutation` hook integrated with TanStack Query.
-  * `LoginForm` responsive component with accessible feedback.
-  * Dedicated `/login` page route and redirection to previous or default page on success.
-  * Logout action in application header/navigation clearing Zustand state and `localStorage`.
-  * Unit tests (Vitest) and End-to-End tests (Playwright) covering login and logout flows.
+  * `loginSchema` using Zod for client-side validation.
+  * `authApi.ts` exposing `loginUser` and `logoutUser`.
+  * `LoginForm` responsive component with dynamic backend error rendering.
+  * Sanitized `useAuthStore` persisting **strictly the JWT token** (`partialize: (s) => ({ token: s.token })`), deriving `isAuthenticated` and user profile dynamically from JWT claims.
+  * `Navbar` conditionally rendering role badges exclusively for `role === 'staff'`.
+  * Unit tests (Vitest) and End-to-End tests (Playwright) covering login, logout, and token replay rejection.
 
 ### 3.2 Out of Scope (Deferred)
 
-* Password recovery / "Forgot Password" email workflow (deferred to future maintenance).
-* OAuth2 / Social Identity Providers (Google, GitHub) login.
-* Refresh tokens and token blacklisting / revocation lists (standard stateless JWT 24h validity retained per `AS-19` / Milestone 1).
+* Password recovery / "Forgot Password" email workflow.
+* OAuth2 / Social Identity Providers.
 * Multi-Factor Authentication (MFA / 2FA).
-* Separate backoffice web application (staff uses the unified web app via RBAC per `AS-02`).
+* External distributed cache (Redis) for token revocation (superseded by $O(1)$ database `token_version` tracking).
 
 ---
 
@@ -62,16 +64,17 @@ Without an explicit login workflow:
 | Requirement ID | Description | Source / Rationale | Priority | Target Component |
 |---|---|---|:---:|---|
 | **RF-057** | Passenger and staff login with email and password | Decisão de equipa (`AS-31`, `AS-19`) derivada de *Technical Description p. 7* | **Must** | Core Service / Web App |
-| **RF-058** | User logout terminating active session | Decisão de equipa (`AS-31`, `AS-19`) para segurança de sessão | **Must** | Web App / Core Service |
+| **RF-058** | User session termination and server-side token invalidation | Decisão de equipa (`AS-31`, `AS-19`) para segurança de sessão e logout efetivo | **Must** | Web App / Core Service |
 | **RF-016** | System authentication of users | *Technical Description p. 7* [AS-02] | **Must** | Core Service |
 | **RF-017** | Role-based access control (RBAC: passenger vs. staff) | *Technical Description p. 7* [AS-02] | **Must** | Core Service / Web App |
-| **RNF-009** | Security: hashed passwords (BCrypt), JWT, no credential leaks | *Deployment and Infrastructure p. 10* [AS-26] | **Must** | Core Service / Web App |
-| **RNF-012** | Usability: accessible, responsive authentication interfaces | *Application and Architecture p. 8* [AS-26] | **Should** | Web App |
+| **RNF-009** | Security: hashed passwords (BCrypt), signed JWT with version claim, replay protection | *Deployment and Infrastructure p. 10* [AS-26] | **Must** | Core Service / Web App |
+| **RNF-012** | Usability: accessible, responsive authentication interfaces, uncluttered passenger UI | *Application and Architecture p. 8* [AS-26] | **Should** | Web App |
 
 ---
 
 ## 5. Architectural Alignment & Constraints
 
-1. **API Conventions:** `POST /api/v1/auth/login` adheres strictly to `.ai/steering/conventions.md` and `openspec/config.yaml`.
-2. **Security & Timing Protection:** Credential failure returns a generic `"Invalid email or password"` message to avoid account enumeration attacks.
-3. **Stateless Scalability:** Authentication remains stateless using HMAC-SHA256 signed JWTs, preserving failure isolation and independent service deployments.
+1. **Anti-Enumeration Defense:** Credential mismatch returns HTTP 401 with standard `"INVALID_CREDENTIALS"` error.
+2. **Server-Side Revocation with O(1) Efficiency:** Incrementing `token_version` on logout invalidates all previously minted tokens instantly without external distributed cache complexity.
+3. **Storage Hygiene (SSOT):** `localStorage` stores only the opaque token. Roles and profile data are decoded in-memory, preventing client-side privilege tampering.
+4. **Clean Presentation:** The `"passenger"` role badge is hidden on the Navbar, presenting role indicators exclusively for privileged staff.

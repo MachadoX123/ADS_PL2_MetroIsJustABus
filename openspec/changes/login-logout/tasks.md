@@ -1,4 +1,4 @@
-# Implementation Tasks: User Login and Logout
+# Implementation Tasks: User Login, Logout and Session Invalidation
 
 ## 1. Task Dependency Graph
 
@@ -14,6 +14,14 @@ graph TD
     T08["TASK-AUTH-08: Frontend Unit & Component Tests<br/>(Vitest for LoginForm, useAuthStore, authApi)"]
     T09["TASK-AUTH-09: End-to-End System Tests<br/>(Playwright Login & Logout flows)"]
 
+    T10["TASK-AUTH-10: Flyway Migration & User Entity Update<br/>(V2__add_token_version_to_users, User.tokenVersion)"]
+    T11["TASK-AUTH-11: Token Version Claim & Validation Filter<br/>(JwtTokenProvider 'ver', JwtAuthenticationFilter)"]
+    T12["TASK-AUTH-12: Server-Side Logout Endpoint<br/>(POST /api/v1/auth/logout, AuthService.logout)"]
+    T13["TASK-AUTH-13: Backend Integration Tests for Invalidation<br/>(Logout version increment & token replay rejection)"]
+    T14["TASK-AUTH-14: Frontend LocalStorage Sanitization<br/>(useAuthStore token-only persistence & JWT decoding)"]
+    T15["TASK-AUTH-15: Frontend Navbar & Logout API Integration<br/>(Role badge for staff only, call logout API)"]
+    T16["TASK-AUTH-16: Automated E2E Replay Prevention Tests<br/>(Playwright token replay rejection after logout)"]
+
     T01 --> T02
     T02 --> T03
     T01 --> T04
@@ -26,11 +34,20 @@ graph TD
     T07 --> T08
     T03 --> T09
     T07 --> T09
+
+    T10 --> T11
+    T11 --> T12
+    T12 --> T13
+    T14 --> T15
+    T13 --> T16
+    T15 --> T16
 ```
 
 ---
 
 ## 2. Actionable Task Breakdown
+
+### Baseline Login / Logout Implementation (Completed)
 
 - [x] **TASK-AUTH-01: Create backend login DTOs and exception mapping**
   * **Type:** Backend Development
@@ -117,9 +134,77 @@ graph TD
 
 ---
 
+### Session Invalidation & LocalStorage Sanitization Enhancement (Pending)
+
+- [ ] **TASK-AUTH-10: Flyway migration V2__add_token_version_to_users and User entity update**
+  * **Type:** Database & Backend Development
+  * **Repository Area:** `DEV/services/core/src/main/resources/db/migration/` and `DEV/services/core/src/main/java/com/metroisjustabus/core/domain/User.java`
+  * **Traceability:** `RF-058`, `AS-31`
+  * **Dependencies:** None
+  * **Description:** Create migration `V2__add_token_version_to_users.sql` adding column `token_version INT NOT NULL DEFAULT 1`. Update `User.java` domain entity to map `token_version` with default value 1, getter, and setter. Update constructors and builder accordingly.
+  * **Completion Condition:** Flyway migration applies successfully in PostgreSQL container; entity tests in `UserTest` pass.
+
+- [ ] **TASK-AUTH-11: Token version claim in JwtTokenProvider and server-side token validation**
+  * **Type:** Backend Security Development
+  * **Repository Area:** `DEV/services/core/src/main/java/com/metroisjustabus/core/security/`
+  * **Traceability:** `RF-058`, `RNF-009`
+  * **Dependencies:** `TASK-AUTH-10`
+  * **Description:** Update `JwtTokenProvider.generateToken(User user)` to include claim `"ver": user.getTokenVersion()`. Implement `getTokenVersion(String token)`. Implement `JwtAuthenticationFilter` (or integrate in security chain) validating that token claim `ver` matches `user.getTokenVersion()` loaded from DB. If mismatched or revoked, respond with HTTP 401 Unauthorized and standard error code `"INVALID_TOKEN"`.
+  * **Completion Condition:** Unit tests in `JwtTokenProviderTest` and `JwtAuthenticationFilterTest` pass verifying version inclusion and rejection of stale version claims.
+
+- [ ] **TASK-AUTH-12: Expose POST /api/v1/auth/logout endpoint and implement AuthService.logout**
+  * **Type:** Backend Development
+  * **Repository Area:** `DEV/services/core/src/main/java/com/metroisjustabus/core/controller/` and `DEV/services/core/src/main/java/com/metroisjustabus/core/service/`
+  * **Traceability:** `RF-058`, `AS-31`
+  * **Dependencies:** `TASK-AUTH-11`
+  * **Description:** In `AuthService`, implement `logout(UUID userId)` which increments `tokenVersion` on the User entity and saves it. In `AuthController`, expose `@PostMapping("/logout")` requiring authentication (Bearer token) and returning HTTP 200 OK with `{ "message": "Successfully logged out" }`. Update `SecurityConfig` to protect `/api/v1/auth/logout`.
+  * **Completion Condition:** Calling `POST /api/v1/auth/logout` with valid token returns 200 OK and increments `token_version` in the database.
+
+- [ ] **TASK-AUTH-13: Backend integration tests for logout and token replay rejection**
+  * **Type:** Backend Integration Testing
+  * **Repository Area:** `DEV/services/core/src/test/java/com/metroisjustabus/core/auth/`
+  * **Traceability:** `RF-058`, `RNF-009`
+  * **Dependencies:** `TASK-AUTH-12`
+  * **Description:** Add MockMvc + Testcontainers integration tests following `Method_Scenario_ExpectedResult`:
+    * `logout_authenticatedUser_incrementsTokenVersionAndReturns200`
+    * `authenticatedEndpoint_replayingRevokedTokenAfterLogout_returns401InvalidToken`
+    * `logout_withoutToken_returns401Unauthorized`
+  * **Completion Condition:** All tests pass against PostgreSQL Testcontainer.
+
+- [ ] **TASK-AUTH-14: Refactor useAuthStore to persist exclusively the token and decode profile**
+  * **Type:** Frontend Development
+  * **Repository Area:** `DEV/frontend/src/features/auth/useAuthStore.ts`
+  * **Traceability:** `RF-058`, `RNF-009`
+  * **Dependencies:** None
+  * **Description:** Refactor `useAuthStore.ts` with `partialize: (state) => ({ token: state.token })`. Add in-memory profile decoding from JWT payload (extracting `id`, `name`, `email`, `role`). Derive `isAuthenticated` from non-null, valid token. Clear local storage on token expiration or invalidity.
+  * **Completion Condition:** Unit tests in `useAuthStore.test.ts` verify that only `{ token }` is written to `localStorage['auth-storage']`, and user profile is hydrated in memory.
+
+- [ ] **TASK-AUTH-15: Update Navbar role badge visibility and integrate logout API call**
+  * **Type:** Frontend Development
+  * **Repository Area:** `DEV/frontend/src/components/Navbar.tsx` and `DEV/frontend/src/features/auth/authApi.ts`
+  * **Traceability:** `RF-058`, `RNF-012`
+  * **Dependencies:** `TASK-AUTH-14`
+  * **Description:** Add `logoutUser(): Promise<void>` in `authApi.ts` invoking `POST /api/v1/auth/logout`. In `Navbar.tsx`, call `logoutUser()` before `logout()` in a try/finally block so storage is cleared even if network fails. Conditionally display role badge only when `user.role === 'staff'`.
+  * **Completion Condition:** Unit tests in `Navbar.test.tsx` verify staff badge renders while passenger badge is hidden; clicking logout calls `authApi.logoutUser`.
+
+- [ ] **TASK-AUTH-16: End-to-end Playwright tests for token invalidation and replay protection**
+  * **Type:** System / E2E Testing
+  * **Repository Area:** `DEV/frontend/e2e/`
+  * **Traceability:** `RF-058`, `RNF-009`
+  * **Dependencies:** `TASK-AUTH-13`, `TASK-AUTH-15`
+  * **Description:** Add Playwright automated test simulating the post-logout token replay scenario:
+    1. Register/Login user and obtain session token.
+    2. Click "Sign out" (triggers server logout).
+    3. Manually re-insert the copied token into `localStorage['auth-storage']`.
+    4. Reload page (F5) and attempt an authenticated action.
+    5. Verify request fails with 401 and UI redirects back to `/login` with clean unauthenticated state.
+  * **Completion Condition:** `npx playwright test` passes cleanly.
+
+---
+
 ## 3. Deferred / Out-of-Scope Items
 
-* Multi-Factor Authentication (MFA).
+* Multi-Factor Authentication (MFA / 2FA).
 * OAuth2 / Social Login.
 * Password reset email flows.
-* Refresh token rotation and server-side token blacklists.
+* Distributed Redis token blacklist (superfluous due to $O(1)$ token versioning).
