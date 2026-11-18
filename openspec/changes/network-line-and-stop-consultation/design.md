@@ -66,7 +66,7 @@ PlannedTrip (1) ---- (N) TripStopTime (expected times per stop)
 **Line**: id, name, description, isActive
 **Stop**: id, name, latitude, longitude, description
 **LineStop**: lineId, stopId, sequenceNumber (preserves ordered sequence per RF-003)
-**Schedule**: id, lineId, name, dayOfWeek (ENUM: MON-SUN), operationalCondition (holiday, weekend, normal), isActive
+**Schedule**: id, lineId, name, dayOfWeek (ENUM: MON-SUN), operationalCondition (holiday, weekend, normal, exceptional), isActive
 **PlannedTrip**: id, scheduleId, tripNumber, capacity, direction
 **TripStopTime**: plannedTripId, stopId, expectedTime (HH:mm), sequenceNumber
 
@@ -98,5 +98,5 @@ Rollback: Database migrations are version-controlled via Flyway. Service deploym
 
 ## Open Questions
 
-- Should line and stop lists support pagination for large networks, or is the pilot scale sufficient for full responses?
-- Should we add caching at the gateway or service level for network data?
+- Should line and stop lists support pagination for large networks, or is the pilot scale sufficient for full responses? (NO PAGINATION)
+- Should we add caching at the gateway or service level for network data? (NO)
