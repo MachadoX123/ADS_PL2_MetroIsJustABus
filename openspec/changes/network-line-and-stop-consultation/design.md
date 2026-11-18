@@ -2,19 +2,19 @@
 
 ## Context
 
-See proposal.md - Why. Current state: Core Service exists with PostgreSQL database (core_db). Web App exists with React/TypeScript. Nginx gateway routes API traffic. Network data (lines, stops) is not yet exposed via API.
+See proposal.md - Why. Current state: Core Service exists with PostgreSQL database (core_db). Web App exists with React/TypeScript. Nginx gateway routes API traffic. Network data (lines, stops, schedules, planned trips) is not yet exposed via API.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Provide read-only REST API for network consultation
+- Provide read-only REST API for network consultation (lines, stops, schedules, planned trips)
 - Maintain ordered stop sequences per line
+- Support schedule variation by day of week and operational conditions
 - Support unauthenticated access for public network information
 - Follow existing API conventions and database patterns
 - Integrate with existing Core Service architecture
 
 **Non-Goals:**
-- Schedule and planned trip consultation (separate capability)
 - Staff management endpoints for creating/updating lines/stops
 - Real-time position tracking (per AS-04)
 - Disruption information overlay
@@ -22,9 +22,9 @@ See proposal.md - Why. Current state: Core Service exists with PostgreSQL databa
 ## Decisions
 
 ### Decision: REST API endpoints structure
-**Chosen**: `/api/v1/lines` and `/api/v1/stops` with standard CRUD-like endpoints for read operations.
+**Chosen**: `/api/v1/lines`, `/api/v1/stops`, and `/api/v1/lines/{lineId}/schedules` with standard CRUD-like endpoints for read operations.
 **Alternatives**: GraphQL API, gRPC, custom endpoint structure.
-**Rationale**: Aligns with existing conventions.md (REST routes at `/api/v1/{resource}` plural). REST provides simple, cacheable endpoints for read-heavy data like network information. matches existing Core Service patterns.
+**Rationale**: Aligns with existing conventions.md (REST routes at `/api/v1/{resource}` plural). REST provides simple, cacheable endpoints for read-heavy data like network information. Follows the hierarchy Schedule → Planned Trip → Daily Occurrence (RF-006).
 
 ### Decision: Data ownership in Core Service
 **Chosen**: Lines and stops data stored in Core Service database (core_db).
@@ -41,9 +41,39 @@ See proposal.md - Why. Current state: Core Service exists with PostgreSQL databa
 **Alternatives**: Require authentication for all endpoints.
 **Rationale**: Per AS-19, network consultation does not require an account. Public network information should be freely accessible. Reduces friction for passengers exploring the system.
 
+### Decision: Schedule hierarchy modeling
+**Chosen**: Implement Schedule → Planned Trip → Daily Occurrence hierarchy with Schedule as template, Planned Trip as specific journey, and Daily Occurrence as dated instance.
+**Alternatives**: Flat structure, different hierarchical groupings.
+**Rationale**: Matches RF-006 requirement. Allows schedules to vary by day of week and operational conditions (RF-005). Enables association of disrupções, validações, and ocupação to specific dates.
+
 ### Decision: Error response format
 **Chosen**: Standard error shape `{ "error": { "code": "...", "message": "..." } }` with appropriate HTTP status codes.
 **Rationale**: Matches existing conventions.md. Provides consistent error handling across the API.
+
+## Data Model
+
+### Entity Relationships
+
+```
+Line (1) ---- (N) LineStop (join with sequence) ---- (1) Stop
+Line (1) ---- (N) Schedule
+Schedule (1) ---- (N) PlannedTrip
+PlannedTrip (1) ---- (N) TripStopTime (expected times per stop)
+```
+
+### Core Entities
+
+**Line**: id, name, description, isActive
+**Stop**: id, name, latitude, longitude, description
+**LineStop**: lineId, stopId, sequenceNumber (preserves ordered sequence per RF-003)
+**Schedule**: id, lineId, name, dayOfWeek (ENUM: MON-SUN), operationalCondition (holiday, weekend, normal), isActive
+**PlannedTrip**: id, scheduleId, tripNumber, capacity, direction
+**TripStopTime**: plannedTripId, stopId, expectedTime (HH:mm), sequenceNumber
+
+### Key Constraints
+- LineStop.sequenceNumber ensures ordered sequence per line
+- Schedule supports variation by day of week and operational conditions (RF-005)
+- TripStopTime links planned trips to stops with expected times (RF-004)
 
 ## Risks / Trade-offs
 
@@ -58,10 +88,10 @@ See proposal.md - Why. Current state: Core Service exists with PostgreSQL databa
 
 ## Migration Plan
 
-1. **Database**: Create Flyway migrations for `lines` and `stops` tables in core_db
-2. **Backend**: Add JPA entities, repositories, service layer, and REST controllers to Core Service
-3. **Gateway**: Configure Nginx routes for `/api/v1/lines/*` and `/api/v1/stops/*` to Core Service
-4. **Frontend**: Add API client and UI components for network browsing in Web App
+1. **Database**: Create Flyway migrations for `lines`, `stops`, `line_stop`, `schedules`, `planned_trips`, and `trip_stop_times` tables in core_db
+2. **Backend**: Add JPA entities, repositories, service layer, and REST controllers for lines, stops, schedules, and planned trips to Core Service
+3. **Gateway**: Configure Nginx routes for `/api/v1/lines/*`, `/api/v1/stops/*`, and `/api/v1/lines/{lineId}/schedules/*` to Core Service
+4. **Frontend**: Add API client and UI components for network browsing including schedules and trips in Web App
 5. **Testing**: Add unit, integration, and E2E tests
 
 Rollback: Database migrations are version-controlled via Flyway. Service deployments can be rolled back via CI/CD pipeline.
