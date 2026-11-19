@@ -9,50 +9,51 @@ import java.time.Instant;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Unit tests for TripStopTime domain entity.
- * 
+ * Unit tests for DailyOccurrence domain entity.
+ *
  * Traceability:
- * - RF-004: TripStopTime contains expected times at each stop
+ * - RF-004: DailyOccurrence contains expected times at each stop
+ * - RF-006: Schedule -> Planned Trip -> Daily Occurrence hierarchy
  * - TASK-NET-12: Verifiable completion condition
  */
-class TripStopTimeTest {
+class DailyOccurrenceTest {
 
     @Test
-    @DisplayName("TripStopTime entity initializes with default values (RF-004)")
-    void tripStopTime_initializesWithDefaultValues() {
-        TripStopTime tripStopTime = new TripStopTime();
-        
-        assertThat(tripStopTime.getId()).isNull();
-        assertThat(tripStopTime.getPlannedTrip()).isNull();
-        assertThat(tripStopTime.getStop()).isNull();
-        assertThat(tripStopTime.getExpectedTime()).isNull();
-        assertThat(tripStopTime.getSequenceNumber()).isEqualTo(0);
+    @DisplayName("DailyOccurrence entity initializes with default values (RF-004)")
+    void dailyOccurrence_initializesWithDefaultValues() {
+        DailyOccurrence dailyOccurrence = new DailyOccurrence();
+
+        assertThat(dailyOccurrence.getId()).isNull();
+        assertThat(dailyOccurrence.getPlannedTrip()).isNull();
+        assertThat(dailyOccurrence.getStop()).isNull();
+        assertThat(dailyOccurrence.getExpectedTime()).isNull();
+        assertThat(dailyOccurrence.getSequenceNumber()).isEqualTo(0);
     }
 
     @Test
-    @DisplayName("TripStopTime entity constructor sets all fields correctly (RF-004)")
-    void tripStopTime_constructorSetsAllFields() {
+    @DisplayName("DailyOccurrence entity constructor sets all fields correctly (RF-004)")
+    void dailyOccurrence_constructorSetsAllFields() {
         PlannedTrip plannedTrip = new PlannedTrip(
             new Schedule(new Line("Test", "Test"), "Test", DayOfWeek.MONDAY, OperationalCondition.NORMAL),
             "001", 50, Direction.OUTBOUND);
         Stop stop = new Stop("Test Stop", 0.0, 0.0, "Test");
         Time expectedTime = Time.valueOf("09:00:00");
         int sequenceNumber = 5;
-        
-        TripStopTime tripStopTime = new TripStopTime(plannedTrip, stop, expectedTime, sequenceNumber);
-        
-        assertThat(tripStopTime.getPlannedTrip()).isEqualTo(plannedTrip);
-        assertThat(tripStopTime.getStop()).isEqualTo(stop);
-        assertThat(tripStopTime.getExpectedTime()).isEqualTo(expectedTime);
-        assertThat(tripStopTime.getSequenceNumber()).isEqualTo(sequenceNumber);
-        assertThat(tripStopTime.getCreatedAt()).isNotNull();
-        assertThat(tripStopTime.getUpdatedAt()).isNotNull();
+
+        DailyOccurrence dailyOccurrence = new DailyOccurrence(plannedTrip, stop, expectedTime, sequenceNumber);
+
+        assertThat(dailyOccurrence.getPlannedTrip()).isEqualTo(plannedTrip);
+        assertThat(dailyOccurrence.getStop()).isEqualTo(stop);
+        assertThat(dailyOccurrence.getExpectedTime()).isEqualTo(expectedTime);
+        assertThat(dailyOccurrence.getSequenceNumber()).isEqualTo(sequenceNumber);
+        assertThat(dailyOccurrence.getCreatedAt()).isNotNull();
+        assertThat(dailyOccurrence.getUpdatedAt()).isNotNull();
     }
 
     @Test
-    @DisplayName("TripStopTime entity setters update fields correctly (RF-004)")
-    void tripStopTime_settersUpdateFields() {
-        TripStopTime tripStopTime = new TripStopTime();
+    @DisplayName("DailyOccurrence entity setters update fields correctly (RF-004)")
+    void dailyOccurrence_settersUpdateFields() {
+        DailyOccurrence dailyOccurrence = new DailyOccurrence();
         PlannedTrip plannedTrip = new PlannedTrip(
             new Schedule(new Line("Test", "Test"), "Test", DayOfWeek.MONDAY, OperationalCondition.NORMAL),
             "001", 50, Direction.OUTBOUND);
@@ -60,52 +61,52 @@ class TripStopTimeTest {
         Time expectedTime = Time.valueOf("10:00:00");
         int sequenceNumber = 10;
         Instant now = Instant.now();
-        
-        tripStopTime.setPlannedTrip(plannedTrip);
-        tripStopTime.setStop(stop);
-        tripStopTime.setExpectedTime(expectedTime);
-        tripStopTime.setSequenceNumber(sequenceNumber);
-        tripStopTime.setCreatedAt(now);
-        tripStopTime.setUpdatedAt(now);
-        
-        assertThat(tripStopTime.getPlannedTrip()).isEqualTo(plannedTrip);
-        assertThat(tripStopTime.getStop()).isEqualTo(stop);
-        assertThat(tripStopTime.getExpectedTime()).isEqualTo(expectedTime);
-        assertThat(tripStopTime.getSequenceNumber()).isEqualTo(sequenceNumber);
-        assertThat(tripStopTime.getCreatedAt()).isEqualTo(now);
-        assertThat(tripStopTime.getUpdatedAt()).isEqualTo(now);
+
+        dailyOccurrence.setPlannedTrip(plannedTrip);
+        dailyOccurrence.setStop(stop);
+        dailyOccurrence.setExpectedTime(expectedTime);
+        dailyOccurrence.setSequenceNumber(sequenceNumber);
+        dailyOccurrence.setCreatedAt(now);
+        dailyOccurrence.setUpdatedAt(now);
+
+        assertThat(dailyOccurrence.getPlannedTrip()).isEqualTo(plannedTrip);
+        assertThat(dailyOccurrence.getStop()).isEqualTo(stop);
+        assertThat(dailyOccurrence.getExpectedTime()).isEqualTo(expectedTime);
+        assertThat(dailyOccurrence.getSequenceNumber()).isEqualTo(sequenceNumber);
+        assertThat(dailyOccurrence.getCreatedAt()).isEqualTo(now);
+        assertThat(dailyOccurrence.getUpdatedAt()).isEqualTo(now);
     }
 
     @Test
-    @DisplayName("TripStopTime entity pre-persist sets timestamps (RF-004)")
-    void tripStopTime_prePersistSetsTimestamps() {
-        TripStopTime tripStopTime = new TripStopTime(
+    @DisplayName("DailyOccurrence entity pre-persist sets timestamps (RF-004)")
+    void dailyOccurrence_prePersistSetsTimestamps() {
+        DailyOccurrence dailyOccurrence = new DailyOccurrence(
             new PlannedTrip(
                 new Schedule(new Line("Test", "Test"), "Test", DayOfWeek.MONDAY, OperationalCondition.NORMAL),
                 "001", 50, Direction.OUTBOUND),
             new Stop("Test", 0.0, 0.0, "Test"),
             Time.valueOf("08:00:00"), 1);
         // Simulate pre-persist
-        tripStopTime.onCreate();
-        
-        assertThat(tripStopTime.getCreatedAt()).isNotNull();
-        assertThat(tripStopTime.getUpdatedAt()).isNotNull();
+        dailyOccurrence.onCreate();
+
+        assertThat(dailyOccurrence.getCreatedAt()).isNotNull();
+        assertThat(dailyOccurrence.getUpdatedAt()).isNotNull();
     }
 
     @Test
-    @DisplayName("TripStopTime entity maintains sequence order (RF-003)")
-    void tripStopTime_maintainsSequenceOrder() {
+    @DisplayName("DailyOccurrence entity maintains sequence order (RF-003)")
+    void dailyOccurrence_maintainsSequenceOrder() {
         PlannedTrip plannedTrip = new PlannedTrip(
             new Schedule(new Line("Test", "Test"), "Test", DayOfWeek.MONDAY, OperationalCondition.NORMAL),
             "001", 50, Direction.OUTBOUND);
         Stop stop1 = new Stop("Stop 1", 0.0, 0.0, "Test");
         Stop stop2 = new Stop("Stop 2", 1.0, 1.0, "Test");
-        
-        TripStopTime stopTime1 = new TripStopTime(plannedTrip, stop1, Time.valueOf("08:00:00"), 1);
-        TripStopTime stopTime2 = new TripStopTime(plannedTrip, stop2, Time.valueOf("09:00:00"), 2);
-        
-        assertThat(stopTime1.getSequenceNumber()).isEqualTo(1);
-        assertThat(stopTime2.getSequenceNumber()).isEqualTo(2);
-        assertThat(stopTime1.getSequenceNumber()).isLessThan(stopTime2.getSequenceNumber());
+
+        DailyOccurrence occurrence1 = new DailyOccurrence(plannedTrip, stop1, Time.valueOf("08:00:00"), 1);
+        DailyOccurrence occurrence2 = new DailyOccurrence(plannedTrip, stop2, Time.valueOf("09:00:00"), 2);
+
+        assertThat(occurrence1.getSequenceNumber()).isEqualTo(1);
+        assertThat(occurrence2.getSequenceNumber()).isEqualTo(2);
+        assertThat(occurrence1.getSequenceNumber()).isLessThan(occurrence2.getSequenceNumber());
     }
 }

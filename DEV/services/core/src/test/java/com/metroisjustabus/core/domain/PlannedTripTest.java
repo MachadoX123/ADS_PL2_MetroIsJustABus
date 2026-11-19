@@ -26,7 +26,7 @@ class PlannedTripTest {
         assertThat(plannedTrip.getTripNumber()).isNull();
         assertThat(plannedTrip.getCapacity()).isEqualTo(0);
         assertThat(plannedTrip.getDirection()).isEqualTo(Direction.OUTBOUND);
-        assertThat(plannedTrip.getStopTimes()).isNotNull().isEmpty();
+        assertThat(plannedTrip.getDailyOccurrences()).isNotNull().isEmpty();
     }
 
     @Test
@@ -97,19 +97,19 @@ class PlannedTripTest {
     }
 
     @Test
-    @DisplayName("PlannedTrip entity adds and removes stop times correctly (RF-006)")
-    void plannedTrip_addsAndRemovesStopTimes() {
+    @DisplayName("PlannedTrip entity adds and removes daily occurrences correctly (RF-006)")
+    void plannedTrip_addsAndRemovesDailyOccurrences() {
         PlannedTrip plannedTrip = new PlannedTrip(
             new Schedule(new Line("Test", "Test"), "Test", DayOfWeek.MONDAY, OperationalCondition.NORMAL),
             "001", 50, Direction.OUTBOUND);
-        TripStopTime stopTime = new TripStopTime(plannedTrip, new Stop("Test", 0.0, 0.0, "Test"), java.sql.Time.valueOf("08:00:00"), 1);
+        DailyOccurrence dailyOccurrence = new DailyOccurrence(plannedTrip, new Stop("Test", 0.0, 0.0, "Test"), java.sql.Time.valueOf("08:00:00"), 1);
         
-        assertThat(plannedTrip.getStopTimes()).isEmpty();
+        assertThat(plannedTrip.getDailyOccurrences()).isEmpty();
         
-        plannedTrip.addStopTime(stopTime);
-        assertThat(plannedTrip.getStopTimes()).hasSize(1);
+        plannedTrip.addDailyOccurrence(dailyOccurrence);
+        assertThat(plannedTrip.getDailyOccurrences()).hasSize(1);
         
-        plannedTrip.removeStopTime(stopTime);
-        assertThat(plannedTrip.getStopTimes()).isEmpty();
+        plannedTrip.removeDailyOccurrence(dailyOccurrence);
+        assertThat(plannedTrip.getDailyOccurrences()).isEmpty();
     }
 }

@@ -51,7 +51,7 @@ public class PlannedTrip {
 
     @OneToMany(mappedBy = "plannedTrip", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("sequenceNumber ASC")
-    private List<TripStopTime> stopTimes = new ArrayList<>();
+    private List<DailyOccurrence> dailyOccurrences = new ArrayList<>();
 
     public PlannedTrip() {
     }
@@ -138,22 +138,22 @@ public class PlannedTrip {
         this.updatedAt = updatedAt;
     }
 
-    public List<TripStopTime> getStopTimes() {
-        return stopTimes;
+    public List<DailyOccurrence> getDailyOccurrences() {
+        return dailyOccurrences;
     }
 
-    public void setStopTimes(List<TripStopTime> stopTimes) {
-        this.stopTimes = stopTimes;
+    public void setDailyOccurrences(List<DailyOccurrence> dailyOccurrences) {
+        this.dailyOccurrences = dailyOccurrences;
     }
 
     // Helper methods
-    public void addStopTime(TripStopTime stopTime) {
-        stopTime.setPlannedTrip(this);
-        this.stopTimes.add(stopTime);
+    public void addDailyOccurrence(DailyOccurrence dailyOccurrence) {
+        dailyOccurrence.setPlannedTrip(this);
+        this.dailyOccurrences.add(dailyOccurrence);
     }
 
-    public void removeStopTime(TripStopTime stopTime) {
-        stopTime.setPlannedTrip(null);
-        this.stopTimes.remove(stopTime);
+    public void removeDailyOccurrence(DailyOccurrence dailyOccurrence) {
+        dailyOccurrence.setPlannedTrip(null);
+        this.dailyOccurrences.remove(dailyOccurrence);
     }
 }

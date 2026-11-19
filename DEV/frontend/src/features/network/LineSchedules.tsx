@@ -149,29 +149,29 @@ function PlannedTripCard({ trip }: { trip: any }) {
           </p>
         </div>
         
-        {trip.stopTimes && trip.stopTimes.length > 0 && (
+        {trip.dailyOccurrences && trip.dailyOccurrences.length > 0 && (
           <div className="ml-6">
             <span className="text-sm text-gray-500">
-              Stops: {trip.stopTimes.length} | Duration: {calculateDuration(trip.stopTimes)}
+              Stops: {trip.dailyOccurrences.length} | Duration: {calculateDuration(trip.dailyOccurrences)}
             </span>
           </div>
         )}
       </div>
 
-      {trip.stopTimes && trip.stopTimes.length > 0 && (
+      {trip.dailyOccurrences && trip.dailyOccurrences.length > 0 && (
         <div className="mt-4 pt-4 border-t border-gray-100">
           <h5 className="text-sm font-medium text-gray-700 mb-2">Stop Times</h5>
           <div className="grid grid-cols-2 gap-2 text-sm">
-            {trip.stopTimes.slice(0, 5).map((stopTime: any, index: number) => (
+            {trip.dailyOccurrences.slice(0, 5).map((occurrence: any, index: number) => (
               <div key={index} className="flex items-center gap-2">
                 <span className="w-2 h-2 bg-blue-600 rounded-full"></span>
-                <span className="text-gray-600">{stopTime.stopName}</span>
-                <span className="text-gray-900 font-medium">{stopTime.expectedTime}</span>
+                <span className="text-gray-600">{occurrence.stopName}</span>
+                <span className="text-gray-900 font-medium">{occurrence.expectedTime}</span>
               </div>
             ))}
-            {trip.stopTimes.length > 5 && (
+            {trip.dailyOccurrences.length > 5 && (
               <p className="text-xs text-gray-500 mt-1">
-                +{trip.stopTimes.length - 5} more stops
+                +{trip.dailyOccurrences.length - 5} more stops
               </p>
             )}
           </div>
@@ -181,11 +181,11 @@ function PlannedTripCard({ trip }: { trip: any }) {
   );
 }
 
-function calculateDuration(stopTimes: any[]): string {
-  if (stopTimes.length < 2) return 'N/A';
+function calculateDuration(dailyOccurrences: any[]): string {
+  if (dailyOccurrences.length < 2) return 'N/A';
   
-  const firstTime = stopTimes[0].expectedTime;
-  const lastTime = stopTimes[stopTimes.length - 1].expectedTime;
+  const firstTime = dailyOccurrences[0].expectedTime;
+  const lastTime = dailyOccurrences[dailyOccurrences.length - 1].expectedTime;
   
   // Simple duration calculation (would need proper time parsing in real implementation)
   return `${firstTime} - ${lastTime}`;

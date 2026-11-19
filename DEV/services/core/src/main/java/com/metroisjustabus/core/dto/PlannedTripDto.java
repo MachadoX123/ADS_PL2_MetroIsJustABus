@@ -15,15 +15,15 @@ public record PlannedTripDto(
     String tripNumber,
     int capacity,
     Direction direction,
-    List<TripStopTimeDto> stopTimes,
+    List<DailyOccurrenceDto> dailyOccurrences,
     Instant createdAt,
     Instant updatedAt
 ) {
     public static PlannedTripDto fromEntity(com.metroisjustabus.core.domain.PlannedTrip plannedTrip) {
-        List<TripStopTimeDto> stopTimes = plannedTrip.getStopTimes() != null
-            ? plannedTrip.getStopTimes().stream()
+        List<DailyOccurrenceDto> dailyOccurrences = plannedTrip.getDailyOccurrences() != null
+            ? plannedTrip.getDailyOccurrences().stream()
                 .sorted((a, b) -> Integer.compare(a.getSequenceNumber(), b.getSequenceNumber()))
-                .map(TripStopTimeDto::fromEntity)
+                .map(DailyOccurrenceDto::fromEntity)
                 .toList()
             : List.of();
         
@@ -33,7 +33,7 @@ public record PlannedTripDto(
             plannedTrip.getTripNumber(),
             plannedTrip.getCapacity(),
             plannedTrip.getDirection(),
-            stopTimes,
+            dailyOccurrences,
             plannedTrip.getCreatedAt(),
             plannedTrip.getUpdatedAt()
         );
@@ -46,7 +46,7 @@ public record PlannedTripDto(
             plannedTrip.getTripNumber(),
             plannedTrip.getCapacity(),
             plannedTrip.getDirection(),
-            List.of(), // Exclude stopTimes for summary
+            List.of(), // Exclude dailyOccurrences for summary
             plannedTrip.getCreatedAt(),
             plannedTrip.getUpdatedAt()
         );

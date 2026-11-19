@@ -59,14 +59,14 @@ export const LineSchema = z.object({
 });
 export type Line = z.infer<typeof LineSchema>;
 
-// Trip Stop Time schema
-export const TripStopTimeSchema = z.object({
+// Daily Occurrence schema (RF-006: Schedule -> Planned Trip -> Daily Occurrence)
+export const DailyOccurrenceSchema = z.object({
   stopId: z.string().uuid(),
   stopName: z.string(),
   expectedTime: z.string(), // HH:mm:ss format
   sequenceNumber: z.number().int().nonnegative(),
 });
-export type TripStopTime = z.infer<typeof TripStopTimeSchema>;
+export type DailyOccurrence = z.infer<typeof DailyOccurrenceSchema>;
 
 // Planned Trip schema
 export const PlannedTripSummarySchema = z.object({
@@ -82,7 +82,7 @@ export type PlannedTripSummary = z.infer<typeof PlannedTripSummarySchema>;
 
 export const PlannedTripSchema = z.object({
   ...PlannedTripSummarySchema.shape,
-  stopTimes: z.array(TripStopTimeSchema),
+  dailyOccurrences: z.array(DailyOccurrenceSchema),
 });
 export type PlannedTrip = z.infer<typeof PlannedTripSchema>;
 

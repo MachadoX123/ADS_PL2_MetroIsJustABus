@@ -4,22 +4,22 @@ import java.sql.Time;
 import java.util.UUID;
 
 /**
- * DTO for TripStopTime entity responses.
+ * DTO for DailyOccurrence entity responses.
  * Contains expected times at each stop (RF-004).
  * Aligned with design.md API contracts.
  */
-public record TripStopTimeDto(
+public record DailyOccurrenceDto(
     UUID stopId,
     String stopName,
     Time expectedTime,
     int sequenceNumber
 ) {
-    public static TripStopTimeDto fromEntity(com.metroisjustabus.core.domain.TripStopTime tripStopTime) {
-        return new TripStopTimeDto(
-            tripStopTime.getStop().getId(),
-            tripStopTime.getStop().getName(),
-            tripStopTime.getExpectedTime(),
-            tripStopTime.getSequenceNumber()
+    public static DailyOccurrenceDto fromEntity(com.metroisjustabus.core.domain.DailyOccurrence dailyOccurrence) {
+        return new DailyOccurrenceDto(
+            dailyOccurrence.getStop().getId(),
+            dailyOccurrence.getStop().getName(),
+            dailyOccurrence.getExpectedTime(),
+            dailyOccurrence.getSequenceNumber()
         );
     }
 }

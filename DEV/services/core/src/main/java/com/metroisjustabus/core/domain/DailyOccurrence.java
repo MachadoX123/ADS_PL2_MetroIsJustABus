@@ -6,24 +6,25 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Domain entity representing expected stop times for a planned trip.
- * Contains the expected times at which a trip serves each stop (RF-004).
+ * Domain entity representing a daily occurrence of a planned trip at a stop.
+ * Contains the expected time at which a trip serves each stop (RF-004).
+ * Part of the hierarchy: Schedule -> Planned Trip -> Daily Occurrence (RF-006).
  * Aligned with design.md Data Model section.
  */
 @Entity
 @Table(
-    name = "trip_stop_times",
+    name = "daily_occurrences",
     indexes = {
-        @Index(name = "idx_trip_stop_times_planned_trip_id", columnList = "planned_trip_id"),
-        @Index(name = "idx_trip_stop_times_stop_id", columnList = "stop_id"),
-        @Index(name = "idx_trip_stop_times_sequence", columnList = "sequence_number")
+        @Index(name = "idx_daily_occurrences_planned_trip_id", columnList = "planned_trip_id"),
+        @Index(name = "idx_daily_occurrences_stop_id", columnList = "stop_id"),
+        @Index(name = "idx_daily_occurrences_sequence", columnList = "sequence_number")
     },
     uniqueConstraints = {
-        @UniqueConstraint(name = "uq_trip_stop_times_trip_stop", columnNames = {"planned_trip_id", "stop_id"}),
-        @UniqueConstraint(name = "uq_trip_stop_times_trip_sequence", columnNames = {"planned_trip_id", "sequence_number"})
+        @UniqueConstraint(name = "uq_daily_occurrences_trip_stop", columnNames = {"planned_trip_id", "stop_id"}),
+        @UniqueConstraint(name = "uq_daily_occurrences_trip_sequence", columnNames = {"planned_trip_id", "sequence_number"})
     }
 )
-public class TripStopTime {
+public class DailyOccurrence {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -50,10 +51,10 @@ public class TripStopTime {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    public TripStopTime() {
+    public DailyOccurrence() {
     }
 
-    public TripStopTime(PlannedTrip plannedTrip, Stop stop, Time expectedTime, int sequenceNumber) {
+    public DailyOccurrence(PlannedTrip plannedTrip, Stop stop, Time expectedTime, int sequenceNumber) {
         this.plannedTrip = plannedTrip;
         this.stop = stop;
         this.expectedTime = expectedTime;
