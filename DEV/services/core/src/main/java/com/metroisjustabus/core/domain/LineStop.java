@@ -73,13 +73,16 @@ public class LineStop {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         LineStop lineStop = (LineStop) o;
-        return line != null && line.equals(lineStop.line) &&
+        return sequenceNumber == lineStop.sequenceNumber &&
+               line != null && line.equals(lineStop.line) &&
                stop != null && stop.equals(lineStop.stop);
     }
 
     @Override
     public int hashCode() {
-        return (line != null ? line.hashCode() : 0) + 
-               (stop != null ? stop.hashCode() : 0);
+        int result = line != null ? line.hashCode() : 0;
+        result = 31 * result + (stop != null ? stop.hashCode() : 0);
+        result = 31 * result + sequenceNumber;
+        return result;
     }
 }
