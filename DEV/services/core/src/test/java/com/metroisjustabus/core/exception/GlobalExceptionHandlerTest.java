@@ -26,14 +26,14 @@ class GlobalExceptionHandlerTest {
     @Test
     @DisplayName("EmailAlreadyExistsException returns HTTP 409 with EMAIL_ALREADY_EXISTS (Scenario 2)")
     void handleEmailAlreadyExistsException_returns409() {
-        EmailAlreadyExistsException ex = new EmailAlreadyExistsException("An account with this email address already exists.");
+        EmailAlreadyExistsException ex = new EmailAlreadyExistsException("Unable to register with this email. If you already have an account, please try signing in.");
 
         ResponseEntity<ApiErrorResponse> response = exceptionHandler.handleEmailAlreadyExistsException(ex);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().error().code()).isEqualTo("EMAIL_ALREADY_EXISTS");
-        assertThat(response.getBody().error().message()).isEqualTo("An account with this email address already exists.");
+        assertThat(response.getBody().error().message()).isEqualTo("Unable to register with this email. If you already have an account, please try signing in.");
     }
 
     @Test
@@ -46,7 +46,7 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().error().code()).isEqualTo("EMAIL_ALREADY_EXISTS");
-        assertThat(response.getBody().error().message()).isEqualTo("A user with this email already exists.");
+        assertThat(response.getBody().error().message()).isEqualTo("Unable to register with this email. If you already have an account, please try signing in.");
     }
 
     @Test
@@ -66,6 +66,19 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().error().code()).isEqualTo("VALIDATION_ERROR");
         assertThat(response.getBody().error().message()).isEqualTo("Password must be at least 8 characters long");
+    }
+
+    @Test
+    @DisplayName("InvalidCredentialsException returns HTTP 401 with INVALID_CREDENTIALS (RF-057, Scenarios 2 & 3)")
+    void handleInvalidCredentialsException_returns401() {
+        InvalidCredentialsException ex = new InvalidCredentialsException("Invalid email or password");
+
+        ResponseEntity<ApiErrorResponse> response = exceptionHandler.handleInvalidCredentialsException(ex);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().error().code()).isEqualTo("INVALID_CREDENTIALS");
+        assertThat(response.getBody().error().message()).isEqualTo("Invalid email or password");
     }
 }
 

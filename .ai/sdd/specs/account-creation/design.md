@@ -177,7 +177,7 @@ public record UserSummaryDto(
   {
     "error": {
       "code": "EMAIL_ALREADY_EXISTS",
-      "message": "An account with this email address already exists."
+      "message": "Unable to register with this email. If you already have an account, please try signing in."
     }
   }
   ```
@@ -222,7 +222,7 @@ sequenceDiagram
             DB-->>Core: Record found
             Core-->>Gateway: 409 Conflict { error: { code: "EMAIL_ALREADY_EXISTS", ... } }
             Gateway-->>WebApp: 409 Conflict
-            WebApp-->>Passenger: Displays "An account with this email address already exists."
+            WebApp-->>Passenger: Displays "Unable to register with this email. If you already have an account, please try signing in."
         else Email is Available
             Core->>Core: Hash password with BCrypt (cost factor 12)
             Core->>Core: Generate UUID for user id (or DB default gen_random_uuid())

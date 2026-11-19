@@ -1,7 +1,11 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Register } from './pages/Register';
+import { Login } from './pages/Login';
+import { Navbar } from './components/Navbar';
+import { useAuthStore } from './features/auth/useAuthStore';
+import { validateSession } from './features/auth/authApi';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -13,35 +17,58 @@ const queryClient = new QueryClient({
 });
 
 export function App() {
+  const token = useAuthStore((state) => state.token);
+  const setAuth = useAuthStore((state) => state.setAuth);
+  const logout = useAuthStore((state) => state.logout);
+
+  useEffect(() => {
+    if (token) {
+      validateSession(token)
+        .then((user) => {
+          setAuth(token, user);
+        })
+        .catch(() => {
+          logout();
+          queryClient.clear();
+        });
+    }
+  }, [token, setAuth, logout]);
+
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Navigate to="/register" replace />} />
-          <Route path="/register" element={<Register />} />
-          <Route
-            path="/dashboard"
-            element={
-              <div className="min-h-screen flex items-center justify-center bg-gray-50">
-                <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-200 text-center">
-                  <h1 className="text-2xl font-bold text-gray-900">Passenger Dashboard</h1>
-                  <p className="text-gray-600 mt-2">Welcome to MetroIsJustABus</p>
-                </div>
-              </div>
-            }
-          />
-          <Route
-            path="/lines"
-            element={
-              <div className="min-h-screen flex items-center justify-center bg-gray-50">
-                <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-200 text-center">
-                  <h1 className="text-2xl font-bold text-gray-900">Public Timetables &amp; Lines</h1>
-                  <p className="text-gray-600 mt-2">Public transit schedule viewable without authentication</p>
-                </div>
-              </div>
-            }
-          />
-        </Routes>
+        <div className="min-h-screen bg-gray-50 flex flex-col">
+          <Navbar />
+          <main className="flex-1">
+            <Routes>
+              <Route path="/" element={<Navigate to="/lines" replace />} />
+              <Route path="/register" element={<Register />} />
+              <Route path="/login" element={<Login />} />
+              <Route
+                path="/dashboard"
+                element={
+                  <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4">
+                    <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-200 text-center max-w-md w-full">
+                      <h1 className="text-2xl font-bold text-gray-900">Passenger Dashboard</h1>
+                      <p className="text-gray-600 mt-2">Welcome to MetroIsJustABus</p>
+                    </div>
+                  </div>
+                }
+              />
+              <Route
+                path="/lines"
+                element={
+                  <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4">
+                    <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-200 text-center max-w-md w-full">
+                      <h1 className="text-2xl font-bold text-gray-900">Public Timetables &amp; Lines</h1>
+                      <p className="text-gray-600 mt-2">Public transit schedule viewable without authentication</p>
+                    </div>
+                  </div>
+                }
+              />
+            </Routes>
+          </main>
+        </div>
       </BrowserRouter>
     </QueryClientProvider>
   );

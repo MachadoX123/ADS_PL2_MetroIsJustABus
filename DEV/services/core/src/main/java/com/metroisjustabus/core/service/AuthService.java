@@ -2,14 +2,20 @@ package com.metroisjustabus.core.service;
 
 import com.metroisjustabus.core.domain.User;
 import com.metroisjustabus.core.domain.UserRepository;
+import com.metroisjustabus.core.dto.LoginRequestDto;
+import com.metroisjustabus.core.dto.LoginResponseDto;
+import com.metroisjustabus.core.dto.LogoutResponseDto;
 import com.metroisjustabus.core.dto.RegisterRequestDto;
 import com.metroisjustabus.core.dto.RegisterResponseDto;
 import com.metroisjustabus.core.dto.UserSummaryDto;
 import com.metroisjustabus.core.exception.EmailAlreadyExistsException;
+import com.metroisjustabus.core.exception.InvalidCredentialsException;
 import com.metroisjustabus.core.security.JwtTokenProvider;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
 
 /**
  * Service managing user authentication and account registration workflows.
@@ -54,7 +60,7 @@ public class AuthService {
 
         // 2. REQ-ACC-02: Enforce global email uniqueness (case-insensitive check)
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
-            throw new EmailAlreadyExistsException("An account with this email address already exists.");
+            throw new EmailAlreadyExistsException("Unable to register with this email. If you already have an account, please try signing in.");
         }
 
         // 3. REQ-ACC-05: Secure one-way password hashing using BCrypt (work factor 12)
@@ -82,5 +88,54 @@ public class AuthService {
         );
 
         return new RegisterResponseDto(userSummary, token);
+    }
+
+    /**
+     * Authenticates a user (passenger or staff) via email and password credentials.
+     *
+     * @param request the validated login request payload
+     * @return LoginResponseDto containing signed 24h JWT token and user summary
+     * @throws InvalidCredentialsException if the email is not found or password does not match
+     */
+    @Transactional(readOnly = true)
+    public LoginResponseDto login(LoginRequestDto request) {
+        String normalizedEmail = request.email().trim().toLowerCase();
+
+        User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
+            .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
+
+        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            throw new InvalidCredentialsException("Invalid email or password");
+        }
+
+        String token = jwtTokenProvider.generateToken(user);
+
+        UserSummaryDto userSummary = new UserSummaryDto(
+            user.getId(),
+            user.getEmail(),
+            user.getName(),
+            user.getRole(),
+            user.getCreatedAt()
+        );
+
+        return new LoginResponseDto(token, userSummary);
+    }
+
+    /**
+     * Terminates an active user session by incrementing the user's token version in the database.
+     * This invalidates all tokens previously issued for this user (RF-058, AS-31).
+     *
+     * @param userId the UUID of the authenticated user
+     * @return LogoutResponseDto confirmation message
+     */
+    @Transactional
+    public LogoutResponseDto logout(UUID userId) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new InvalidCredentialsException("User not found"));
+
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        userRepository.save(user);
+
+        return new LogoutResponseDto("Successfully logged out");
     }
 }

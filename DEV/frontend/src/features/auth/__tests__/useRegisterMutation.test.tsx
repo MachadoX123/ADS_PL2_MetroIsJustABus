@@ -60,7 +60,7 @@ describe('account-creation (TASK-ACC-08): useRegisterMutation and authApi', () =
     const errorBody = {
       error: {
         code: 'EMAIL_ALREADY_EXISTS',
-        message: 'An account with this email address already exists.',
+        message: 'Unable to register with this email. If you already have an account, please try signing in.',
       },
     };
 
@@ -73,7 +73,7 @@ describe('account-creation (TASK-ACC-08): useRegisterMutation and authApi', () =
     await expect(registerUser(mockPayload)).rejects.toThrow(AuthApiError);
     await expect(registerUser(mockPayload)).rejects.toMatchObject({
       code: 'EMAIL_ALREADY_EXISTS',
-      message: 'An account with this email address already exists.',
+      message: 'Unable to register with this email. If you already have an account, please try signing in.',
       status: 409,
     });
   });

@@ -2,11 +2,36 @@ import { test, expect } from '@playwright/test';
 
 test.describe('account-creation (TASK-ACC-10): End-to-End Acceptance Tests', () => {
   const uniqueTimestamp = Date.now();
-  const testPassenger = {
+  const existingPassenger = {
     name: 'Carlos Mendes',
-    email: `carlos.mendes.${uniqueTimestamp}@example.com`,
+    email: `carlos.existing.${uniqueTimestamp}@example.com`,
     password: 'Password123',
   };
+  const newPassenger = {
+    name: 'Mariana Costa',
+    email: `mariana.new.${uniqueTimestamp}@example.com`,
+    password: 'Password123',
+  };
+
+  test.beforeAll(async ({ request }) => {
+    // Seed existing passenger to guarantee duplicate conflict test independence
+    await request.post('/api/v1/auth/register', {
+      data: {
+        email: existingPassenger.email,
+        password: existingPassenger.password,
+        name: existingPassenger.name,
+      },
+    });
+  });
+
+  test('rootRoute_unauthenticatedVisitor_redirectsToLines', async ({ page }) => {
+    // Root route redirects to /lines per AS-19
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/lines/);
+    await expect(
+      page.getByRole('heading', { name: /Public Timetables & Lines/i })
+    ).toBeVisible();
+  });
 
   test('viewLines_unauthenticatedVisitor_allowsPublicAccessWithoutLogin', async ({ page }) => {
     // E2E-01: Visitor loads /lines and views timetables without logging in (REQ-ACC-08, Scenario 5)
@@ -33,9 +58,9 @@ test.describe('account-creation (TASK-ACC-10): End-to-End Acceptance Tests', () 
     ).toBeVisible();
 
     // Fill registration form
-    await page.getByLabel(/Full Name/i).fill(testPassenger.name);
-    await page.getByLabel(/Email address/i).fill(testPassenger.email);
-    await page.getByLabel(/^Password/i).fill(testPassenger.password);
+    await page.getByLabel(/Full Name/i).fill(newPassenger.name);
+    await page.getByLabel(/Email address/i).fill(newPassenger.email);
+    await page.getByLabel(/^Password/i).fill(newPassenger.password);
 
     // Submit form
     const submitButton = page.getByTestId('register-submit-button');
@@ -50,15 +75,16 @@ test.describe('account-creation (TASK-ACC-10): End-to-End Acceptance Tests', () 
       page.getByRole('heading', { name: /Passenger Dashboard/i })
     ).toBeVisible();
     await expect(page.getByText(/Welcome to MetroIsJustABus/i)).toBeVisible();
+    await expect(page.getByTestId('user-greeting')).toContainText(newPassenger.name);
 
-    // Verify session token persisted in localStorage
+    // Verify session token persisted in localStorage (TASK-AUTH-14 sanitization contract)
     const authStorage = await page.evaluate(() => {
       return localStorage.getItem('auth-storage');
     });
     expect(authStorage).not.toBeNull();
     const parsed = JSON.parse(authStorage || '{}');
-    expect(parsed.state.isAuthenticated).toBe(true);
-    expect(parsed.state.user.email).toBe(testPassenger.email.toLowerCase());
+    expect(parsed.state.isAuthenticated).toBeUndefined();
+    expect(parsed.state.user).toBeUndefined();
     expect(parsed.state.token).toBeTruthy();
   });
 
@@ -72,7 +98,7 @@ test.describe('account-creation (TASK-ACC-10): End-to-End Acceptance Tests', () 
 
     // Attempt to register with the exact same email (using uppercase to also verify case-insensitivity)
     await page.getByLabel(/Full Name/i).fill('Another Carlos');
-    await page.getByLabel(/Email address/i).fill(testPassenger.email.toUpperCase());
+    await page.getByLabel(/Email address/i).fill(existingPassenger.email.toUpperCase());
     await page.getByLabel(/^Password/i).fill('DifferentPassword456');
 
     // Submit form
@@ -83,7 +109,7 @@ test.describe('account-creation (TASK-ACC-10): End-to-End Acceptance Tests', () 
     const errorAlert = page.getByTestId('api-error-alert');
     await expect(errorAlert).toBeVisible({ timeout: 10000 });
     await expect(errorAlert).toContainText(
-      'An account with this email address already exists.'
+      'Unable to register with this email. If you already have an account, please try signing in.'
     );
 
     // Verify user remains on the registration page and was NOT redirected

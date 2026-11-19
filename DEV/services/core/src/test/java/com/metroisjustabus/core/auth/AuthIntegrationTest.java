@@ -3,6 +3,7 @@ package com.metroisjustabus.core.auth;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.metroisjustabus.core.domain.User;
 import com.metroisjustabus.core.domain.UserRepository;
+import com.metroisjustabus.core.dto.LoginRequestDto;
 import com.metroisjustabus.core.dto.RegisterRequestDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -132,7 +133,7 @@ class AuthIntegrationTest {
             .andExpect(status().isConflict())
             .andExpect(content().contentType(MediaType.APPLICATION_JSON))
             .andExpect(jsonPath("$.error.code").value("EMAIL_ALREADY_EXISTS"))
-            .andExpect(jsonPath("$.error.message").value("An account with this email address already exists."))
+            .andExpect(jsonPath("$.error.message").value("Unable to register with this email. If you already have an account, please try signing in."))
 
             // Security Assertion: Ensure no tokens or credentials leak in conflict error
             .andExpect(jsonPath("$.token").doesNotExist())
@@ -177,7 +178,7 @@ class AuthIntegrationTest {
             .andExpect(status().isConflict())
             .andExpect(content().contentType(MediaType.APPLICATION_JSON))
             .andExpect(jsonPath("$.error.code").value("EMAIL_ALREADY_EXISTS"))
-            .andExpect(jsonPath("$.error.message").value("An account with this email address already exists."))
+            .andExpect(jsonPath("$.error.message").value("Unable to register with this email. If you already have an account, please try signing in."))
 
             // Security Assertion: Ensure no tokens or credentials leak in conflict error
             .andExpect(jsonPath("$.token").doesNotExist())
@@ -308,5 +309,176 @@ class AuthIntegrationTest {
         // 4. Assert: Database State (Zero records created, email not persisted)
         assertThat(userRepository.count()).isZero();
         assertThat(userRepository.findByEmailIgnoreCase("@example.com")).isEmpty();
+    }
+
+    // ==========================================
+    // RF-057 Login Integration Tests (TASK-AUTH-04)
+    // ==========================================
+
+    @Test
+    @DisplayName("login: Valid credentials return 200 OK with signed JWT and user profile (RF-057, Scenario 1)")
+    void login_validPassengerCredentials_returns200WithJwtAndProfile() throws Exception {
+        // 1. Arrange: Seed registered passenger in database
+        String rawPassword = "SecurePassword123!";
+        User seededUser = new User(
+            "maria.santos@example.com",
+            passwordEncoder.encode(rawPassword),
+            "Maria Santos",
+            "passenger"
+        );
+        userRepository.save(seededUser);
+
+        LoginRequestDto loginRequest = new LoginRequestDto("maria.santos@example.com", rawPassword);
+
+        // 2. Act: POST /api/v1/auth/login
+        mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(loginRequest)))
+
+            // 3. Assert: 200 OK with token and user summary
+            .andExpect(status().isOk())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.token").isString())
+            .andExpect(jsonPath("$.token").isNotEmpty())
+            .andExpect(jsonPath("$.user.id").isNotEmpty())
+            .andExpect(jsonPath("$.user.email").value("maria.santos@example.com"))
+            .andExpect(jsonPath("$.user.name").value("Maria Santos"))
+            .andExpect(jsonPath("$.user.role").value("passenger"))
+            .andExpect(jsonPath("$.user.createdAt").isNotEmpty())
+            // Security: no password leakage
+            .andExpect(jsonPath("$.password").doesNotExist())
+            .andExpect(jsonPath("$.passwordHash").doesNotExist())
+            .andExpect(jsonPath("$.user.password").doesNotExist())
+            .andExpect(jsonPath("$.user.passwordHash").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("login: Incorrect password returns 401 Unauthorized with INVALID_CREDENTIALS (RF-057, Scenario 2)")
+    void login_incorrectPassword_returns401WithInvalidCredentialsCode() throws Exception {
+        // 1. Arrange: Seed user
+        User seededUser = new User(
+            "maria.santos@example.com",
+            passwordEncoder.encode("RealPassword123!"),
+            "Maria Santos",
+            "passenger"
+        );
+        userRepository.save(seededUser);
+
+        LoginRequestDto wrongPasswordRequest = new LoginRequestDto("maria.santos@example.com", "WrongPassword999!");
+
+        // 2. Act: POST /api/v1/auth/login with wrong password
+        mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(wrongPasswordRequest)))
+
+            // 3. Assert: 401 Unauthorized
+            .andExpect(status().isUnauthorized())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.error.code").value("INVALID_CREDENTIALS"))
+            .andExpect(jsonPath("$.error.message").value("Invalid email or password"))
+            .andExpect(jsonPath("$.token").doesNotExist())
+            .andExpect(jsonPath("$.user").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("login: Unregistered email returns 401 Unauthorized with generic message (RF-057, Scenario 3)")
+    void login_unregisteredEmail_returns401WithInvalidCredentialsCode() throws Exception {
+        // 1. Arrange: No users in DB
+        LoginRequestDto unregisteredRequest = new LoginRequestDto("nonexistent@example.com", "SomePassword123!");
+
+        // 2. Act: POST /api/v1/auth/login
+        mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(unregisteredRequest)))
+
+            // 3. Assert: 401 with identical generic error (anti-enumeration)
+            .andExpect(status().isUnauthorized())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.error.code").value("INVALID_CREDENTIALS"))
+            .andExpect(jsonPath("$.error.message").value("Invalid email or password"))
+            .andExpect(jsonPath("$.token").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("login: Invalid email format returns 400 Bad Request with VALIDATION_ERROR (RF-057, Scenario 4)")
+    void login_invalidEmailFormat_returns400WithValidationError() throws Exception {
+        // 1. Arrange: Malformed email
+        LoginRequestDto invalidEmailRequest = new LoginRequestDto("not-an-email", "ValidPassword123!");
+
+        // 2. Act: POST /api/v1/auth/login
+        mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(invalidEmailRequest)))
+
+            // 3. Assert: 400 Bad Request
+            .andExpect(status().isBadRequest())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.token").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("logout: Authenticated user calling logout increments token_version and returns 200 OK (RF-058, TASK-AUTH-13)")
+    void logout_authenticatedUser_incrementsTokenVersionAndReturns200() throws Exception {
+        // 1. Arrange: Create user and login to obtain valid token
+        User user = new User("passenger@example.com", passwordEncoder.encode("Password123!"), "Jane Doe", "passenger");
+        userRepository.save(user);
+
+        String loginResponseJson = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new LoginRequestDto("passenger@example.com", "Password123!"))))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+
+        String token = objectMapper.readTree(loginResponseJson).get("token").asText();
+
+        // 2. Act: Call POST /api/v1/auth/logout with Bearer token
+        mockMvc.perform(post("/api/v1/auth/logout")
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.message").value("Successfully logged out"));
+
+        // 3. Assert: DB token_version incremented
+        User updatedUser = userRepository.findByEmailIgnoreCase("passenger@example.com").orElseThrow();
+        assertThat(updatedUser.getTokenVersion()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("logout: Replaying revoked token after logout returns 401 INVALID_TOKEN (RF-058, AS-31, TASK-AUTH-13)")
+    void authenticatedEndpoint_replayingRevokedTokenAfterLogout_returns401InvalidToken() throws Exception {
+        // 1. Arrange: Login to get token
+        User user = new User("alice@example.com", passwordEncoder.encode("SecretPass123!"), "Alice", "passenger");
+        userRepository.save(user);
+
+        String loginResponseJson = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new LoginRequestDto("alice@example.com", "SecretPass123!"))))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+
+        String oldToken = objectMapper.readTree(loginResponseJson).get("token").asText();
+
+        // 2. Logout (increments token version in DB)
+        mockMvc.perform(post("/api/v1/auth/logout")
+                .header("Authorization", "Bearer " + oldToken))
+            .andExpect(status().isOk());
+
+        // 3. Act & Assert: Replaying the old token must be rejected with 401 INVALID_TOKEN
+        mockMvc.perform(post("/api/v1/auth/logout")
+                .header("Authorization", "Bearer " + oldToken))
+            .andExpect(status().isUnauthorized())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.error.code").value("INVALID_TOKEN"))
+            .andExpect(jsonPath("$.error.message").value("Token has been revoked or expired"));
+    }
+
+    @Test
+    @DisplayName("logout: Calling logout without Authorization header returns 401 UNAUTHORIZED (RF-058, TASK-AUTH-13)")
+    void logout_withoutToken_returns401Unauthorized() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/logout"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
     }
 }

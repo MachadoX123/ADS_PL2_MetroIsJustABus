@@ -1,15 +1,18 @@
 import js from '@eslint/js';
 
 export default [
-  js.configs.recommended,
   {
     ignores: [
       'dist/**',
+      'coverage/**',
       'node_modules/**',
       'playwright-report/**',
       'test-results/**',
-      '*.config.*',
     ],
+  },
+  {
+    files: ['**/*.js', '**/*.mjs', '**/*.cjs'],
+    ...js.configs.recommended,
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',

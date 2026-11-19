@@ -13,6 +13,7 @@ obj/
 ### Java ###
 # Compiled class file
 *.class
+*.tsbuildinfo
 
 # Log file
 *.log

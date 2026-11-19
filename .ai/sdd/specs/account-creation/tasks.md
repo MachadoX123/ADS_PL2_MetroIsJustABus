@@ -236,7 +236,7 @@ flowchart TD
   Implement Playwright E2E test suite running against the containerized stack, strictly adhering to `Method_Scenario_ExpectedResult`:
   1. `viewLines_unauthenticatedVisitor_allowsPublicAccessWithoutLogin`: visitor loads `/lines` and views public transit schedules without logging in (`REQ-ACC-08`, `Scenario 5`).
   2. `register_validPassengerCredentials_redirectsToDashboardWithAuthenticatedSession`: visitor navigates to `/register`, inputs unique credentials, submits, redirects to `/dashboard`, and verifies persistent session (`REQ-ACC-01`, `Scenario 1`).
-  3. `register_duplicateEmailSubmission_displaysConflictAlertBanner`: visitor submits registration with an already-registered email, asserting that the alert _"An account with this email address already exists."_ appears without redirection (`REQ-ACC-02`, `Scenario 2`).
+  3. `register_duplicateEmailSubmission_displaysConflictAlertBanner`: visitor submits registration with an already-registered email, asserting that the alert _"Unable to register with this email. If you already have an account, please try signing in."_ appears without redirection (`REQ-ACC-02`, `Scenario 2`).
 - **Verifiable Completion Condition:**  
   `npx playwright test` in `DEV/frontend/` passes 100% in headless Chromium and in the CI/CD pipeline (`cd-dev.yml` system-tests stage).
 

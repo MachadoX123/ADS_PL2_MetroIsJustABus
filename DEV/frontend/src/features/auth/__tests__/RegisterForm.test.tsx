@@ -91,7 +91,7 @@ describe('account-creation (TASK-ACC-09): RegisterForm', () => {
     const errorBody = {
       error: {
         code: 'EMAIL_ALREADY_EXISTS',
-        message: 'An account with this email address already exists.',
+        message: 'Unable to register with this email. If you already have an account, please try signing in.',
       },
     };
 
@@ -118,7 +118,7 @@ describe('account-creation (TASK-ACC-09): RegisterForm', () => {
     await waitFor(() => {
       expect(screen.getByTestId('api-error-alert')).toBeInTheDocument();
       expect(
-        screen.getByText('An account with this email address already exists.')
+        screen.getByText('Unable to register with this email. If you already have an account, please try signing in.')
       ).toBeInTheDocument();
     });
   });

@@ -1,6 +1,7 @@
 package com.metroisjustabus.core.service;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -21,9 +22,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.metroisjustabus.core.domain.User;
 import com.metroisjustabus.core.domain.UserRepository;
+import com.metroisjustabus.core.dto.LoginRequestDto;
+import com.metroisjustabus.core.dto.LoginResponseDto;
 import com.metroisjustabus.core.dto.RegisterRequestDto;
 import com.metroisjustabus.core.dto.RegisterResponseDto;
 import com.metroisjustabus.core.exception.EmailAlreadyExistsException;
+import com.metroisjustabus.core.exception.InvalidCredentialsException;
 import com.metroisjustabus.core.security.JwtTokenProvider;
 
 /**
@@ -94,7 +98,7 @@ class AuthServiceTest {
         // Act & Assert
         assertThatThrownBy(() -> authService.register(request))
             .isInstanceOf(EmailAlreadyExistsException.class)
-            .hasMessage("An account with this email address already exists.");
+            .hasMessage("Unable to register with this email. If you already have an account, please try signing in.");
 
         verify(userRepository, never()).save(any(User.class));
         verify(jwtTokenProvider, never()).generateToken(any(User.class));
@@ -167,5 +171,119 @@ class AuthServiceTest {
         ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(userCaptor.capture());
         assertThat(userCaptor.getValue().getName()).isNull();
+    }
+
+    @Test
+    @DisplayName("Successful login returns JWT and user profile (RF-057, Scenario 1)")
+    void login_successful_returnsExpectedResponse() {
+        // Arrange
+        LoginRequestDto request = new LoginRequestDto("passenger@example.com", "Password123!");
+        UUID userId = UUID.randomUUID();
+        User existingUser = new User("passenger@example.com", "$2a$12$hashedPassword", "Jane Doe", "passenger");
+        existingUser.setId(userId);
+        existingUser.setCreatedAt(Instant.now());
+        String mockJwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.loginToken";
+
+        when(userRepository.findByEmailIgnoreCase("passenger@example.com")).thenReturn(Optional.of(existingUser));
+        when(passwordEncoder.matches("Password123!", "$2a$12$hashedPassword")).thenReturn(true);
+        when(jwtTokenProvider.generateToken(existingUser)).thenReturn(mockJwt);
+
+        // Act
+        LoginResponseDto response = authService.login(request);
+
+        // Assert
+        assertThat(response).isNotNull();
+        assertThat(response.token()).isEqualTo(mockJwt);
+        assertThat(response.user()).isNotNull();
+        assertThat(response.user().id()).isEqualTo(userId);
+        assertThat(response.user().email()).isEqualTo("passenger@example.com");
+        assertThat(response.user().name()).isEqualTo("Jane Doe");
+        assertThat(response.user().role()).isEqualTo("passenger");
+    }
+
+    @Test
+    @DisplayName("Login with incorrect password throws InvalidCredentialsException (RF-057, Scenario 2)")
+    void login_incorrectPassword_throwsInvalidCredentialsException() {
+        // Arrange
+        LoginRequestDto request = new LoginRequestDto("passenger@example.com", "WrongPassword");
+        User existingUser = new User("passenger@example.com", "$2a$12$hashedPassword", "Jane Doe", "passenger");
+
+        when(userRepository.findByEmailIgnoreCase("passenger@example.com")).thenReturn(Optional.of(existingUser));
+        when(passwordEncoder.matches("WrongPassword", "$2a$12$hashedPassword")).thenReturn(false);
+
+        // Act & Assert
+        assertThatThrownBy(() -> authService.login(request))
+            .isInstanceOf(InvalidCredentialsException.class)
+            .hasMessage("Invalid email or password");
+
+        verify(jwtTokenProvider, never()).generateToken(any());
+    }
+
+    @Test
+    @DisplayName("Login with non-existent email throws InvalidCredentialsException (RF-057, Scenario 3)")
+    void login_unregisteredEmail_throwsInvalidCredentialsException() {
+        // Arrange
+        LoginRequestDto request = new LoginRequestDto("unknown@example.com", "Password123!");
+
+        when(userRepository.findByEmailIgnoreCase("unknown@example.com")).thenReturn(Optional.empty());
+
+        // Act & Assert
+        assertThatThrownBy(() -> authService.login(request))
+            .isInstanceOf(InvalidCredentialsException.class)
+            .hasMessage("Invalid email or password");
+
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
+        verify(jwtTokenProvider, never()).generateToken(any());
+    }
+
+    @Test
+    @DisplayName("Login normalizes email to lower case and trims whitespace (RF-057)")
+    void login_normalizesEmail() {
+        // Arrange
+        LoginRequestDto request = new LoginRequestDto("  PASSENGER@Example.Com  ", "Password123!");
+        User existingUser = new User("passenger@example.com", "$2a$12$hashedPassword", "Jane Doe", "passenger");
+        existingUser.setId(UUID.randomUUID());
+
+        when(userRepository.findByEmailIgnoreCase("passenger@example.com")).thenReturn(Optional.of(existingUser));
+        when(passwordEncoder.matches("Password123!", "$2a$12$hashedPassword")).thenReturn(true);
+        when(jwtTokenProvider.generateToken(existingUser)).thenReturn("token");
+
+        // Act
+        authService.login(request);
+
+        // Assert
+        verify(userRepository).findByEmailIgnoreCase("passenger@example.com");
+    }
+
+    @Test
+    @DisplayName("Logout increments token_version and returns success response (RF-058, AS-31, TASK-AUTH-12)")
+    void logout_existingUser_incrementsTokenVersionAndSaves() {
+        // Arrange
+        UUID userId = UUID.randomUUID();
+        User existingUser = new User(userId, "passenger@example.com", "$2a$12$hashedPassword", "Jane Doe", "passenger", 1);
+        when(userRepository.findById(userId)).thenReturn(Optional.of(existingUser));
+
+        // Act
+        var response = authService.logout(userId);
+
+        // Assert
+        assertThat(response).isNotNull();
+        assertThat(response.message()).isEqualTo("Successfully logged out");
+        assertThat(existingUser.getTokenVersion()).isEqualTo(2);
+        verify(userRepository).save(existingUser);
+    }
+
+    @Test
+    @DisplayName("Logout with non-existent user throws InvalidCredentialsException")
+    void logout_nonExistentUser_throwsException() {
+        // Arrange
+        UUID userId = UUID.randomUUID();
+        when(userRepository.findById(userId)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        assertThatThrownBy(() -> authService.logout(userId))
+            .isInstanceOf(InvalidCredentialsException.class)
+            .hasMessage("User not found");
+        verify(userRepository, never()).save(any());
     }
 }
