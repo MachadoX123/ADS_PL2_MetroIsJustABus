@@ -58,7 +58,7 @@ describe('account-creation (TASK-ACC-09): Register Page', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('carlos.mendes@example.com')).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Go to Dashboard/i })
+      screen.getByRole('button', { name: /Go to Lines/i })
     ).toBeInTheDocument();
   });
 });
