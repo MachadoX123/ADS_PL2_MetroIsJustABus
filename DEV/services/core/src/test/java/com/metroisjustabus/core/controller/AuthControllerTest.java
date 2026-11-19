@@ -3,6 +3,7 @@ package com.metroisjustabus.core.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.metroisjustabus.core.domain.User;
 import com.metroisjustabus.core.domain.UserRepository;
+import com.metroisjustabus.core.security.JwtTokenProvider;
 import com.metroisjustabus.core.dto.LoginRequestDto;
 import com.metroisjustabus.core.dto.LoginResponseDto;
 import com.metroisjustabus.core.dto.LogoutResponseDto;
