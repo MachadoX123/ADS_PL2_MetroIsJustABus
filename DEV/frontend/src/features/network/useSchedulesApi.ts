@@ -1,0 +1,71 @@
+import { useQuery, type QueryClient } from '@tanstack/react-query';
+import {
+  getSchedulesByLineId,
+  getSchedulesByLineIdWithDetails,
+  getScheduleById,
+  getSchedulesByCondition,
+  NetworkApiError,
+} from './networkApi';
+import type { Schedule, ScheduleSummary, DayOfWeek, OperationalCondition } from '../../types/network';
+
+// Query keys
+export const schedulesQueryKeys = {
+  byLineId: (lineId: string) => ['schedules', lineId] as const,
+  byLineIdWithDetails: (lineId: string) => ['schedules', lineId, 'withDetails'] as const,
+  byId: (lineId: string, scheduleId: string) => ['schedules', lineId, scheduleId] as const,
+  byCondition: (lineId: string, dayOfWeek: DayOfWeek, condition: OperationalCondition) => 
+    ['schedules', lineId, 'condition', dayOfWeek, condition] as const,
+};
+
+export function useSchedulesByLineId(lineId: string | undefined) {
+  return useQuery<ScheduleSummary[], NetworkApiError>({
+    queryKey: schedulesQueryKeys.byLineId(lineId || ''),
+    queryFn: () => getSchedulesByLineId(lineId || ''),
+    enabled: !!lineId,
+  });
+}
+
+export function useSchedulesByLineIdWithDetails(lineId: string | undefined) {
+  return useQuery<Schedule[], NetworkApiError>({
+    queryKey: schedulesQueryKeys.byLineIdWithDetails(lineId || ''),
+    queryFn: () => getSchedulesByLineIdWithDetails(lineId || ''),
+    enabled: !!lineId,
+  });
+}
+
+export function useScheduleById(lineId: string | undefined, scheduleId: string | undefined) {
+  return useQuery<Schedule, NetworkApiError>({
+    queryKey: schedulesQueryKeys.byId(lineId || '', scheduleId || ''),
+    queryFn: () => getScheduleById(lineId || '', scheduleId || ''),
+    enabled: !!lineId && !!scheduleId,
+  });
+}
+
+export function useSchedulesByCondition(
+  lineId: string | undefined,
+  dayOfWeek: DayOfWeek,
+  operationalCondition: OperationalCondition = 'NORMAL'
+) {
+  return useQuery<Schedule[], NetworkApiError>({
+    queryKey: schedulesQueryKeys.byCondition(lineId || '', dayOfWeek, operationalCondition),
+    queryFn: () => getSchedulesByCondition(lineId || '', dayOfWeek, operationalCondition),
+    enabled: !!lineId,
+  });
+}
+
+export function usePrefetchSchedules(queryClient: QueryClient) {
+  return {
+    prefetchByLineId: (lineId: string) => queryClient.prefetchQuery({
+      queryKey: schedulesQueryKeys.byLineId(lineId),
+      queryFn: () => getSchedulesByLineId(lineId),
+    }),
+    prefetchByLineIdWithDetails: (lineId: string) => queryClient.prefetchQuery({
+      queryKey: schedulesQueryKeys.byLineIdWithDetails(lineId),
+      queryFn: () => getSchedulesByLineIdWithDetails(lineId),
+    }),
+    prefetchById: (lineId: string, scheduleId: string) => queryClient.prefetchQuery({
+      queryKey: schedulesQueryKeys.byId(lineId, scheduleId),
+      queryFn: () => getScheduleById(lineId, scheduleId),
+    }),
+  };
+}
