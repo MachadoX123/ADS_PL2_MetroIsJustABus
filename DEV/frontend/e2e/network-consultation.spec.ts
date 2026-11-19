@@ -21,7 +21,7 @@ test.describe('network-consultation: Line Consultation', () => {
 
     // Assert page renders with line list
     await expect(page).toHaveURL(/\/lines/);
-    await expect(page.getByRole('heading', { name: /Bus Lines/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Fake Metro Lines/i })).toBeVisible();
     await expect(page.getByText(/Browse all available Fake Metro lines/i)).toBeVisible();
   });
 
@@ -67,7 +67,7 @@ test.describe('network-consultation: Line Consultation', () => {
     
     // Note: This would require a search input to be implemented
     // For now, verify the page is accessible
-    await expect(page.getByRole('heading', { name: /Bus Lines/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Fake Metro Lines/i })).toBeVisible();
   });
 });
 
@@ -79,7 +79,7 @@ test.describe('network-consultation: Stop Consultation', () => {
 
     // Assert page renders with stop list
     await expect(page).toHaveURL(/\/stops/);
-    await expect(page.getByRole('heading', { name: /Bus Stops/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Fake Metro Stops/i })).toBeVisible();
     await expect(page.getByText(/Browse all available Fake Metro stops/i)).toBeVisible();
   });
 

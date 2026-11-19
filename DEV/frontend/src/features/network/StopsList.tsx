@@ -39,7 +39,7 @@ export function StopsList() {
             <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
               <span className="text-3xl">📍</span>
             </div>
-            <h2 className="text-xl font-bold text-gray-900 mb-4">No Bus Stops Available</h2>
+            <h2 className="text-xl font-bold text-gray-900 mb-4">No Fake Metro Stops Available</h2>
             <p className="text-gray-600">
               There are currently no Fake Metro stops configured in the system. 
               Please check back later or contact support.
@@ -58,7 +58,7 @@ export function StopsList() {
             <span>←</span> Back to Dashboard
           </a>
         </nav>
-        <h1 className="text-3xl font-bold text-gray-900 mb-6">Bus Stops</h1>
+        <h1 className="text-3xl font-bold text-gray-900 mb-6">Fake Metro Stops</h1>
         <p className="text-gray-600 mb-8">
           Browse all available Fake Metro stops in the MetroIsJustABus network.
         </p>

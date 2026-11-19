@@ -32,7 +32,7 @@ export function Navbar() {
               Timetables &amp; Lines
             </Link>
             <Link to="/stops" className="hover:text-gray-900">
-              Bus Stops
+              Fake Metro Stops
             </Link>
             {isAuthenticated && (
               <Link to="/dashboard" className="hover:text-gray-900">
