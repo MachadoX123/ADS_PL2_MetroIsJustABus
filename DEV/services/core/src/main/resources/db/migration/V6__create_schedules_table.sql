@@ -1,4 +1,4 @@
--- Create schedules table for bus network
+-- Create schedules table for Fake Metro network
 CREATE TYPE day_of_week_enum AS ENUM ('MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY');
 CREATE TYPE operational_condition_enum AS ENUM ('NORMAL', 'WEEKEND', 'HOLIDAY', 'SPECIAL');
 

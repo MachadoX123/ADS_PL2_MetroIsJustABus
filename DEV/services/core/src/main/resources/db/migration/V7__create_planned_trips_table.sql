@@ -1,4 +1,4 @@
--- Create planned_trips table for bus network
+-- Create planned_trips table for Fake Metro network
 CREATE TYPE direction_enum AS ENUM ('OUTBOUND', 'INBOUND', 'CIRCULAR');
 
 CREATE TABLE IF NOT EXISTS planned_trips (

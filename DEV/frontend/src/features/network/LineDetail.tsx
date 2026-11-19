@@ -37,7 +37,7 @@ export function LineDetail() {
             </div>
             <h2 className="text-xl font-bold text-red-600 mb-4">Line Not Found</h2>
             <p className="text-gray-600">
-              {lineError?.message || 'The requested bus line does not exist or has been removed.'}
+              {lineError?.message || 'The requested Fake Metro line does not exist or has been removed.'}
             </p>
             <div className="mt-6">
               <a href="/lines" className="inline-block px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">

@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
  * End-to-end tests for Network Line and Stop Consultation feature.
  * 
  * Traceability:
- * - RF-001: Consult all bus lines
+ * - RF-001: Consult all Fake Metro lines
  * - RF-002: Consult stops with serving lines
  * - RF-003: Line defines ordered sequence of stops
  * - RF-004: Consult schedules and planned trips
@@ -22,7 +22,7 @@ test.describe('network-consultation: Line Consultation', () => {
     // Assert page renders with line list
     await expect(page).toHaveURL(/\/lines/);
     await expect(page.getByRole('heading', { name: /Bus Lines/i })).toBeVisible();
-    await expect(page.getByText(/Browse all available bus lines/i)).toBeVisible();
+    await expect(page.getByText(/Browse all available Fake Metro lines/i)).toBeVisible();
   });
 
   test('viewLineDetail_unauthenticatedVisitor_returnsLineWithStops', async ({ page }) => {
@@ -80,7 +80,7 @@ test.describe('network-consultation: Stop Consultation', () => {
     // Assert page renders with stop list
     await expect(page).toHaveURL(/\/stops/);
     await expect(page.getByRole('heading', { name: /Bus Stops/i })).toBeVisible();
-    await expect(page.getByText(/Browse all available bus stops/i)).toBeVisible();
+    await expect(page.getByText(/Browse all available Fake Metro stops/i)).toBeVisible();
   });
 
   test('viewStopDetail_unauthenticatedVisitor_returnsStopWithLines', async ({ page }) => {

@@ -1,4 +1,4 @@
--- Create stops table for bus network
+-- Create stops table for Fake Metro network
 CREATE TABLE IF NOT EXISTS stops (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(255) NOT NULL,

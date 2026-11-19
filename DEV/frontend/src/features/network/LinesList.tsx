@@ -41,7 +41,7 @@ export function LinesList() {
             </div>
             <h2 className="text-xl font-bold text-gray-900 mb-4">No Bus Lines Available</h2>
             <p className="text-gray-600">
-              There are currently no bus lines configured in the system. 
+              There are currently no Fake Metro lines configured in the system. 
               Please check back later or contact support.
             </p>
           </div>
@@ -60,7 +60,7 @@ export function LinesList() {
         </nav>
         <h1 className="text-3xl font-bold text-gray-900 mb-6">Bus Lines</h1>
         <p className="text-gray-600 mb-8">
-          Browse all available bus lines in the MetroIsJustABus network.
+          Browse all available Fake Metro lines in the MetroIsJustABus network.
         </p>
         
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
