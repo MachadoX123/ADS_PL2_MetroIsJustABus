@@ -1,14 +1,36 @@
 import React from 'react';
-import { useParams } from 'react-router-dom';
-import { useStopById } from './useStopsApi';
-import { useLineIdsByStopId } from './useStopsApi';
+import { useParams, useLocation, Link } from 'react-router-dom';
+import { useStopById, useLineIdsByStopId } from './useStopsApi';
+import { useAllLines } from './useLinesApi';
 import type { Stop } from '../../types/network';
+
+interface StopLocationState {
+  fromLineId?: string;
+  fromLineName?: string;
+}
 
 export function StopDetail() {
   const { stopId } = useParams<{ stopId?: string }>();
-  
+  const location = useLocation();
+  const state = (location.state as StopLocationState) || {};
+  const { fromLineId, fromLineName } = state;
+
   const { data: stop, isLoading: isStopLoading, isError: isStopError, error: stopError } = useStopById(stopId);
   const { data: lineIds, isLoading: isLineIdsLoading } = useLineIdsByStopId(stopId);
+  const { data: allLines } = useAllLines();
+
+  const backTo = fromLineId ? `/lines/${fromLineId}` : '/stops';
+  const backLabel = fromLineName ? `Back to ${fromLineName}` : 'Back to Stops';
+
+  // Build a map of lineId -> lineName for display
+  const lineNameMap = React.useMemo(() => {
+    const map = new Map<string, string>();
+    if (allLines) {
+      for (const l of allLines) map.set(l.id, l.name);
+    }
+    if (fromLineId && fromLineName) map.set(fromLineId, fromLineName);
+    return map;
+  }, [allLines, fromLineId, fromLineName]);
 
   if (isStopLoading) {
     return (
@@ -25,9 +47,9 @@ export function StopDetail() {
       <div className="min-h-[calc(100vh-4rem)] p-6">
         <div className="max-w-4xl mx-auto">
           <nav className="mb-6">
-            <a href="/stops" className="text-blue-600 hover:text-blue-700 flex items-center gap-2">
-              <span>←</span> Back to Stops
-            </a>
+            <Link to={backTo} className="text-blue-600 hover:text-blue-700 flex items-center gap-2">
+              <span>←</span> {backLabel}
+            </Link>
           </nav>
           <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-200 text-center">
             <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-6">
@@ -38,9 +60,9 @@ export function StopDetail() {
               {stopError?.message || 'The requested Fake Metro stop does not exist or has been removed.'}
             </p>
             <div className="mt-6">
-              <a href="/stops" className="inline-block px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+              <Link to="/stops" className="inline-block px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
                 Browse All Stops
-              </a>
+              </Link>
             </div>
           </div>
         </div>
@@ -52,15 +74,15 @@ export function StopDetail() {
     <div className="min-h-[calc(100vh-4rem)] p-6">
       <div className="max-w-4xl mx-auto">
         <nav className="mb-6">
-          <a href="/stops" className="text-blue-600 hover:text-blue-700 flex items-center gap-2">
-            <span>←</span> Back to Stops
-          </a>
+          <Link to={backTo} className="text-blue-600 hover:text-blue-700 flex items-center gap-2">
+            <span>←</span> {backLabel}
+          </Link>
         </nav>
 
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
           <div className="p-6">
             <StopHeader stop={stop} />
-            <StopLines lineIds={lineIds} isLoading={isLineIdsLoading} />
+            <StopLines lineIds={lineIds} isLoading={isLineIdsLoading} lineNameMap={lineNameMap} fromLineId={fromLineId} />
             <StopLocation stop={stop} />
           </div>
         </div>
@@ -80,7 +102,7 @@ function StopHeader({ stop }: { stop: Stop }) {
   );
 }
 
-function StopLines({ lineIds, isLoading }: { lineIds: string[] | undefined; isLoading: boolean }) {
+function StopLines({ lineIds, isLoading, lineNameMap, fromLineId }: { lineIds: string[] | undefined; isLoading: boolean; lineNameMap: Map<string, string>; fromLineId?: string }) {
   if (isLoading) {
     return (
       <div className="mb-8 p-4 bg-gray-50 rounded-lg border border-gray-200">
@@ -99,19 +121,34 @@ function StopLines({ lineIds, isLoading }: { lineIds: string[] | undefined; isLo
     );
   }
 
+  // Sort so the from-line appears first
+  const sortedLineIds = [...lineIds].sort((a, b) => {
+    if (a === fromLineId) return -1;
+    if (b === fromLineId) return 1;
+    return 0;
+  });
+
   return (
     <div className="mb-8">
       <h2 className="text-xl font-bold text-gray-900 mb-4">Serving Lines</h2>
       <div className="flex flex-wrap gap-2">
-        {lineIds.map((lineId) => (
-          <a
-            key={lineId}
-            href={`/lines/${lineId}`}
-            className="px-4 py-2 bg-blue-100 text-blue-800 rounded-lg hover:bg-blue-200 transition-colors"
-          >
-            View Line {lineId.slice(0, 8)}...
-          </a>
-        ))}
+        {sortedLineIds.map((lineId) => {
+          const name = lineNameMap.get(lineId) || 'View Line';
+          const isFromLine = lineId === fromLineId;
+          return (
+            <Link
+              key={lineId}
+              to={`/lines/${lineId}`}
+              className={`px-4 py-2 rounded-lg transition-colors ${
+                isFromLine
+                  ? 'bg-blue-600 text-white hover:bg-blue-700'
+                  : 'bg-blue-100 text-blue-800 hover:bg-blue-200'
+              }`}
+            >
+              {name}
+            </Link>
+          );
+        })}
       </div>
     </div>
   );

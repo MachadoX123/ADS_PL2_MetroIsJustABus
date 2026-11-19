@@ -1,5 +1,5 @@
 import React from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useLineById } from './useLinesApi';
 import { useStopsByLineId } from './useStopsApi';
 import { useSchedulesByLineId } from './useSchedulesApi';
@@ -7,7 +7,8 @@ import type { Line } from '../../types/network';
 
 export function LineDetail() {
   const { lineId: paramLineId } = useParams<{ lineId?: string }>();
-  
+  const navigate = useNavigate();
+
   const { data: line, isLoading: isLineLoading, isError: isLineError, error: lineError } = useLineById(paramLineId);
   const { data: stops, isLoading: isStopsLoading } = useStopsByLineId(paramLineId);
   const { data: lineSchedules, isLoading: isSchedulesLoading } = useSchedulesByLineId(paramLineId);
@@ -27,9 +28,9 @@ export function LineDetail() {
       <div className="min-h-[calc(100vh-4rem)] p-6">
         <div className="max-w-4xl mx-auto">
           <nav className="mb-6">
-            <a href="/lines" className="text-blue-600 hover:text-blue-700 flex items-center gap-2">
+            <Link to="/lines" className="text-blue-600 hover:text-blue-700 flex items-center gap-2">
               <span>←</span> Back to Lines
-            </a>
+            </Link>
           </nav>
           <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-200 text-center">
             <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-6">
@@ -40,9 +41,9 @@ export function LineDetail() {
               {lineError?.message || 'The requested Fake Metro line does not exist or has been removed.'}
             </p>
             <div className="mt-6">
-              <a href="/lines" className="inline-block px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+              <Link to="/lines" className="inline-block px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
                 Browse All Lines
-              </a>
+              </Link>
             </div>
           </div>
         </div>
@@ -54,9 +55,9 @@ export function LineDetail() {
     <div className="min-h-[calc(100vh-4rem)] p-6">
       <div className="max-w-6xl mx-auto">
         <nav className="mb-6">
-          <a href="/lines" className="text-blue-600 hover:text-blue-700 flex items-center gap-2">
+          <Link to="/lines" className="text-blue-600 hover:text-blue-700 flex items-center gap-2">
             <span>←</span> Back to Lines
-          </a>
+          </Link>
         </nav>
 
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
@@ -67,8 +68,8 @@ export function LineDetail() {
                 This line serves <strong>{line.stops?.length || 0} stops</strong> and has <strong>{lineSchedules?.length || 0} schedules</strong>.
               </p>
             </div>
-            <LineStops stops={stops} isLoading={isStopsLoading} />
-            <SchedulesList schedules={lineSchedules} isLoading={isSchedulesLoading} />
+            <LineStops stops={stops} isLoading={isStopsLoading} lineId={line.id} lineName={line.name} onNavigateToStop={(stopId) => navigate(`/stops/${stopId}`, { state: { fromLineId: line.id, fromLineName: line.name } })} />
+            <SchedulesList schedules={lineSchedules} isLoading={isSchedulesLoading} lineId={line.id} />
           </div>
         </div>
       </div>
@@ -94,7 +95,7 @@ function LineHeader({ line }: { line: Line }) {
   );
 }
 
-function LineStops({ stops, isLoading }: { stops: any[] | undefined; isLoading: boolean }) {
+function LineStops({ stops, isLoading, lineId, lineName, onNavigateToStop }: { stops: any[] | undefined; isLoading: boolean; lineId: string; lineName: string; onNavigateToStop: (stopId: string) => void }) {
   if (isLoading) {
     return (
       <div className="mb-8 p-4 bg-gray-50 rounded-lg border border-gray-200">
@@ -128,12 +129,12 @@ function LineStops({ stops, isLoading }: { stops: any[] | undefined; isLoading: 
                 <p className="text-sm text-gray-500">{stop.description}</p>
               )}
             </div>
-            <a
-              href={`/stops/${stop.id}`}
-              className="px-3 py-1 bg-gray-100 text-gray-700 text-sm rounded-lg hover:bg-gray-200"
+            <button
+              onClick={() => onNavigateToStop(stop.id)}
+              className="px-3 py-1 bg-gray-100 text-gray-700 text-sm rounded-lg hover:bg-gray-200 cursor-pointer"
             >
               View
-            </a>
+            </button>
           </div>
         ))}
       </div>
@@ -141,7 +142,7 @@ function LineStops({ stops, isLoading }: { stops: any[] | undefined; isLoading: 
   );
 }
 
-function SchedulesList({ schedules, isLoading }: { schedules: any[] | undefined; isLoading: boolean }) {
+function SchedulesList({ schedules, isLoading, lineId }: { schedules: any[] | undefined; isLoading: boolean; lineId: string }) {
   if (isLoading) {
     return (
       <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
@@ -173,12 +174,12 @@ function SchedulesList({ schedules, isLoading }: { schedules: any[] | undefined;
                   {schedule.dayOfWeek} - {schedule.operationalCondition}
                 </p>
               </div>
-              <a
-                href={`/lines/${schedule.lineId}/schedules/${schedule.id}`}
+              <Link
+                to={`/lines/${lineId}/schedules/${schedule.id}`}
                 className="px-3 py-1 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700"
               >
                 View Trips
-              </a>
+              </Link>
             </div>
           </div>
         ))}

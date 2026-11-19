@@ -1,5 +1,5 @@
 import React from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import { useSchedulesByLineIdWithDetails } from './useSchedulesApi';
 import type { Schedule } from '../../types/network';
 
@@ -28,9 +28,9 @@ export function LineSchedules({ lineId, lineName }: LineSchedulesProps) {
       <div className="min-h-[calc(100vh-4rem)] p-6">
         <div className="max-w-4xl mx-auto">
           <nav className="mb-6">
-            <a href={`/lines/${actualLineId}`} className="text-blue-600 hover:text-blue-700 flex items-center gap-2">
+            <Link to={`/lines/${actualLineId}`} className="text-blue-600 hover:text-blue-700 flex items-center gap-2">
               <span>←</span> Back to Line Details
-            </a>
+            </Link>
           </nav>
           <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-200 text-center">
             <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-6">
@@ -49,9 +49,9 @@ export function LineSchedules({ lineId, lineName }: LineSchedulesProps) {
       <div className="min-h-[calc(100vh-4rem)] p-6">
         <div className="max-w-4xl mx-auto">
           <nav className="mb-6">
-            <a href={`/lines/${actualLineId}`} className="text-blue-600 hover:text-blue-700 flex items-center gap-2">
+            <Link to={`/lines/${actualLineId}`} className="text-blue-600 hover:text-blue-700 flex items-center gap-2">
               <span>←</span> Back to Line Details
-            </a>
+            </Link>
           </nav>
           <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-200 text-center">
             <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
@@ -71,15 +71,15 @@ export function LineSchedules({ lineId, lineName }: LineSchedulesProps) {
     <div className="min-h-[calc(100vh-4rem)] p-6">
       <div className="max-w-6xl mx-auto">
         <nav className="mb-6">
-          <a href={`/lines/${actualLineId}`} className="text-blue-600 hover:text-blue-700 flex items-center gap-2">
+          <Link to={`/lines/${actualLineId}`} className="text-blue-600 hover:text-blue-700 flex items-center gap-2">
             <span>←</span> Back to Line Details
-          </a>
+          </Link>
         </nav>
 
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
           <div className="p-6">
             <h1 className="text-3xl font-bold text-gray-900 mb-2">
-              Schedules for {lineName || `Line ${actualLineId}`}
+              Schedules for {lineName || `this line`}
             </h1>
             <p className="text-gray-600 mb-8">
               View all schedules and planned trips for this line.

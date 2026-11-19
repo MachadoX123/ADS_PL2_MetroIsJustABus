@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { useAllStops } from './useStopsApi';
 import type { StopSummary } from '../../types/network';
 
@@ -30,11 +31,6 @@ export function StopsList() {
     return (
       <div className="min-h-[calc(100vh-4rem)] bg-gray-50 p-6">
         <div className="max-w-4xl mx-auto">
-          <nav className="mb-6">
-            <a href="/dashboard" className="text-blue-600 hover:text-blue-700 flex items-center gap-2">
-              <span>←</span> Back to Dashboard
-            </a>
-          </nav>
           <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-200 text-center">
             <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
               <span className="text-3xl">📍</span>
@@ -53,11 +49,6 @@ export function StopsList() {
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-gray-50 p-6">
       <div className="max-w-4xl mx-auto">
-        <nav className="mb-6">
-          <a href="/dashboard" className="text-blue-600 hover:text-blue-700 flex items-center gap-2">
-            <span>←</span> Back to Dashboard
-          </a>
-        </nav>
         <h1 className="text-3xl font-bold text-gray-900 mb-6">Fake Metro Stops</h1>
         <p className="text-gray-600 mb-8">
           Browse all available Fake Metro stops in the MetroIsJustABus network.
@@ -92,12 +83,12 @@ function StopCard({ stop }: { stop: StopSummary }) {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <a
-            href={`/stops/${stop.id}`}
+          <Link
+            to={`/stops/${stop.id}`}
             className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 transition-colors"
           >
             View Details
-          </a>
+          </Link>
         </div>
       </div>
     </div>

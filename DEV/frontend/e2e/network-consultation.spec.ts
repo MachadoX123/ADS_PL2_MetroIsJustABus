@@ -31,7 +31,7 @@ test.describe('network-consultation: Line Consultation', () => {
     await page.goto('/lines');
     
     // Click on first line's "View Details" button
-    const firstLineViewButton = page.getByRole('button', { name: /View Details/i }).first();
+    const firstLineViewButton = page.getByRole('link', { name: /View Details/i }).first();
     await firstLineViewButton.click();
     
     // Assert line detail page renders
@@ -49,7 +49,7 @@ test.describe('network-consultation: Line Consultation', () => {
     await page.goto('/lines');
     
     // Click on first line's "View Details" button
-    const firstLineViewButton = page.getByRole('button', { name: /View Details/i }).first();
+    const firstLineViewButton = page.getByRole('link', { name: /View Details/i }).first();
     await firstLineViewButton.click();
     
     // Click on "View Trips" or schedules link
@@ -89,7 +89,7 @@ test.describe('network-consultation: Stop Consultation', () => {
     await page.goto('/stops');
     
     // Click on first stop's "View Details" button
-    const firstStopViewButton = page.getByRole('button', { name: /View Details/i }).first();
+    const firstStopViewButton = page.getByRole('link', { name: /View Details/i }).first();
     await firstStopViewButton.click();
     
     // Assert stop detail page renders
@@ -105,7 +105,7 @@ test.describe('network-consultation: Stop Consultation', () => {
     await page.goto('/lines');
     
     // Click on first line's "View Details" button
-    const firstLineViewButton = page.getByRole('button', { name: /View Details/i }).first();
+    const firstLineViewButton = page.getByRole('link', { name: /View Details/i }).first();
     await firstLineViewButton.click();
     
     // Verify stops are displayed for the line
@@ -120,7 +120,7 @@ test.describe('network-consultation: Schedule Consultation', () => {
     await page.goto('/lines');
     
     // Navigate to a line's detail page
-    const firstLineViewButton = page.getByRole('button', { name: /View Details/i }).first();
+    const firstLineViewButton = page.getByRole('link', { name: /View Details/i }).first();
     await firstLineViewButton.click();
     
     // Navigate to schedules page
@@ -139,7 +139,7 @@ test.describe('network-consultation: Schedule Consultation', () => {
     await page.goto('/lines');
     
     // Navigate to a line's schedules page
-    const firstLineViewButton = page.getByRole('button', { name: /View Details/i }).first();
+    const firstLineViewButton = page.getByRole('link', { name: /View Details/i }).first();
     await firstLineViewButton.click();
     
     const schedulesLink = page.getByRole('link', { name: /View Trips/i }).first();
