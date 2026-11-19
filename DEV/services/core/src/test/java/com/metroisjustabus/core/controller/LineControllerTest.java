@@ -1,12 +1,16 @@
 package com.metroisjustabus.core.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.metroisjustabus.core.domain.UserRepository;
 import com.metroisjustabus.core.dto.LineDto;
+import com.metroisjustabus.core.exception.ResourceNotFoundException;
+import com.metroisjustabus.core.security.JwtTokenProvider;
 
 import com.metroisjustabus.core.service.LineService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 
@@ -30,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * - RF-012: Unauthenticated access
  */
 @WebMvcTest(LineController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class LineControllerTest {
 
     @Autowired
@@ -40,6 +45,12 @@ class LineControllerTest {
 
     @MockBean
     private LineService lineService;
+
+    @MockBean
+    private JwtTokenProvider jwtTokenProvider;
+
+    @MockBean
+    private UserRepository userRepository;
 
     @Test
     @DisplayName("GET /api/v1/lines returns HTTP 200 OK with list of lines (RF-001, RF-012)")
@@ -167,11 +178,11 @@ class LineControllerTest {
         UUID lineId = UUID.randomUUID();
         
         when(lineService.getLineById(lineId)).thenThrow(
-            new RuntimeException("LINE_NOT_FOUND"));
-        
-        // Note: The actual exception handling would be tested in integration tests
-        // This verifies the controller delegates to the service
+            new ResourceNotFoundException("LINE_NOT_FOUND", "Line with id " + lineId + " not found"));
+
         mockMvc.perform(get("/api/v1/lines/{id}", lineId)
-                .contentType(MediaType.APPLICATION_JSON));
+                .contentType(MediaType.APPLICATION_JSON))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("LINE_NOT_FOUND"));
     }
 }

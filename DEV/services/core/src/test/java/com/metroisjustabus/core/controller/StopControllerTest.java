@@ -1,12 +1,15 @@
 package com.metroisjustabus.core.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.metroisjustabus.core.domain.UserRepository;
 import com.metroisjustabus.core.dto.StopDto;
+import com.metroisjustabus.core.security.JwtTokenProvider;
 
 import com.metroisjustabus.core.service.StopService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 
@@ -30,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * - RF-012: Unauthenticated access
  */
 @WebMvcTest(StopController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class StopControllerTest {
 
     @Autowired
@@ -40,6 +44,12 @@ class StopControllerTest {
 
     @MockBean
     private StopService stopService;
+
+    @MockBean
+    private JwtTokenProvider jwtTokenProvider;
+
+    @MockBean
+    private UserRepository userRepository;
 
     @Test
     @DisplayName("GET /api/v1/stops returns HTTP 200 OK with list of stops (RF-002, RF-012)")

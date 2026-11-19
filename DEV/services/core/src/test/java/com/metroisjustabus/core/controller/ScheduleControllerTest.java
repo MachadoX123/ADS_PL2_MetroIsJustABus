@@ -3,12 +3,15 @@ package com.metroisjustabus.core.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.metroisjustabus.core.domain.DayOfWeek;
 import com.metroisjustabus.core.domain.OperationalCondition;
+import com.metroisjustabus.core.domain.UserRepository;
 import com.metroisjustabus.core.dto.ScheduleDto;
+import com.metroisjustabus.core.security.JwtTokenProvider;
 
 import com.metroisjustabus.core.service.ScheduleService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 
@@ -31,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * - RF-012: Unauthenticated access
  */
 @WebMvcTest(ScheduleController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class ScheduleControllerTest {
 
     @Autowired
@@ -41,6 +45,12 @@ class ScheduleControllerTest {
 
     @MockBean
     private ScheduleService scheduleService;
+
+    @MockBean
+    private JwtTokenProvider jwtTokenProvider;
+
+    @MockBean
+    private UserRepository userRepository;
 
     @Test
     @DisplayName("GET /api/v1/lines/{lineId}/schedules returns HTTP 200 OK with list of schedules (RF-004, RF-012)")
