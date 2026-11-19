@@ -6,6 +6,11 @@ import { Login } from './pages/Login';
 import { Navbar } from './components/Navbar';
 import { useAuthStore } from './features/auth/useAuthStore';
 import { validateSession } from './features/auth/authApi';
+import { LinesList } from './features/network/LinesList';
+import { LineDetail } from './features/network/LineDetail';
+import { StopsList } from './features/network/StopsList';
+import { StopDetail } from './features/network/StopDetail';
+import { LineSchedules } from './features/network/LineSchedules';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -55,17 +60,11 @@ export function App() {
                   </div>
                 }
               />
-              <Route
-                path="/lines"
-                element={
-                  <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4">
-                    <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-200 text-center max-w-md w-full">
-                      <h1 className="text-2xl font-bold text-gray-900">Public Timetables &amp; Lines</h1>
-                      <p className="text-gray-600 mt-2">Public transit schedule viewable without authentication</p>
-                    </div>
-                  </div>
-                }
-              />
+              <Route path="/lines" element={<LinesList />} />
+              <Route path="/lines/:lineId" element={<LineDetail />} />
+              <Route path="/lines/:lineId/schedules/:scheduleId" element={<LineSchedules />} />
+              <Route path="/stops" element={<StopsList />} />
+              <Route path="/stops/:stopId" element={<StopDetail />} />
             </Routes>
           </main>
         </div>

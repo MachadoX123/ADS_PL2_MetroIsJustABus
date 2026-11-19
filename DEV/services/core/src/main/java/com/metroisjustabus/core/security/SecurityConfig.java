@@ -47,8 +47,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Allow unauthenticated registration and login (REQ-ACC-01, RF-057, TASK-AUTH-03)
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
-                // Allow unauthenticated public endpoints
-                .requestMatchers("/api/v1/core/health", "/api/v1/core/health/**", "/api/v1/lines/**", "/api/v1/schedules/**").permitAll()
+                // Allow unauthenticated public endpoints (RF-001, RF-002, RF-004, RF-005, RF-006, RF-012, AS-19)
+                .requestMatchers("/api/v1/core/health", "/api/v1/core/health/**", "/api/v1/lines/**", "/api/v1/stops/**", "/api/v1/schedules/**").permitAll()
                 // All other requests require valid JWT authentication (e.g. POST /api/v1/auth/logout)
                 .anyRequest().authenticated()
             )

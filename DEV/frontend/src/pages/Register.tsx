@@ -20,10 +20,10 @@ export function Register() {
           </Alert>
           <div className="pt-2">
             <button
-              onClick={() => navigate('/dashboard')}
+              onClick={() => navigate('/lines')}
               className="text-sm text-blue-600 hover:underline font-medium cursor-pointer"
             >
-              Go to Dashboard &rarr;
+              Go to Lines &rarr;
             </button>
           </div>
         </div>
@@ -43,15 +43,9 @@ export function Register() {
           </p>
         </div>
 
-        <RegisterForm onSuccessNavigate={() => navigate('/dashboard')} />
+        <RegisterForm onSuccessNavigate={() => navigate('/lines')} />
 
         <div className="text-center text-xs text-gray-500 pt-2 space-y-1">
-          <p>
-            Already have an account?{' '}
-            <Link to="/login" className="text-blue-600 hover:underline font-medium">
-              Sign in
-            </Link>
-          </p>
           <p>
             <Link to="/lines" className="text-gray-500 hover:underline">
               View public timetables &amp; lines without an account

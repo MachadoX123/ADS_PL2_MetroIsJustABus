@@ -98,5 +98,5 @@ Rollback: Database migrations are version-controlled via Flyway. Service deploym
 
 ## Open Questions
 
-- Should line and stop lists support pagination for large networks, or is the pilot scale sufficient for full responses? (NO PAGINATION)
-- Should we add caching at the gateway or service level for network data? (NO)
+- Should line and stop lists support pagination for large networks, or is the pilot scale sufficient for full responses? **No pagination initially**. Pilot scale is ~20 lines, ~300 stops per AS-16, which is manageable for full responses. Pagination can be added later if performance metrics show it is needed.
+- Should we add caching at the gateway or service level for network data? **Yes, service-level caching**. Implement Spring Cache with 5-minute TTL at the Core Service layer for network data (lines, stops, schedules). This reduces database load for frequently accessed, relatively stable data (per AS-21) while maintaining data freshness.

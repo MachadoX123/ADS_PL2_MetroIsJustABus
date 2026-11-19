@@ -50,5 +50,12 @@ public class GlobalExceptionHandler {
         );
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
     }
-}
 
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleResourceNotFound(ResourceNotFoundException ex) {
+        ApiErrorResponse response = new ApiErrorResponse(
+            new ApiErrorResponse.ErrorDetails(ex.getErrorCode(), ex.getMessage())
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+    }
+}
