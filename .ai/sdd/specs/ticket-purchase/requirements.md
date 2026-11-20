@@ -4,7 +4,7 @@
 **Directory:** `.ai/sdd/specs/ticket-purchase/requirements.md`  
 **Branch:** `4-feat-ticket-purchase`  
 **SDLC Phase:** PL6 — Part 2: Specification  
-**Status:** Initial Specification (Draft for Team Review)
+**Status:** Specification draft for team review; PL7 test-first RED and locally verified persistence/security groundwork through TASK-TKP-05 (2026-11-20); Scenario 1 purchase/payment/issuance not yet GREEN.
 
 ---
 
@@ -33,11 +33,13 @@ The feature belongs to the independently deployable **Ticketing & Validation Ser
 
 **PL7 initial vertical slice:** One complete acceptance scenario: an authenticated passenger purchases **one** configured ticket with a successful simulated payment, receives an issued ticket, and the relevant purchase and ticket data are persisted. The single-ticket-per-request boundary is a **proposed feature-level decision** (`DEC-TKP-01`), not an official requirement; it requires team review. Payment failures, retries, and recovery must remain specified and are subsequent implementation/validation targets.
 
+**PL7 implementation assumptions (2026-11-20; feature author, NOT team-approved):** For the initial test-first Scenario 1 only, proceed with `DEC-TKP-01` (one ticket per request), `DEC-TKP-02` (`COMPRADO` at issuance, not validated), and `DEC-TKP-03` (`POST /api/v1/ticketing/purchases`, `GET /api/v1/ticketing/tickets` with the proposed DTOs). They remain reviewable before PR; do not present them as requirements imposed by the course or approved team decisions. See `review.md` §1.1 for the provisional decisions and pending team confirmations.
+
 ---
 
 ## 2. Traceability to Project Statement
 
-The **official assignment** (`Automated_Software_Development_Project_Complete.v1.0.pdf`) is the authoritative statement. `REQ/REQUISITOS.md` contains the team's more specific requirements and documented decisions; the latter must **not** be presented as verbatim assignment requirements.
+The **official assignment** (`Automated_Software_Development_Project_Complete.v1.1.pdf`) is the authoritative statement. `REQ/REQUISITOS.md` contains the team's more specific requirements and documented decisions; the latter must **not** be presented as verbatim assignment requirements.
 
 | Source document | Section / ID | Source statement or team requirement relevant to this feature |
 |---|---|---|
@@ -305,7 +307,7 @@ Scenario: A completed purchase remains available after Ticketing restarts
 - **[AS-19 / AS-23]** Purchases and personal ticket consultation require authentication; refunds and ticket transfers are not part of the agreed MVP.
 - **[Team architecture]** Ticketing & Validation is independently deployed, owns `ticketing_db`, and consumes identity from Core.
 
-**Facts observed in the updated repository snapshot (not newly approved requirements):** Core `JwtTokenProvider` emits signed JWTs with `sub` = user UUID and `role` = `passenger`/`staff`, with a default 24-hour expiry; Compose supplies `JWT_SECRET` to Core and Ticketing. Ticketing has no JWT verification logic yet. The signing code uses `signWith(signingKey)` rather than a fixed algorithm, so do not assume HS256 solely from its source comment. Nginx currently routes `/api/v1/ticketing/` over HTTP in development. The code snapshot contains no implemented payment simulator or purchase migrations.
+**Current code facts (2026-11-20; not newly approved requirements):** Core `JwtTokenProvider` emits signed JWTs with `sub` = user UUID, `role` = `passenger`/`staff` and a default 24-hour expiry; the JWT also carries `ver` for logout revocation. Compose supplies `JWT_SECRET` to Core and Ticketing. Ticketing now implements local JWT verification plus Core `GET /api/v1/auth/me` identity/revocation confirmation; **15 new security tests and 18 regression tests passed locally (33/33 selected)**, using an HTTP test double for the Core boundary. A live Core login/logout-to-Ticketing check is still pending. Core signs with `signWith(signingKey)` rather than forcing HS256. Nginx routes `/api/v1/ticketing/` over HTTP in development. Flyway V1, JPA entities and repositories exist and passed their selected local tests; no actual purchase API or simulated-payment adapter is implemented yet.
 
 **Proposed decisions for team review — not yet confirmed:**
 
@@ -324,7 +326,7 @@ Scenario: A completed purchase remains available after Ticketing restarts
 
 1. **[DEC-TKP-01] Purchase cardinality:** Confirm the proposed one-ticket-per-request boundary for this feature. The assignment requires ticket acquisition but does not prescribe checkout/cart cardinality. **Blocks:** finalizing the request/response contract and the selected PL7 scenario.
 2. **Payment simulator boundary:** No implemented simulator or existing HTTP endpoint was found in the updated repository snapshot. Agree whether the team will implement an **in-process simulated `PaymentGateway` adapter** or a separate component, and specify approval, rejection, timeout, stable operation identity and recovery/compensation behavior. The project **requires simulation and configurable failures**, but **does not mandate a separate HTTP payment service**. **Blocks:** claiming full integration/recovery coverage; does **not** block defining the Java port, test-first scenarios or an agreed in-process simulator. A mock of an external boundary must be labeled as such.
-3. **Authentication verification in Ticketing:** The existing Core issuer already places the passenger UUID in JWT `sub` and the user role in `role`; the shared `JWT_SECRET` is configured for both services in Compose. **Still to implement/verify:** Ticketing-side signature and expiry validation, allowed HMAC algorithms (Core signs with `signWith(signingKey)` without an explicit algorithm), and passenger-role enforcement with actual Core-issued tokens. A synchronous Core lookup is **not established as required**. **Blocks:** claiming secured integrated Scenario 1, not defining its tests or persistence.
+3. **Authentication verification in Ticketing:** The existing Core issuer already places the passenger UUID in JWT `sub` and the user role in `role`; the shared `JWT_SECRET` is configured for both services in Compose. **Implemented and locally tested under TASK-TKP-05:** Ticketing-side signature/expiry/allowed-HMAC/claims checks, passenger-role enforcement, and Core `GET /api/v1/auth/me` response handling (approach aligned with the Core contributor on 2026-11-20). The 15 new security tests passed within the 33/33 selected-test run, but **actual live Core-issued tokens and logout-to-Ticketing integration have not yet been exercised**. **Blocks:** claiming secured integrated Scenario 1, not defining its tests or persistence.
 4. **[DEC-TKP-04] Idempotency response details:** Agree how the same key with the same payload is answered on a retry, how reuse with a different payload is rejected, and the scope/retention needed for the implementation. Preventing duplicate issuance and using `Idempotency-Key` **are already required by the team**. **Blocks:** final API contract for Scenario 4, not the fundamental anti-duplication requirement.
 
 **Details to resolve in `design.md` or a later validation feature, not additional unanswered project requirements:**

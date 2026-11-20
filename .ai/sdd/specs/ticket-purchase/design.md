@@ -4,12 +4,14 @@
 **Directory:** `.ai/sdd/specs/ticket-purchase/design.md`  
 **Branch:** `4-feat-ticket-purchase`  
 **SDLC Phase:** PL6 — Part 3: Preliminary Design  
-**Status:** Initial Design (Draft for Team Review)  
+**Status:** Design baseline under provisional team review; persistence and security implementation locally tested through TASK-TKP-05 (2026-11-20). Purchase/payment/API and real Core integration remain incomplete.
 **Specification baseline:** [`requirements.md`](requirements.md), `REQ-TKP-01`–`REQ-TKP-12`, Acceptance Scenarios 1–11  
 
 **Source hierarchy:** The official *Automated Software Engineering Course Project 2026/2027* statement is authoritative (Technical Description and Communication/Integration, pp. 7–9). `REQ/REQUISITOS.md` is the team's refinement (`RF-018`–`RF-026`, relevant RNF and AS entries). `.ai/steering/{product,tech-stack,conventions,principles}.md` records adopted project conventions. **Proposed implementation details in this document are not new official requirements or approved team decisions.**
 
 **Feature boundary:** Authenticated passenger selects a configured ticket type, makes a **simulated** payment, receives a ticket if the purchase succeeds, and consults their own tickets. Ticket validation, journey consumption, staff catalogue administration, trip occupancy, and notifications belong to other features. The initial PL7 vertical slice is **Scenario 1**, subject to confirmation of the one-ticket-per-request proposal (`DEC-TKP-01`) and the simulator/authentication interfaces.
+
+**Working baseline — 2026-11-20:** The feature author authorizes a provisional **test-first** implementation using one ticket per request, initial state `COMPRADO` and the proposed purchase/list routes and DTOs (`DEC-TKP-01/02/03`). This is not team approval; record it for review before the PR. The Scenario 1 fixture uses a Core-shaped signed JWT and a proposed test-only approved-payment setting; it does **not** prove real Core session/revocation checks or a functioning simulated-payment adapter.
 
 ---
 
@@ -24,7 +26,7 @@ flowchart TD
     SVC --> REPO["Spring Data JPA Repositories"]
     REPO --> DB[("PostgreSQL 16<br/>ticketing_db")]
     SVC -->|"Approved / rejected / uncertain outcome; transport TBD"| SIM["PaymentGateway port + simulated adapter<br/>in-process or separate; not implemented"]
-    CORE["Core: JWT issuer / user authority"] -.->|"Signed JWT: sub + role; Ticketing validates independently"| CTRL
+    CORE["Core: JWT issuer / user authority"] <-.->|"Signed JWT + GET /api/v1/auth/me for revocation"| CTRL
     SVC -.->|"Only if event required: Transactional Outbox"| OUT[("Local outbox")]
     OUT -.->|"Future publisher"| MQ["RabbitMQ"]
 ```
@@ -33,7 +35,7 @@ flowchart TD
 |---|---|---|
 | **React SPA** | Show available ticket types/prices; submit a purchase; display payment/purchase status and the passenger's tickets. Use TanStack Query for server state and existing Zustand auth state. | Shared passenger web app; not a new separately deployed UI. **To implement.** |
 | **Nginx** | Route `/api/v1/ticketing/` to the Ticketing backend; propagate correlation identifiers and standard request headers. | This prefix exists in the examined repository (`listen 80` / HTTP in dev); HTTPS/TLS is a **production goal, not currently implemented**. The generic `/api/v1/{resource}` text in `conventions.md` needs a team-level clarification for service-prefixed routes. |
-| **Core Service** | Own users, roles and JWT issuance. | Core is **not** queried via `core_db` from Ticketing. `JwtTokenProvider.java` emits `sub` = user UUID, `role` claim and `exp` (24 h by default); Compose supplies the same `JWT_SECRET` variable to both backends. `signWith(signingKey)` does **not** fix HS256 despite the source comment: verify/agree allowed HMAC algorithms. Ticketing-side verification is **not yet implemented**. |
+| **Core Service** | Own users, roles and JWT issuance. | Core is **not** queried via `core_db` from Ticketing. Core `JwtTokenProvider.java` emits `sub` = user UUID, `role`, `exp` (24 h by default) and now `ver` (per-user token version); Core invalidates tokens at logout by incrementing the stored version. Compose supplies the same `JWT_SECRET` variable to both backends. A Ticketing validator that checks ONLY JWT signature/expiry would accept a revoked session. The implementation approach now aligns local JJWT verification with `GET /api/v1/auth/me` for the current `tokenVersion`, without querying `core_db`. `signWith(signingKey)` does **not** fix HS256; the verifier accepts the signed HMAC algorithms compatible with Core. **Local Ticketing security tests passed on 2026-11-20 (15 new tests within 33/33 selected), using a Core HTTP test double. Actual Core login/logout and deployed service-to-service verification remain pending.** |
 | **Ticketing Controller + DTOs** | Validate request body and headers, authenticate/authorize passenger, return the standard JSON error contract, avoid exposing persistence entities. | Java records + Jakarta Validation, `@RestControllerAdvice`; **to implement**. |
 | **Ticketing purchase orchestration** | Ensure idempotency, call the configured simulated payment boundary, issue a ticket only on confirmed success, track pending/failure/recovery outcomes. | Purchase service, local transactions, Saga/reconciliation; **to implement**. |
 | **Catalogue/ticket query services** | Read configured types and list only tickets belonging to the authenticated passenger. | Staff catalogue modifications are another feature. |
@@ -41,13 +43,13 @@ flowchart TD
 | **Simulated Payment Gateway** | Return configurable approved/rejected/timeout outcomes and expose enough operation identity for safe retry/reconciliation. | Required by `RF-021`/`AS-05`, but **no implementation was found in the updated ZIP**. It can be an in-process adapter behind a `PaymentGateway` Java port or a separate simulator if the team chooses; **no pre-existing HTTP contract is assumed**. |
 | **RabbitMQ / Outbox** | Publish reliable domain events **if** another component has a documented need to consume purchase events. | Team's cross-service pattern is outbox + RabbitMQ, but **no new `purchase.*` event is justified merely by this feature**. This is a conditional integration point, not a new required component. |
 
-**Current codebase check:** In the examined repository ZIP, `DEV/services/ticketing/` contains the Spring Boot skeleton, Dockerfile and health endpoint, but not the purchase entities, migrations, payment adapter or API. All paths and classes below are design targets, not already implemented files.
+**Current implementation checkpoint (2026-11-20):** Ticketing now contains the Flyway `V1__create_ticketing_purchase_tables.sql` migration, JPA entities (`TicketType`, `Purchase`, `Ticket`, `TicketState`), three repositories, security classes, datasource/test setup and health endpoint. The migration and repositories passed their selected PostgreSQL/Testcontainers tests, and 15 new security tests passed in the 33-test run. **Still unimplemented:** purchase/payment orchestration, simulated-payment adapter, ticket purchase/list/catalogue REST controllers and the React checkout. The original diagrams/DTOs below describe these remaining targets; they are not evidence that the endpoints exist.
 
 ---
 
 ## 2. Relevant Domain Entities & Data Structures
 
-### 2.1 Database schema — PostgreSQL `ticketing_db` (preliminary)
+### 2.1 Database schema — PostgreSQL `ticketing_db` (Flyway V1 implemented; future behavior provisional)
 
 Conventions: **plural `snake_case`** table names, `snake_case` columns, `id UUID`, `created_at`, `updated_at` on every table. Persist foreign keys **within** `ticketing_db`; store `passenger_id` as a UUID reference to Core's authoritative identity **without cross-database foreign keys**. Flyway creates and evolves the schema. Never edit a migration already applied to a shared environment.
 
@@ -73,13 +75,13 @@ Conventions: **plural `snake_case`** table names, `snake_case` columns, `id UUID
  Core users are referenced by UUID only; no SQL join/FK to core_db.users.
 ```
 
-**Catalogue bootstrap/test fixtures:** The updated repository has **no Ticketing migrations or seed data**. Provide deterministic, test-only fixtures for the four team-defined types; agree how the development environment is populated without assigning invented fare prices to production. Staff catalogue administration remains a separate feature.
+**Catalogue bootstrap/test fixtures:** Flyway V1 creates the tables **without seeding production fares**. Four synthetic ticket types are provided only in `src/test/resources/db/fixtures/ticket_types.sql` and exercised in the schema tests. A real development/runtime catalogue source remains to be agreed with the team; do not treat test prices as official fares. Staff catalogue administration remains a separate feature.
 
-**Illustrative Flyway DDL fragments** (subject to team review before creating `V1__...sql`):
+**Illustrative DDL fragment** (historical design sketch; **the implemented, authoritative migration is** `src/main/resources/db/migration/V1__create_ticketing_purchase_tables.sql`, which has been applied in local tests):
 
 ```sql
--- Shared table convention; details remain design proposals, not migration code.
--- The real migration must also include all agreed FK/NOT NULL/CHECK constraints.
+-- Illustrative sketch only; refer to the already implemented V1 migration for
+-- the exact columns, keys, checks, indexes and default values.
 CREATE TABLE purchases (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     passenger_id UUID NOT NULL,
@@ -110,30 +112,35 @@ CREATE TABLE purchases (
 - **Ticket validity:** single/10-journey limits and monthly semantics must come from the agreed catalogue/validation policy; **do not invent fixed expiry periods**. For time passes, `first_validated_at = NULL` at issuance and validity does **not** start at purchase. Validation later owns consumption/activation.
 - **Additional tables:** a dedicated `payment_attempts` or `purchase_recovery_tasks` table may be justified when recovery needs multiple attempts/history, but it is **not assumed mandatory** for the initial slice. An `outbox_events` table is needed **only** when a documented cross-service event must be published.
 
-### 2.2 Java / Spring Boot model (proposed locations)
+### 2.2 Java / Spring Boot model (implemented classes and planned additions)
 
-Organize by feature, using constructor injection and DTO records. Examples of target packages under `DEV/services/ticketing/src/main/java/com/metroisjustabus/ticketing/`:
+Feature-based packages under `DEV/services/ticketing/src/main/java/com/metroisjustabus/ticketing/` currently contain the following classes. The remaining paths are **proposed**, not existing files; preserve constructor injection and use DTO records instead of exposing JPA entities:
 
 ```text
-purchase/
-  api/PurchaseController.java
-  api/dto/CreatePurchaseRequest.java
-  api/dto/PurchaseResponse.java
-  application/PurchaseService.java
-  domain/PurchaseStatus.java
-  persistence/PurchaseEntity.java
-  persistence/PurchaseRepository.java
-  payment/PaymentGateway.java          # contract/port, no real provider
-  payment/SimulatedPaymentAdapter.java # planned; in-process or remote adapter by team decision
 catalogue/
-  api/TicketTypeController.java
-  persistence/TicketTypeEntity.java
-  persistence/TicketTypeRepository.java
+  TicketType.java                  # implemented JPA entity
+  TicketTypeRepository.java       # implemented
+  api/TicketTypeController.java    # planned
+purchase/
+  Purchase.java                    # implemented JPA entity
+  PurchaseRepository.java          # implemented
+  api/PurchaseController.java      # planned
+  api/dto/CreatePurchaseRequest.java # planned
+  api/dto/PurchaseResponse.java    # planned
+  application/PurchaseService.java # planned
+  payment/PaymentGateway.java      # planned port; implementation boundary needs team decision
+  payment/SimulatedPaymentAdapter.java # planned; in-process/remote undecided
 ticket/
-  api/TicketController.java
-  persistence/TicketEntity.java
-  persistence/TicketRepository.java
-security/  # JWT verification / authenticated-passenger extraction
+  Ticket.java                      # implemented JPA entity
+  TicketState.java                 # implemented enum, RF-025 values provisional
+  TicketRepository.java            # implemented
+  api/TicketController.java        # planned
+security/
+  TicketingJwtVerifier.java        # implemented
+  CoreIdentityClient.java          # implemented
+  TicketingAuthenticationFilter.java # implemented
+  TicketingPrincipal.java          # implemented
+  TicketingSecurityConfiguration.java # implemented
 ```
 
 **Domain distinction:** `PurchaseStatus` represents the **payment/purchase operation** (internal proposed states such as `PENDING_PAYMENT`, `PAYMENT_CONFIRMED`, `COMPLETED`, `REJECTED`, `RECOVERY_REQUIRED`, `COMPENSATED`). `TicketState` represents the **five ticket states from `RF-025`/`AS-08`**: `COMPRADO`, `ATIVO`, `ESGOTADO`, `EXPIRADO`, `CANCELADO`; `tech-stack.md` names the corresponding states `BOUGHT`, `ACTIVE`, `DEPLETED`, `EXPIRED`, `CANCELLED`. **These are alternative labels, not additional states.** Keep the RF-025 values in this draft pending agreement on one canonical DB/API encoding or a documented Java mapping. Purchase statuses and ticket states are **not interchangeable**. Internal purchase statuses are an unapproved proposal; finalize transitions in review before implementation.
@@ -196,7 +203,7 @@ The amount/currency here are **illustrative test data**, not a mandated ticket p
 ### Route: `POST /api/v1/ticketing/purchases` — purchase request
 
 - **Headers:** `Authorization: Bearer <JWT>`, `Idempotency-Key: <opaque-key>`, optional `X-Correlation-ID`, `Content-Type: application/json`.
-- **Identity:** The existing Core `JwtTokenProvider.java` signs JWTs with `sub` as user UUID, `role` as a string and standard expiry (default 24 h). Compose already supplies `JWT_SECRET` to both Core and Ticketing. Ticketing must **implement** signature, expiry, allowed HMAC algorithm and `passenger` role verification **server-side** before deriving the passenger ID. Because Core uses `signWith(signingKey)` without specifying an algorithm, do **not** hard-code an HS256 assumption; verify compatibility with actual Core-issued test tokens. Neither key sharing nor issuance proves Ticketing validation is already implemented.
+- **Identity (TASK-TKP-05 implemented; local tests passed):** Core-issued JWTs carry `sub` (UUID), `role` and `ver`, and use Compose-shared `JWT_SECRET`. Ticketing checks the HMAC signature/expiry/claims locally, then calls Core `/api/v1/auth/me` to enforce logout revocation. It compares the Core-reported `id`/`role` with the signed claims and builds a server-side principal. Allowed JJWT HMAC algorithms track the key size (`signWith(signingKey)`); real Core-issued-token compatibility remains an integration test, not yet claimed as passing.
 - **Proposed request:**
 
 ```json
@@ -244,7 +251,7 @@ A **compensation/reversal** or equivalent deterministic reconciliation facility 
 
 ### Inter-service and asynchronous interfaces
 
-- **Core:** Authenticated user identity originates in Core; prefer verification of signed JWT locally in Ticketing if approved, avoiding a synchronous Core call on every purchase. If the team requires an additional Core lookup, document its timeout/failure behavior and do not use Core tables directly.
+- **Core (integration approach aligned 2026-11-20):** Ticketing validates Core-compatible HMAC JWT signature, expiry, `sub` UUID, `role` and `ver` locally, then queries the **existing** `GET http://core:8080/api/v1/auth/me` with the bearer token to confirm it has not been revoked after logout. Compare the returned user ID and role with the signed claims; take the principal from that verified identity, never from client-supplied passenger IDs. `401` from Core rejects the token; transport/5xx/malformed response returns `503` (fail closed). Forward a safe `X-Correlation-ID`, use bounded timeouts, and make no direct query to `core_db`. Docker Compose provides Core DNS; `CORE_BASE_URL` overrides it for non-Compose runs. The cost is a synchronous Core availability dependency for protected operations; test the real Core login/logout flow before integration sign-off.
 - **Notifications:** Not part of the synchronous purchase path; Notifications downtime must not block purchase (`REQ-TKP-12`).
 - **RabbitMQ / Outbox:** Do not invent an event solely for this feature. If a consumer and event contract are later agreed, append an outbox record in the **same local transaction** as the state change, publish asynchronously, and ensure consumer deduplication.
 
@@ -268,7 +275,10 @@ sequenceDiagram
     Passenger->>SPA: Select one ticket type and confirm purchase
     SPA->>GW: POST /api/v1/ticketing/purchases<br/>JWT + Idempotency-Key + ticketTypeId
     GW->>API: Forward request
-    API->>API: Verify JWT signature, expiry, passenger role
+    API->>API: Verify JWT HMAC/expiry/claims locally
+    API->>Core: GET /api/v1/auth/me (Bearer JWT; version check)
+    Core-->>API: 200 verified user or 401 revoked
+    API->>API: Match Core id/role and enforce passenger role
     alt Unauthenticated or unauthorized
         API-->>SPA: 401 / 403#59; no payment attempted
     else Authenticated passenger
@@ -321,7 +331,7 @@ sequenceDiagram
 | **Events and outbox** | **Conditional:** outbox only for a documented producer/consumer event contract. | Team mandates outbox for cross-service events but this feature does not establish a consumer. Avoid overengineering. |
 | **Ticket validity** | **Existing:** pass validity begins on first accepted validation; purchase cannot activate it. | Exact single/10-journey expiry and monthly-period semantics belong to catalogue/validation decisions. |
 
-**Decision boundary for PL7 Scenario 1:** The team should approve purchase cardinality, initial ticket state and the chosen simulated payment boundary. Core JWT `sub`/`role` claims and Compose `JWT_SECRET` wiring are **observed code facts**, not open identity-schema questions; implementing/verifying the Ticketing validator and agreed allowed algorithm remains outstanding. Reconcile `RF-025` vs. `tech-stack.md` state labels before freezing the enum/API. Other choices (event contracts, retention, catalogue administration, month interpretation) can remain deferred until their scenarios are implemented.
+**Decision boundary for PL7 Scenario 1:** The team should approve purchase cardinality, initial ticket state and the chosen simulated payment boundary. Core JWT `sub`/`role` claims and Compose `JWT_SECRET` wiring are **observed code facts**, not open identity-schema questions; validating the prepared Ticketing verifier against a real Core-issued JWT and logout remains outstanding. Reconcile `RF-025` vs. `tech-stack.md` state labels before freezing the enum/API. Other choices (event contracts, retention, catalogue administration, month interpretation) can remain deferred until their scenarios are implemented.
 
 ---
 
@@ -329,9 +339,9 @@ sequenceDiagram
 
 ### 6.1 Security and account isolation (`REQ-TKP-02`, `REQ-TKP-08`)
 
-- Validate JWT signature, approved HMAC algorithm/key, expiry, and `passenger` role in Ticketing, rather than merely decoding untrusted claims. Core uses JJWT `signWith(signingKey)` (algorithm not fixed in its code); use actual Core-signed tokens for compatibility tests, not an HS256-only assumption. Reject malformed/expired tokens with `401`; missing required role with `403`.
+- Validate JWT signature, accepted HMAC algorithm/key, expiry, `sub`, `ver` and `role` in Ticketing, then ask Core `/api/v1/auth/me` to check server-side revocation. Core uses JJWT `signWith(signingKey)` (algorithm selected from secret length); do not force HS256. Match the response identity/role to the signed claims. Reject malformed/expired/revoked tokens with `401`, valid staff credentials on passenger-only endpoints with `403`, and Core transport/server failures with `503` (never authorize on failure).
 - Obtain passenger UUID from the verified JWT `sub`. Never accept `passengerId` in a purchase request as proof of ownership; scope ticket queries at repository level.
-- Configure secrets via environment variables / CI secrets, never hard-code them or print JWT/payment-sensitive data in logs. Inherit the correlation-ID and structured JSON logging convention.
+- Configure secrets via environment variables / CI secrets, never hard-code them or print JWT/payment-sensitive data in logs. The shared development `JWT_SECRET` default is **not a production secret**; verify strong injected values and no unintended HTTP Basic/form login behavior before deployment. Inherit the correlation-ID and structured JSON logging convention.
 - Explicitly test access by passenger A to passenger B's ticket data (Scenario 6) and staff/non-passenger attempts (authorization cases).
 
 ### 6.2 Payment outcomes and Saga recovery (`REQ-TKP-03`, `REQ-TKP-06`, `REQ-TKP-07`)
@@ -352,12 +362,12 @@ sequenceDiagram
 
 - PostgreSQL is the source of truth for persisted purchases and tickets, with local ACID transactions and uniqueness constraints. Maintain `created_at`/`updated_at` correctly through code/database defaults.
 - A successful purchase has exactly one ticket only **if the one-ticket-per-request design is approved**. Never conflate a `PENDING_PAYMENT` purchase with an issued/usable ticket.
-- Tickets record owner UUID and state; types/validity metadata do not depend on the current mutable catalogue price. Do not start a time pass at purchase.
+- Tickets record owner UUID and state; types/validity metadata do not depend on the current mutable catalogue price. Do not start a time pass at purchase. **Current V1 limitation to cover at issuance (TASK-TKP-10):** the separate ticket `passenger_id` and `ticket_type_id` foreign keys do not, by themselves, prove equality with the referenced purchase owner/type. Enforce and test this invariant in the transaction/service boundary (or consider a team-reviewed DB constraint); do not modify the already applied V1 silently.
 - Do not claim cross-service atomicity via PostgreSQL because Core and Ticketing have separate logical databases. Use contracts, stable identifiers and eventual/compensating mechanisms where needed.
 
 ### 6.4 Verification strategy and traceability (PL7 planning only)
 
-No tests are claimed to have been executed by this design document. The PL7 implementation must derive **real** executable tests from the eleven acceptance scenarios, with the exact commands and outcomes recorded in `validation.md`.
+This design document does not itself constitute test evidence. **Actual PL7 local results are recorded in `validation.md`:** Scenario 1 observed RED (404 vs 201); 10/10 schema/configuration tests passed for TASK-TKP-03; 18/18 repository/schema/configuration tests passed for TASK-TKP-04; and 33/33 selected security/regression tests passed for TASK-TKP-05. These are successive overlapping runs, **not 61 distinct tests**. The completed purchase scenario, real payment simulator and live Core login/logout verification are still pending.
 
 | Scenario | Requirements | Proposed verification |
 |---|---|---|
@@ -373,13 +383,13 @@ No tests are claimed to have been executed by this design document. The PL7 impl
 | **10 — Payment timeout / unknown outcome** | TKP-03/05/12 | Inject ambiguous simulator outcome; verify no false success/usable ticket and one recoverable operation under retry. |
 | **11 — Purchase survives restart** | TKP-11 | Restart Ticketing while preserving PostgreSQL volume; query original issued ticket and verify no extra payment/issuance. |
 
-**PL7 constraints:** JUnit 5, MockMvc, PostgreSQL/Testcontainers for integration, React Vitest/Testing Library and Playwright as appropriate. Test identifiers must follow `Method_Scenario_ExpectedResult`; **do not invent final test method names in PL6**. Once tests are derived in PL7, synchronize their names across test code, `tasks.md`, and `validation.md` (no spec drift). Keep missing simulator or authentication integration tests marked **blocked/not run**, not passed.
+**PL7 constraints:** JUnit 5, MockMvc, PostgreSQL/Testcontainers for integration, React Vitest/Testing Library and Playwright as appropriate. Test identifiers follow `Method_Scenario_ExpectedResult`. Actual Java test identifiers are retained in `tasks.md`/`validation.md`; keep future tests and their documentation synchronized. A mocked Core HTTP interaction is not proof of live logout revocation, and missing payment-simulator/system integration remains **not run**, not passed.
 
 ### 6.5 Review checklist before using this as the PL7 baseline
 
 1. Confirm `DEC-TKP-01` (one ticket/request), `DEC-TKP-02` (new ticket `COMPRADO`) and the canonical persisted/API state naming (`RF-025` Portuguese versus `tech-stack.md` English).
 2. Confirm `DEC-TKP-03`/`DEC-TKP-04`: resource paths, retry response, key scope/retention, pending outcome representation.
-3. Reuse the verified facts from Core JWT issuer (`sub` UUID, `role`, shared Compose `JWT_SECRET`); agree and **test** Ticketing signature/expiry/allowed-algorithm/role validation with Core-issued tokens.
+3. Reuse the verified facts from Core JWT issuer (`sub` UUID, `role`, shared Compose `JWT_SECRET`); **test** prepared Ticketing signature/expiry/allowed-algorithm/role checks with Core-issued tokens and the `/auth/me` logout revocation contract.
 4. Choose/implement the payment simulator (none found in the snapshot) behind the `PaymentGateway` port, in-process or separately deployed as agreed; test approval/rejection/timeout and define reconciliation/compensation before Scenario 5. A missing external HTTP endpoint is not itself a blocker.
 5. Review the proposed persistence fields, internal purchase statuses, catalogue price snapshot and future validity ownership.
 6. Map each design element to a concrete task in `tasks.md`, then document at least two **real** review findings and their dispositions in `review.md` as required by PL6.
