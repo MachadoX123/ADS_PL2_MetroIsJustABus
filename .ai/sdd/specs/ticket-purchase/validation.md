@@ -2,8 +2,8 @@
 
 **Branch:** `4-feat-ticket-purchase`
 **Phase:** PL7
-**Status:** `TASK-TKP-01` **behavioral RED observed** (1 test: expected 201, received 404 before the Core test-stub adjustment); `TASK-TKP-02/03/04/05/06` passed their earlier selected local checks (4/10/18/33/48, overlapping runs); `TASK-TKP-07` **passed locally** on 2026-11-21 (54/54 selected, including 6 catalogue tests); `TASK-TKP-08` simulated gateway + 15 focused tests are **prepared, Maven not yet executed**. The latest observed passed runs are dated 2026-11-15/20/21; full purchase Scenario 1, real Core login/logout→Ticketing, deployed Compose runtime and CI after the current local feature commit remains unverified.
-**Scope:** Records actual `TASK-TKP-01` initial RED and `TASK-TKP-02/03/04/05/06/07` selected local test results and historical failures/fixes. The selected runs overlap; **54 is the latest developer-verified selected total**, not the sum of successive runs. No successful ticket purchase, end-to-end payment behavior or live Core revocation test is claimed.
+**Status (latest developer verification, 2026-11-21 01:46 UTC):** `TASK-TKP-02` through `TASK-TKP-11` passed the **selected local** regression/integration checks, culminating in **117/117 tests**, `Failures: 0`, `Errors: 0`, `Skipped: 0`, `BUILD SUCCESS` (20 new TASK-TKP-11 methods + 97 earlier methods). `TASK-TKP-01` has a historical test-first **RED** (404 instead of 201) and has **not** been rerun with the current purchase controller; its owned-ticket GET still awaits TASK-TKP-13. Real Core login/logout→Ticketing, deployed Compose runtime, full current `mvn verify`, Saga/reconciliation, and post-change CI remain unverified.
+**Scope:** Chronological record of the initial `TASK-TKP-01` RED, subsequent local selected results for `TASK-TKP-02`–`TASK-TKP-11`, and historical failures/corrections. Earlier sections retain their **at-the-time preparation/checkpoint** language; the latest observed selected total is **117**, not the sum of overlapping runs. The selected HTTP tests demonstrate purchase/issuance in a local test context (with Core stubbed), **not** full original Scenario 1 acceptance, live Core revocation, deployed service integration or production-ready Saga recovery.
 
 ## Scope and traceability
 
@@ -71,7 +71,7 @@ mvn -B verify
 
 - **Not yet verified:** direct Ticketing application startup through the repository's `docker compose` stack, runtime service-to-service reachability, or the external HTTP health route. The health regression above uses **MockMvc** in the test context rather than a manually started service.
 - **CI evidence:** On 2026-11-20, after merging `origin/main` into `4-feat-ticket-purchase` and pushing, the provided GitHub Actions screenshot showed the **Ticketing — Build, Test & Static Analysis** job green (45 s) and the Quality Gate green. This is evidence of a successful Ticketing CI job on the current branch, **not** of a full application deployment or separate teammates' machines. Some CI static-analysis commands may be non-blocking; green job is not proof that every tool enforced a gate.
-- **Historical TASK-TKP-02 scope (2026-11-15):** This task did not implement the then-future Flyway V1 business migration, JPA ticket entities, purchase/payment APIs, UI, or Scenario 1 acceptance test. The `0 migrations` output was correct **at that checkpoint**; V1, JPA and the acceptance RED test were added and tested in subsequent tasks. Purchase/payment APIs and UI are **still not implemented**.
+- **Historical TASK-TKP-02 scope (2026-11-15):** This task did not implement the then-future Flyway V1 business migration, JPA ticket entities, purchase/payment APIs, UI, or Scenario 1 acceptance test. The `0 migrations` output was correct **at that checkpoint**; V1, JPA, simulated payment and the purchase POST API were added in subsequent tasks. The UI and owned-ticket GET remain outside the verified TASK-TKP-11 scope.
 - **Project runtime note:** Ticketing now needs reachable PostgreSQL at application startup due to datasource/Flyway/JPA configuration. Local Testcontainers test credentials are isolated from the existing Docker Compose database; no `.env`, Compose or other service settings were changed here.
 - **Team coordination:** The PL6 decisions and review gates remain unresolved where indicated in `review.md` and `tasks.md`. This local infrastructure validation does not approve a purchase cardinality, initial ticket status, simulated payment architecture or JWT contract.
 
@@ -106,7 +106,7 @@ mvn -f DEV/services/ticketing/pom.xml -B verify
 mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=TicketPurchaseAcceptanceTest" test
 ```
 
-**Acceptance gate:** The initial behavioral RED is **recorded and satisfied**. The end-to-end scenario is **still failing by design**; its purchase/payment/persistence assertions must pass in later implementation tasks before claiming integrated acceptance. `TASK-TKP-03` supplies the real schema; the purchase/payment/API tasks follow.
+**Acceptance gate (historical checkpoint):** The initial behavioral RED was **recorded and satisfied**. The original acceptance test has **not been rerun against the TASK-TKP-11 source**; the purchase/payment/persistence path has since been exercised in separate selected integration tests, but the owned-ticket GET is pending TASK-TKP-13. Do not claim the original Scenario 1 GREEN based on the selected TASK-TKP-11 run.
 
 
 ---
@@ -224,16 +224,89 @@ mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=TicketCatalogueIntegrationTest,
 
 ---
 
-## TASK-TKP-08 — In-process simulated payment gateway (prepared 2026-11-21; Maven pending)
+## TASK-TKP-08 — In-process simulated payment gateway (verified locally 2026-11-21)
 
 **Source:** `purchase/payment/PaymentGateway.java` (replaceable port); `PaymentRequest`, `PaymentResult`, `PaymentOutcome`, `PaymentState`, `PaymentStatus`, `PaymentReversalOutcome`, `SimulatorMode`; Spring-managed `SimulatedPaymentGateway` implementation. `application.properties` exposes the server-side variables `PAYMENT_SIMULATOR_MODE` (default `APPROVE`) and `PAYMENT_SIMULATOR_LATENCY_MS` (default `0`, bounded to 0–30000). No HTTP endpoint or production banking integration is introduced.
 
 **Semantics:** operation ID is a stable UUID; each ID is associated with one amount/currency and cannot be replayed with a different price. `APPROVE` returns confirmed approval; `REJECT` definite rejection; `TIMEOUT_BEFORE_PROCESSING` returns unknown and remains unresolved; `TIMEOUT_AFTER_APPROVAL` returns unknown but simulator `lookup` shows approved (for explicit reconciliation). Reusing an operation ID has no second effect, including concurrent calls. Technical reversal changes approved to reversed and is idempotent; a reversed operation cannot be reapproved via a retry. Server configuration, never a client HTTP header, chooses fault injection.
 
-**Tests prepared, NOT yet run:** `SimulatedPaymentGatewayTest` (**15 methods**) checks approval/rejection/ambiguous timeout, lookup, duplicate IDs (same vs changed payload), concurrent callers, reversal, invalid requests, and Spring configuration binding. Suggested command from repository root (Docker Desktop running, existing RED acceptance test excluded):
+**Tests run and passed locally:** `SimulatedPaymentGatewayTest` (**15 methods**) checks approval/rejection/ambiguous timeout, lookup, duplicate IDs (same vs changed payload), concurrent callers, reversal, invalid requests, and Spring configuration binding. Suggested command from repository root (Docker Desktop running, existing RED acceptance test excluded):
 
 ```powershell
 mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=SimulatedPaymentGatewayTest,TicketCatalogueIntegrationTest,TicketingApiContractTest,TicketingAuthorizationIntegrationTest,CoreIdentityClientHttpTest,TicketingJwtVerifierTest,TicketingRepositoryIntegrationTest,TicketingSchemaMigrationTest,TicketingPersistenceConfigurationTest" test
 ```
 
-**Expected, NOT observed:** **69 selected tests** (15 new + 54 previously passed), 0 failures/errors; wait for real Maven log before marking successful. The simulated operation ledger is **process-local and not durable over restart**. Restart-safe payments, full Saga/recovery, live Core-to-Ticketing integration and approved-payment ticket issuance remain unverified. The in-process adapter is a provisional implementation pending team architecture review before PR; it does not make the entire payment flow complete.
+**Observed from user-provided Maven log (2026-11-21 00:54 UTC):** `BUILD SUCCESS`, **69/69 selected tests PASS** (15 new + 54 prior), 0 failures/errors/skips; 43.963 seconds. This selected command excludes the still-RED Scenario 1 purchase test. The simulated operation ledger is **process-local and not durable over restart**. Restart-safe payments, full Saga/recovery, live Core-to-Ticketing integration and approved-payment ticket issuance remain unverified. The in-process adapter is a provisional implementation pending team architecture review before PR; it does not make the entire payment flow complete.
+
+
+---
+
+## TASK-TKP-09 — Atomic PostgreSQL purchase claim (prepared 2026-11-21; Maven pending)
+
+**Source:** `purchase/PurchaseOperationService.java`, `PurchaseRequestFingerprint.java`, `PurchaseClaimResult.java`, `IdempotencyPayloadMismatchException.java`. `PurchaseOperationClaimIntegrationTest.java` contains **12 new tests**, all requiring actual local execution. No Flyway migration or changes outside the Ticketing feature.
+
+**Claim semantics:** Scope uniqueness to `(verified_passenger_id, opaque Idempotency-Key)` using the existing V1 unique constraint and `INSERT ... ON CONFLICT DO NOTHING` under a short, independent READ COMMITTED transaction. A request-body fingerprint is the SHA-256 of canonical `ticketTypeId=<UUID>`; at present `CreatePurchaseRequest` has no other client-controlled fields. Only the winner's result has `mayInitiatePayment() == true`; replays reuse the persisted purchase ID, payment operation ID, amount/currency snapshot and current purchase status. A different `ticketTypeId` with the same scoped key raises an internal domain mismatch exception. The service makes **zero** calls to the simulated gateway, and the future orchestration is responsible for obeying the first-claim result. Key retention and HTTP status on retries/mismatch remain pending `DEC-TKP-04`/team approval.
+
+**Concurrency/restart limitation:** PostgreSQL makes the claim durable and serializes contenders on the unique key, but the in-process simulated gateway remains **non-durable across application restarts**. A claim stuck at `PENDING_PAYMENT` is not automatically retried or leased; explicit reconciliation and Saga compensation are TASK-TKP-12 work. No ticket issuance is performed by the claim service. The preexisting `tickets.purchase_id UNIQUE` is exercised by two concurrent attempted ticket writes in a database integration test; this does not mean TASK-TKP-10 atomic approved-payment issuance exists.
+
+**Run from repository root (Docker Desktop running):**
+
+```powershell
+mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=PurchaseOperationClaimIntegrationTest,SimulatedPaymentGatewayTest,TicketCatalogueIntegrationTest,TicketingApiContractTest,TicketingAuthorizationIntegrationTest,CoreIdentityClientHttpTest,TicketingJwtVerifierTest,TicketingRepositoryIntegrationTest,TicketingSchemaMigrationTest,TicketingPersistenceConfigurationTest" test
+```
+
+**Expected, NOT yet observed:** **81 selected tests** (12 new + 69 previously passed), zero failures/errors. The initial RED acceptance test is deliberately excluded. Do not mark TASK-TKP-09 passed until the user provides a Maven log; no success is claimed for live Core, deployed CI or complete purchase flow.
+
+
+## TASK-TKP-09 — Developer-verified selected Maven result (2026-11-21 01:19–01:20 UTC)
+
+The developer executed (from repository root) the previously documented `-Dtest=PurchaseOperationClaimIntegrationTest,SimulatedPaymentGatewayTest,TicketCatalogueIntegrationTest,TicketingApiContractTest,TicketingAuthorizationIntegrationTest,CoreIdentityClientHttpTest,TicketingJwtVerifierTest,TicketingRepositoryIntegrationTest,TicketingSchemaMigrationTest,TicketingPersistenceConfigurationTest` command. The full console log confirms `BUILD SUCCESS`, **81/81 selected tests**, `Failures: 0`, `Errors: 0`, `Skipped: 0`. The **12 new** tests in `PurchaseOperationClaimIntegrationTest` passed with PostgreSQL 16/Testcontainers; historical selected regression tests remained green. Duplicate-key SQL messages came from asserted negative tests. **No complete purchase REST acceptance test was included.**
+
+## TASK-TKP-10 — Approved payment and atomic issuance (prepared; Maven pending)
+
+**Code prepared:** `PurchaseWorkflowService`, `PurchaseIssuanceService`, `PurchaseProcessingResult` and `IssuedTicketResult` in `DEV/services/ticketing/src/main/java/com/metroisjustabus/ticketing/purchase/`. No Flyway migration, Core source, payment adapter or public REST endpoint changed.
+
+**Tests prepared:** `PurchaseIssuanceIntegrationTest` (**14 JUnit 5 tests**) uses real PostgreSQL 16/Testcontainers and a mocked payment *boundary only*. `PurchaseWorkflowSimulatorIntegrationTest` (**2 JUnit 5 tests**) uses the **real in-process simulated gateway** together with Spring Boot and PostgreSQL for approved purchase and replay. Covers approved one-/ten-journey tickets, pass not activated at purchase, completion/one ticket persisted atomically, replay and concurrent finalization, rejection/unknown/no ticket, gateway failure, bad payment operation ID, forced persistence rollback, and payment executed outside DB transaction. Scenario 7 has service/DB-level coverage; full Scenario 1 remains RED until purchase POST and owned ticket GET endpoints exist.
+
+**Run locally from repository root with Docker Desktop running:**
+
+```powershell
+mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=PurchaseWorkflowSimulatorIntegrationTest,PurchaseIssuanceIntegrationTest,PurchaseOperationClaimIntegrationTest,SimulatedPaymentGatewayTest,TicketCatalogueIntegrationTest,TicketingApiContractTest,TicketingAuthorizationIntegrationTest,CoreIdentityClientHttpTest,TicketingJwtVerifierTest,TicketingRepositoryIntegrationTest,TicketingSchemaMigrationTest,TicketingPersistenceConfigurationTest" test
+```
+
+**Expected, NOT observed:** **97 selected tests** (16 new + 81 previously developer-verified), zero failures/errors/skips. The test-first `TicketPurchaseAcceptanceTest` is excluded because its HTTP purchase and ticket list routes are still missing. Do not claim full-suite green, live Core–Ticketing auth, successful Saga compensation, or durability of the in-memory payment simulator across restarts.
+
+**Known remaining risks:** Rejected/unknown payments remain durably `PENDING_PAYMENT` pending TASK-TKP-12's state machine and reconciliation; approval followed by DB failure can leave paid-but-unissued external state until explicit compensation/recovery. Public HTTP retry semantics (`DEC-TKP-04`), the simulator deployment architecture (G2) and ticket-state encoding (G1) still require team review before the PR.
+
+
+## TASK-TKP-10 — Developer-verified selected Maven result (2026-11-21 01:33 UTC)
+
+The developer ran the documented selected TASK-TKP-10 command against Java 21, Spring Boot and real PostgreSQL 16/Testcontainers. The supplied full log confirms `BUILD SUCCESS` and **97/97 selected tests**, `Failures: 0`, `Errors: 0`, `Skipped: 0` (**16 TASK-TKP-10 new methods + 81 prior**). A PostgreSQL length violation (SQLState 22001) occurs in the **expected negative rollback test** and does not represent a failing test. The full REST acceptance test was excluded; 97/97 does **not** imply `mvn verify` or live Core/gateway integration passed.
+
+## TASK-TKP-11 — REST purchase endpoint (prepared 2026-11-21; verified locally after regression fix)
+
+**Scope:** `POST /api/v1/ticketing/purchases` production controller with Core-verified `TicketingPrincipal`, required opaque `Idempotency-Key`, `@Valid CreatePurchaseRequest` and a persisted price/currency DTO snapshot. Added typed `TicketTypeUnavailableException` and applied it in `PurchaseOperationService` for new invalid/unavailable catalogue items, avoiding a generic 500. Existing domain key-payload mismatch maps to 409. `201` newly completed, `200` completed replay, `202` pending/unknown, `409` different request with reused key, `404` unavailable type, `422` immediate definitive payment rejection; invalid body/header 400; security 401/403/503 as before. Explicit payment refusal currently leaves `PENDING_PAYMENT` durable state (TASK-TKP-12 missing); an unknown/exception is never converted into success. All replay/pending response codes remain provisional pending **DEC-TKP-04** team review. No schema migration, Nginx config, Core source or payment simulator implementation changed.
+
+**New tests prepared and subsequently executed locally:**
+
+- `TicketPurchaseEndpointIntegrationTest`: **19** JUnit methods; real Spring Boot MockMvc/security/JWT, real PostgreSQL 16/Testcontainers, mocked Core validation and payment boundary only; checks new 201, replay 200, same-key mismatch 409, passenger isolation, malformed/missing headers/body 400, unavailable type 404, rejection 422, unknown 202/no duplicate payment, gateway exception 500/no false completion, 401/403 auth denial before any payment/DB write, revoked 401, Core unavailable 503 and correlation propagation.
+- `TicketPurchaseHttpSimulatorIntegrationTest`: **1** JUnit method; same real MVC/JWT/PostgreSQL with actual in-process payment simulator, Core lookup stubbed; asserts first 201, identical replay 200, exactly one ticket in PostgreSQL.
+
+**Command from repository root with Docker Desktop:**
+
+```powershell
+mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=TicketPurchaseEndpointIntegrationTest,TicketPurchaseHttpSimulatorIntegrationTest,PurchaseWorkflowSimulatorIntegrationTest,PurchaseIssuanceIntegrationTest,PurchaseOperationClaimIntegrationTest,SimulatedPaymentGatewayTest,TicketCatalogueIntegrationTest,TicketingApiContractTest,TicketingAuthorizationIntegrationTest,CoreIdentityClientHttpTest,TicketingJwtVerifierTest,TicketingRepositoryIntegrationTest,TicketingSchemaMigrationTest,TicketingPersistenceConfigurationTest" test
+```
+
+**Expectation recorded before the developer run:** **117 selected tests** (20 new + 97 prior). The original test-first `TicketPurchaseAcceptanceTest` also verifies `GET /api/v1/ticketing/tickets`, not yet implemented until TASK-TKP-13, and was intentionally excluded. The observed failure, correction and successful rerun are recorded immediately below. Live Nginx/real Core integration, Saga compensation and in-memory simulator restart durability remain unverified; do not label the complete Scenario 1 GREEN or claim final PR readiness on selected tests alone.
+
+
+## TASK-TKP-11 — Developer execution, regression fix and verified result (2026-11-21)
+
+**First selected run (finished 01:43:03 UTC):** The developer ran the TASK-TKP-11 command above from the repository root, with Java 21, Spring Boot 3.3.5 and PostgreSQL 16.16 via Testcontainers 1.21.4. Maven reported **117 tests, 1 failure, 0 errors, 0 skipped; BUILD FAILURE**. All **20 new TASK-TKP-11 tests** passed (19 in `TicketPurchaseEndpointIntegrationTest`; 1 in `TicketPurchaseHttpSimulatorIntegrationTest`). The sole failure was the preexisting TASK-TKP-09 method `PurchaseOperationClaimIntegrationTest.unconfiguredOrUnavailableTicketType_CannotCreateNewClaim` (line 203): it expected `IllegalArgumentException`, but the TASK-TKP-11 domain improvement now throws `TicketTypeUnavailableException` for an unavailable ticket type. This was a stale test assertion, not a failed purchase or a database regression.
+
+**Correction applied:** Updated the **two** `assertThrows` expectations in the existing `PurchaseOperationClaimIntegrationTest.java` method to `TicketTypeUnavailableException`, preserving the TASK-TKP-11 production behavior and its `404` HTTP mapping. No production code change or migration was required for this regression fix.
+
+**Developer rerun (finished 01:46:11 UTC):** Repeated the exact selected command above. **`BUILD SUCCESS` — 117/117 tests, 0 failures, 0 errors, 0 skipped; total time 56.312 s.** The new HTTP tests were **19/19 + 1/1**, and all **97 prior selected tests**, including the corrected TASK-TKP-09 regression (12/12), passed. Spring Boot/JPA/Flyway V1 and real PostgreSQL 16.16 Testcontainers were exercised. Expected negative-test SQL messages (`23505` uniqueness violations and `22001` oversized field) appeared but did not fail tests. Spring's generated development security password and default `open-in-view` warnings remain configuration follow-ups before deployment.
+
+**Verification boundary / next gate:** The successful result is the **selected TASK-TKP-02–11 local test run**, not a current full `mvn verify`, not a rerun of `TicketPurchaseAcceptanceTest`, and not a deployed, real-Core login/logout/revocation test. The missing `GET /api/v1/ticketing/tickets` is planned for TASK-TKP-13; TASK-TKP-12 must still address rejection/timeout persistence and payment reconciliation/compensation. `DEC-TKP-04` HTTP replay/pending behavior and the internal simulator architecture remain provisional for team review before PR. No post-TKP-11 CI or push is claimed.
