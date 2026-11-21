@@ -4,7 +4,7 @@
 **Directory:** `.ai/sdd/specs/ticket-purchase/design.md`  
 **Branch:** `4-feat-ticket-purchase`  
 **SDLC Phase:** PL6 — Part 3: Preliminary Design  
-**Status:** Design baseline under provisional team review; persistence and security implementation locally tested through TASK-TKP-05 (2026-11-20). Purchase/payment/API and real Core integration remain incomplete.
+**Status:** Design baseline under provisional team review; infrastructure, persistence, security and DTO contracts locally verified through TASK-TKP-06 (48/48 selected tests, 2026-11-21). The TASK-TKP-07 read-only catalogue API is prepared, awaiting local verification; purchase/payment APIs and live Core integration remain incomplete.
 **Specification baseline:** [`requirements.md`](requirements.md), `REQ-TKP-01`–`REQ-TKP-12`, Acceptance Scenarios 1–11  
 
 **Source hierarchy:** The official *Automated Software Engineering Course Project 2026/2027* statement is authoritative (Technical Description and Communication/Integration, pp. 7–9). `REQ/REQUISITOS.md` is the team's refinement (`RF-018`–`RF-026`, relevant RNF and AS entries). `.ai/steering/{product,tech-stack,conventions,principles}.md` records adopted project conventions. **Proposed implementation details in this document are not new official requirements or approved team decisions.**
@@ -25,7 +25,7 @@ flowchart TD
     CTRL --> SVC["Purchase / Catalogue / Ticket Query Services"]
     SVC --> REPO["Spring Data JPA Repositories"]
     REPO --> DB[("PostgreSQL 16<br/>ticketing_db")]
-    SVC -->|"Approved / rejected / uncertain outcome; transport TBD"| SIM["PaymentGateway port + simulated adapter<br/>in-process or separate; not implemented"]
+    SVC -->|"Approved / rejected / uncertain outcome; transport TBD"| SIM["PaymentGateway port + in-process simulator<br/>provisional; Spring-managed; not durable"]
     CORE["Core: JWT issuer / user authority"] <-.->|"Signed JWT + GET /api/v1/auth/me for revocation"| CTRL
     SVC -.->|"Only if event required: Transactional Outbox"| OUT[("Local outbox")]
     OUT -.->|"Future publisher"| MQ["RabbitMQ"]
@@ -36,14 +36,14 @@ flowchart TD
 | **React SPA** | Show available ticket types/prices; submit a purchase; display payment/purchase status and the passenger's tickets. Use TanStack Query for server state and existing Zustand auth state. | Shared passenger web app; not a new separately deployed UI. **To implement.** |
 | **Nginx** | Route `/api/v1/ticketing/` to the Ticketing backend; propagate correlation identifiers and standard request headers. | This prefix exists in the examined repository (`listen 80` / HTTP in dev); HTTPS/TLS is a **production goal, not currently implemented**. The generic `/api/v1/{resource}` text in `conventions.md` needs a team-level clarification for service-prefixed routes. |
 | **Core Service** | Own users, roles and JWT issuance. | Core is **not** queried via `core_db` from Ticketing. Core `JwtTokenProvider.java` emits `sub` = user UUID, `role`, `exp` (24 h by default) and now `ver` (per-user token version); Core invalidates tokens at logout by incrementing the stored version. Compose supplies the same `JWT_SECRET` variable to both backends. A Ticketing validator that checks ONLY JWT signature/expiry would accept a revoked session. The implementation approach now aligns local JJWT verification with `GET /api/v1/auth/me` for the current `tokenVersion`, without querying `core_db`. `signWith(signingKey)` does **not** fix HS256; the verifier accepts the signed HMAC algorithms compatible with Core. **Local Ticketing security tests passed on 2026-11-20 (15 new tests within 33/33 selected), using a Core HTTP test double. Actual Core login/logout and deployed service-to-service verification remain pending.** |
-| **Ticketing Controller + DTOs** | Validate request body and headers, authenticate/authorize passenger, return the standard JSON error contract, avoid exposing persistence entities. | Java records + Jakarta Validation, `@RestControllerAdvice`; **to implement**. |
+| **Ticketing Controller + DTOs** | Validate request body and headers, authenticate/authorize passenger, return the standard JSON error contract, avoid exposing persistence entities. | Java records, reusable idempotency-header validation and `@RestControllerAdvice` **implemented and locally tested in TASK-TKP-06**; the read-only catalogue controller is prepared in TASK-TKP-07, while purchase/ticket business controllers remain **to implement**. |
 | **Ticketing purchase orchestration** | Ensure idempotency, call the configured simulated payment boundary, issue a ticket only on confirmed success, track pending/failure/recovery outcomes. | Purchase service, local transactions, Saga/reconciliation; **to implement**. |
 | **Catalogue/ticket query services** | Read configured types and list only tickets belonging to the authenticated passenger. | Staff catalogue modifications are another feature. |
 | **PostgreSQL `ticketing_db`** | Persist catalogue, purchases, issued tickets and recovery metadata. | Own logical DB in the existing shared PostgreSQL Docker container; Flyway-managed schema. |
-| **Simulated Payment Gateway** | Return configurable approved/rejected/timeout outcomes and expose enough operation identity for safe retry/reconciliation. | Required by `RF-021`/`AS-05`, but **no implementation was found in the updated ZIP**. It can be an in-process adapter behind a `PaymentGateway` Java port or a separate simulator if the team chooses; **no pre-existing HTTP contract is assumed**. |
+| **Simulated Payment Gateway** | Return controlled approved/rejected/ambiguous outcomes and expose operation lookup and technical reversal for subsequent orchestration. | `PaymentGateway` port and provisional Spring in-process adapter prepared in TASK-TKP-08; configurable mode/latency. Registry is **in-memory**, not restart-safe; architecture and a durable Saga/reconciliation strategy are pending review. No external HTTP contract exists. |
 | **RabbitMQ / Outbox** | Publish reliable domain events **if** another component has a documented need to consume purchase events. | Team's cross-service pattern is outbox + RabbitMQ, but **no new `purchase.*` event is justified merely by this feature**. This is a conditional integration point, not a new required component. |
 
-**Current implementation checkpoint (2026-11-20):** Ticketing now contains the Flyway `V1__create_ticketing_purchase_tables.sql` migration, JPA entities (`TicketType`, `Purchase`, `Ticket`, `TicketState`), three repositories, security classes, datasource/test setup and health endpoint. The migration and repositories passed their selected PostgreSQL/Testcontainers tests, and 15 new security tests passed in the 33-test run. **Still unimplemented:** purchase/payment orchestration, simulated-payment adapter, ticket purchase/list/catalogue REST controllers and the React checkout. The original diagrams/DTOs below describe these remaining targets; they are not evidence that the endpoints exist.
+**Current implementation checkpoint (2026-11-21):** Ticketing contains Flyway V1, three JPA entities/repositories, Core-backed JWT security, validated DTOs, error handling, datasource and the health endpoint. **TASK-TKP-06 selected local tests passed (48/48 total, including 15 DTO/error tests).** **TASK-TKP-07 locally verified:** read-only `GET /api/v1/ticketing/ticket-types` controller/service with synthetic fixtures (54/54 selected tests PASS on 2026-11-21). **TASK-TKP-08 prepared, NOT yet Maven-verified:** in-process `PaymentGateway` simulator with test-controlled modes and optional latency; it is process-local and deliberately not a complete Saga. **Still unimplemented:** purchase/payment orchestration, purchase/My Tickets REST controllers and the React checkout. Neither a full successful purchase nor live Core/Ticketing integration has been verified.
 
 ---
 
@@ -120,13 +120,15 @@ Feature-based packages under `DEV/services/ticketing/src/main/java/com/metroisju
 catalogue/
   TicketType.java                  # implemented JPA entity
   TicketTypeRepository.java       # implemented
-  api/TicketTypeController.java    # planned
+  TicketCatalogueService.java      # implemented read-only service (TASK-TKP-07)
+  api/TicketCatalogueController.java # implemented GET endpoint (TASK-TKP-07)
+  api/dto/TicketTypeResponse.java     # implemented DTO (TASK-TKP-06)
 purchase/
   Purchase.java                    # implemented JPA entity
   PurchaseRepository.java          # implemented
   api/PurchaseController.java      # planned
-  api/dto/CreatePurchaseRequest.java # planned
-  api/dto/PurchaseResponse.java    # planned
+  api/dto/CreatePurchaseRequest.java # implemented contract (TASK-TKP-06)
+  api/dto/PurchaseResponse.java    # implemented contract (TASK-TKP-06)
   application/PurchaseService.java # planned
   payment/PaymentGateway.java      # planned port; implementation boundary needs team decision
   payment/SimulatedPaymentAdapter.java # planned; in-process/remote undecided
@@ -135,6 +137,7 @@ ticket/
   TicketState.java                 # implemented enum, RF-025 values provisional
   TicketRepository.java            # implemented
   api/TicketController.java        # planned
+  api/dto/TicketSummaryResponse.java # implemented DTO (TASK-TKP-06)
 security/
   TicketingJwtVerifier.java        # implemented
   CoreIdentityClient.java          # implemented
@@ -145,33 +148,20 @@ security/
 
 **Domain distinction:** `PurchaseStatus` represents the **payment/purchase operation** (internal proposed states such as `PENDING_PAYMENT`, `PAYMENT_CONFIRMED`, `COMPLETED`, `REJECTED`, `RECOVERY_REQUIRED`, `COMPENSATED`). `TicketState` represents the **five ticket states from `RF-025`/`AS-08`**: `COMPRADO`, `ATIVO`, `ESGOTADO`, `EXPIRADO`, `CANCELADO`; `tech-stack.md` names the corresponding states `BOUGHT`, `ACTIVE`, `DEPLETED`, `EXPIRED`, `CANCELLED`. **These are alternative labels, not additional states.** Keep the RF-025 values in this draft pending agreement on one canonical DB/API encoding or a documented Java mapping. Purchase statuses and ticket states are **not interchangeable**. Internal purchase statuses are an unapproved proposal; finalize transitions in review before implementation.
 
-### 2.3 Data Transfer Objects (provisional contracts)
+### 2.3 Data Transfer Objects (provisional contracts; code prepared in TASK-TKP-06)
 
-```java
-// Conceptual DTOs: names and fields require confirmation; not existing code.
-public record CreatePurchaseRequest(UUID ticketTypeId) {}
+The following Java **records now exist** (not endpoints) in the Ticketing service:
 
-public record PurchaseResponse(
-    UUID purchaseId,
-    String purchaseStatus,
-    UUID ticketId,           // null while pending / on a failure
-    String ticketState,      // null before issuance
-    String amount,           // decimal string or numeric contract: decide
-    String currency
-) {}
+- `purchase/api/dto/CreatePurchaseRequest.java`: `@NotNull UUID ticketTypeId` (one ticket type per purchase request, provisional `DEC-TKP-01`). **No `passengerId`, amount, price or payment data are accepted as trusted purchase input.**
+- `purchase/api/dto/PurchaseResponse.java`: `UUID purchaseId`, `String purchaseStatus`, nullable `UUID ticketId`, nullable `String ticketState`, `String amount`, `String currency`. Current illustrative success fields are **provisional (`DEC-TKP-03`)**; no replay/pending status or outcome is frozen (`DEC-TKP-04`). Amount uses a decimal **string** to preserve the price representation shown in the draft example.
+- `ticket/api/dto/TicketSummaryResponse.java`: `UUID ticketId`, `UUID ticketTypeId`, `String ticketTypeName`, `String state`, nullable `Integer remainingJourneys`, nullable `Instant firstValidatedAt`, nullable `Instant expiresAt`; maps from `Ticket` without exposing `passengerId` or the JPA entity.
+- `catalogue/api/dto/TicketTypeResponse.java`: `UUID id`, `String code`, `String name`, `String price`, `String currency`, nullable `Integer journeyLimit`, `String validityPolicy`; maps persisted `TicketType.priceAmount` using `BigDecimal.toPlainString()` rather than inventing fares. **`validityPolicy`** reflects the actual `ticket_types.validity_policy` column (`PER_JOURNEY` versus `FIRST_ACCEPTED_VALIDATION`) and avoids the ambiguous draft label `validityStartsAt` for journey-limited tickets; confirm the public field names with the team before PR.
 
-public record TicketSummaryResponse(
-    UUID ticketId,
-    UUID ticketTypeId,
-    String ticketTypeName,
-    String state,
-    Integer remainingJourneys,
-    java.time.Instant firstValidatedAt,
-    java.time.Instant expiresAt
-) {}
-```
+The reusable `purchase/api/IdempotencyKeyValidator.java` rejects null/blank or longer-than-255-character values without silently normalizing the **opaque** key. **The eventual `@RequestHeader("Idempotency-Key")` must be required on the production purchase controller** (`TASK-TKP-11`); TASK-TKP-06's focused tests use a *test-only* controller to demonstrate validation and do not claim that the real route exists.
 
-DTOs never accept `passengerId` as an ownership field in the purchase request. The backend derives it from a **verified** JWT/security principal. Implement Bean Validation for required fields and Zod validation of API payloads in React per `conventions.md`.
+`api/ApiErrorResponse.java`, `api/TicketingApiException.java` and `api/TicketingExceptionHandler.java` implement the project error envelope `{ "error": { "code": "...", "message": "..." } }`. Jakarta validation and malformed requests use `400`, explicitly raised not-found/conflict/business errors use `404`/`409`/`422`, and unexpected errors have an opaque `500` response. The JWT filter from TASK-TKP-05 continues to handle `401`/`403`/`503` using the **same envelope**. The 15 new DTO/error contract tests passed locally in a selected run of 48 tests on 2026-11-21. The real purchase API remains unimplemented.
+
+These are **not new requirements imposed by the course**. The API fields/path are a provisional feature-level contract. The replay and pending-response semantics (`DEC-TKP-04`) and simulated-payment decision are still subject to team agreement.
 
 ---
 
@@ -182,7 +172,7 @@ DTOs never accept `passengerId` as an ownership field in the purchase request. T
 ### Route: `GET /api/v1/ticketing/ticket-types` — catalogue read
 
 - **Purpose:** Provide the four staff-configured ticket categories and their current prices/conditions (`REQ-TKP-01`, Scenario 8).
-- **Request:** No body. Whether catalogue browsing is public or authenticated is a team decision; **purchase and personal ticket browsing require authentication regardless**.
+- **Request:** No body. The current Ticketing security configuration already permits anonymous GET on this route, which the TASK-TKP-07 controller preserves. **The team must still confirm public-versus-authenticated catalogue browsing before PR**; purchase and personal ticket browsing always require authentication. The route is read-only and returns only available, stored types, ordered by code; zero available records return `[]`. No official prices or production bootstrap records are generated by this task.
 - **Proposed response `200 OK`:**
 
 ```json
@@ -193,7 +183,7 @@ DTOs never accept `passengerId` as an ownership field in the purchase request. T
     "name": "Daily pass (24 hours)",
     "price": "4.00",
     "currency": "EUR",
-    "validityStartsAt": "FIRST_ACCEPTED_VALIDATION"
+    "validityPolicy": "FIRST_ACCEPTED_VALIDATION"
   }
 ]
 ```
@@ -326,7 +316,7 @@ sequenceDiagram
 | **Idempotency response (`DEC-TKP-04`)** | **Proposed:** replay original outcome on same key+payload; reject changed payload, and do not repeat payment. | Strongly enforces RF-022, RNF-007. Final HTTP status, retention and key scope **remain open**. |
 | **Uniqueness and concurrency** | **Proposed:** `UNIQUE(passenger_id,idempotency_key)`; fingerprint payload; stable payment operation ID; atomic finalization. | Guarantees uniqueness at DB boundary, not just a frontend check. Avoid holding DB locks across network calls. |
 | **Price/history** | **Proposed:** snapshot price and currency in each purchase. | Preserves historical purchase semantics after staff catalogue changes; not a billing requirement. |
-| **Payment boundary** | **Existing requirement; implementation absent:** simulator with configurable failure; propose a `PaymentGateway` Java port and a team-selected in-process adapter unless a separate component is justified. | Confirm approve/reject/timeout, stable operation identity and compensation/reconciliation capabilities before integrated failure claims. No external HTTP service is prescribed; no real provider. |
+| **Payment boundary** | **Provisional implementation prepared in TASK-TKP-08:** replaceable `PaymentGateway` Java port + in-process Spring simulator, configured APPROVE/REJECT/TIMEOUT_BEFORE_PROCESSING/TIMEOUT_AFTER_APPROVAL with optional latency. This is not proof of durability or cross-service integration. | Confirm approve/reject/timeout, stable operation identity and compensation/reconciliation capabilities before integrated failure claims. No external HTTP service is prescribed; no real provider. |
 | **Saga / recovery** | **Existing team requirement; proposed mechanics:** persist pending operation, handle confirmed/unknown outcomes, recover or compensate. | Replaces 2PC; details are contingent on payment simulator support. |
 | **Events and outbox** | **Conditional:** outbox only for a documented producer/consumer event contract. | Team mandates outbox for cross-service events but this feature does not establish a consumer. Avoid overengineering. |
 | **Ticket validity** | **Existing:** pass validity begins on first accepted validation; purchase cannot activate it. | Exact single/10-journey expiry and monthly-period semantics belong to catalogue/validation decisions. |
@@ -393,3 +383,9 @@ This design document does not itself constitute test evidence. **Actual PL7 loca
 4. Choose/implement the payment simulator (none found in the snapshot) behind the `PaymentGateway` port, in-process or separately deployed as agreed; test approval/rejection/timeout and define reconciliation/compensation before Scenario 5. A missing external HTTP endpoint is not itself a blocker.
 5. Review the proposed persistence fields, internal purchase statuses, catalogue price snapshot and future validity ownership.
 6. Map each design element to a concrete task in `tasks.md`, then document at least two **real** review findings and their dispositions in `review.md` as required by PL6.
+
+### TASK-TKP-08 implementation checkpoint (2026-11-21; tests pending)
+
+The team-defined `RF-021` requires an injectable simulated gateway, while the official statement permits teams to decide how to divide components, provided the overall system remains distributed. The feature author **provisionally** chose an in-process Java adapter behind `PaymentGateway` to avoid inventing an HTTP contract; `tech-stack.md` and the production Compose override still reference a possible external simulator, so this architecture is not treated as approved before PR.
+
+`SimulatedPaymentGateway` stores simulator operations in a process-local concurrent map, keyed by stable operation UUID. The same operation ID cannot change amount/currency, concurrent duplicate calls do not create a second simulated effect, unknown results are never implicitly approved, and `lookup` supports explicit reconciliation after timeout-after-approval. `reverse` offers an idempotent **technical** reversal primitive; this does **not** implement the Saga or persistent compensation guarantee. No real payment provider, client-controlled approval or payment API endpoint was added. The configured test adapter is covered by 15 prepared tests; only the previous 54 selected tests have actually been observed passing.

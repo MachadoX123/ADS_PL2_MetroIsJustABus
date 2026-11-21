@@ -2,8 +2,8 @@
 
 **Branch:** `4-feat-ticket-purchase`
 **Phase:** PL7
-**Status:** `TASK-TKP-01` **behavioral RED observed** (1 test: expected 201, received 404); `TASK-TKP-02` **passed locally** and its earlier Ticketing GitHub Actions job was green; `TASK-TKP-03` **passed locally** (10/10 selected tests); `TASK-TKP-04` **passed locally** (18/18 selected tests after the `CHAR(3)` mapping correction); `TASK-TKP-05` **passed locally** (33/33 selected tests, including 15 new security tests). All current evidence dated 2026-11-15/20. Full purchase Scenario 1, real Core login/logout→Ticketing, deployed Compose runtime and CI after the current uncommitted changes remain unverified.
-**Scope:** Records actual `TASK-TKP-01` initial RED, `TASK-TKP-02/03/04/05` selected local test results and historical failures/fixes. The selected runs overlap; **33 is the latest selected total, not 33 + 18 + 10 distinct tests**. No successful ticket purchase, end-to-end payment behavior or live Core revocation test is claimed.
+**Status:** `TASK-TKP-01` **behavioral RED observed** (1 test: expected 201, received 404 before the Core test-stub adjustment); `TASK-TKP-02/03/04/05/06` passed their earlier selected local checks (4/10/18/33/48, overlapping runs); `TASK-TKP-07` **passed locally** on 2026-11-21 (54/54 selected, including 6 catalogue tests); `TASK-TKP-08` simulated gateway + 15 focused tests are **prepared, Maven not yet executed**. The latest observed passed runs are dated 2026-11-15/20/21; full purchase Scenario 1, real Core login/logout→Ticketing, deployed Compose runtime and CI after the current local feature commit remains unverified.
+**Scope:** Records actual `TASK-TKP-01` initial RED and `TASK-TKP-02/03/04/05/06/07` selected local test results and historical failures/fixes. The selected runs overlap; **54 is the latest developer-verified selected total**, not the sum of successive runs. No successful ticket purchase, end-to-end payment behavior or live Core revocation test is claimed.
 
 ## Scope and traceability
 
@@ -187,3 +187,53 @@ mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=TicketingAuthorizationIntegrati
 ```
 
 **Observed local run (developer Windows 11, 2026-11-20 18:12 UTC):** `BUILD SUCCESS`; **33 tests passed, 0 failures, 0 errors, 0 skipped**, total **41.105 s**. Breakdown: `CoreIdentityClientHttpTest` **3/3**, `TicketingAuthorizationIntegrationTest` **10/10**, `TicketingJwtVerifierTest` **2/2**, `TicketingPersistenceConfigurationTest` **3/3**, `TicketingRepositoryIntegrationTest` **8/8**, and `TicketingSchemaMigrationTest` **7/7**. Docker Desktop/Testcontainers started PostgreSQL 16.16, Flyway applied V1 and Hibernate validated the JPA schema. Source: developer-provided Maven log. **These tests used a Core HTTP test double rather than a real running Core.** The standalone purchase acceptance test was deliberately excluded and **has not been rerun since the TASK-TKP-05 Core-authentication test adjustment**. Its last observed run was RED (404 vs 201, before that adjustment); it is expected to remain RED until the purchase controller exists. No green `mvn verify` with the new feature has been observed. Before integrated sign-off, run real Core login → Ticketing protected request → Core logout → same JWT rejected with `401`, plus forced Core outage → `503`; do not log JWTs or credentials.
+
+
+## TASK-TKP-06 — DTOs, request/header validation and standardized errors (locally verified 2026-11-21)
+
+**Scope:** Contract-level Java records for catalogue/purchase/ticket responses; `@NotNull` purchase type UUID; reusable `Idempotency-Key` header validation (non-blank, <=255 characters, no normalization); `@RestControllerAdvice`/exception types preserving `{ "error": { "code": "...", "message": "..." } }`. No production purchase/catalogue/ticket REST controller was added, and no payment behavior is claimed.
+
+**Test file:** `DEV/services/ticketing/src/test/java/com/metroisjustabus/ticketing/TicketingApiContractTest.java` (**15 prepared JUnit tests**). Uses standalone MockMvc with a **test-only** contract controller and Jakarta validator. It checks valid/invalid purchase JSON, required/malformed/oversized idempotency header, DTO serialization and absence of sensitive properties, and generic `404`, `409`, `422`, `500` error mapping. It does not exercise Spring Security or PostgreSQL; these already have separate TASK-TKP-03/04/05 tests.
+
+**Requested local command (from repository root):**
+
+```powershell
+mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=TicketingApiContractTest,TicketingAuthorizationIntegrationTest,TicketingJwtVerifierTest,CoreIdentityClientHttpTest,TicketingRepositoryIntegrationTest,TicketingSchemaMigrationTest,TicketingPersistenceConfigurationTest" test
+```
+
+**Observed execution (developer, 2026-11-21 00:31 UTC):** `BUILD SUCCESS`, **48/48 selected tests**, 0 failures, errors or skips, 41.263 s. Breakdown: `TicketingApiContractTest` 15, and 33 prior security/persistence/regression tests. Source: full Maven log provided by the developer. This **excludes** the `TicketPurchaseAcceptanceTest` still in the test-first RED phase and is not a green `mvn verify`.
+
+**Limitations and decisions:** The test-only purchase endpoint is not a real purchase API; Scenario 1 remains RED until TASK-TKP-09–13 deliver issuance and retrieval. `DEC-TKP-01/02/03` remain provisional; `DEC-TKP-04` (idempotency replay/pending HTTP semantics) remains open for the team before TASK-TKP-09. The catalogue API field name `validityPolicy` is proposed and must be confirmed before the PR.
+
+
+---
+
+## TASK-TKP-07 — Read-only catalogue API (locally verified 2026-11-21)
+
+**Production source:** `catalogue/TicketCatalogueService.java` + `catalogue/api/TicketCatalogueController.java` under the Ticketing service; the endpoint is `GET /api/v1/ticketing/ticket-types`. It reads `TicketTypeRepository.findByAvailableTrueOrderByCodeAsc()` and maps each persisted item to the existing DTO. No staff catalogue management, payment behavior, seed prices or writes were implemented. Current security configuration allows anonymous reads and rejects anonymous writes; catalogue visibility must be reviewed with the team before PR.
+
+**Test class:** `DEV/services/ticketing/src/test/java/com/metroisjustabus/ticketing/TicketCatalogueIntegrationTest.java` (**6 test methods**), using real PostgreSQL 16 via Testcontainers, Spring MockMvc and the **test-only** `db/fixtures/ticket_types.sql` data. Assertions cover four configured types, configured prices/validity/limits/order, unavailable filtering, a changed stored price, an empty catalogue, no changes to persisted rows on GET and rejection of anonymous writes. Source code inspection is **not** evidence of a successful database or HTTP test run.
+
+**Run from repository root, Docker Desktop running:**
+
+```powershell
+mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=TicketCatalogueIntegrationTest,TicketingApiContractTest,TicketingAuthorizationIntegrationTest,CoreIdentityClientHttpTest,TicketingJwtVerifierTest,TicketingRepositoryIntegrationTest,TicketingSchemaMigrationTest,TicketingPersistenceConfigurationTest" test
+```
+
+**Observed from developer-provided Maven log (2026-11-21 00:39 UTC):** `BUILD SUCCESS`, **54/54 selected tests PASS** (6 new catalogue + 48 previous), 0 failures/errors/skips; 42.656 s. The log confirms Spring Boot 3.3.5, Java 21, PostgreSQL 16.16/Testcontainers and successful Flyway V1. This selected run excludes the still-RED purchase acceptance test; it is not evidence that `mvn verify` or deployed integration is green. Purchase Scenario 1 is still deliberately excluded; a full successful purchase, real Core login/logout integration, production catalogue configuration and a green GitHub Actions CI are not claimed.
+
+---
+
+## TASK-TKP-08 — In-process simulated payment gateway (prepared 2026-11-21; Maven pending)
+
+**Source:** `purchase/payment/PaymentGateway.java` (replaceable port); `PaymentRequest`, `PaymentResult`, `PaymentOutcome`, `PaymentState`, `PaymentStatus`, `PaymentReversalOutcome`, `SimulatorMode`; Spring-managed `SimulatedPaymentGateway` implementation. `application.properties` exposes the server-side variables `PAYMENT_SIMULATOR_MODE` (default `APPROVE`) and `PAYMENT_SIMULATOR_LATENCY_MS` (default `0`, bounded to 0–30000). No HTTP endpoint or production banking integration is introduced.
+
+**Semantics:** operation ID is a stable UUID; each ID is associated with one amount/currency and cannot be replayed with a different price. `APPROVE` returns confirmed approval; `REJECT` definite rejection; `TIMEOUT_BEFORE_PROCESSING` returns unknown and remains unresolved; `TIMEOUT_AFTER_APPROVAL` returns unknown but simulator `lookup` shows approved (for explicit reconciliation). Reusing an operation ID has no second effect, including concurrent calls. Technical reversal changes approved to reversed and is idempotent; a reversed operation cannot be reapproved via a retry. Server configuration, never a client HTTP header, chooses fault injection.
+
+**Tests prepared, NOT yet run:** `SimulatedPaymentGatewayTest` (**15 methods**) checks approval/rejection/ambiguous timeout, lookup, duplicate IDs (same vs changed payload), concurrent callers, reversal, invalid requests, and Spring configuration binding. Suggested command from repository root (Docker Desktop running, existing RED acceptance test excluded):
+
+```powershell
+mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=SimulatedPaymentGatewayTest,TicketCatalogueIntegrationTest,TicketingApiContractTest,TicketingAuthorizationIntegrationTest,CoreIdentityClientHttpTest,TicketingJwtVerifierTest,TicketingRepositoryIntegrationTest,TicketingSchemaMigrationTest,TicketingPersistenceConfigurationTest" test
+```
+
+**Expected, NOT observed:** **69 selected tests** (15 new + 54 previously passed), 0 failures/errors; wait for real Maven log before marking successful. The simulated operation ledger is **process-local and not durable over restart**. Restart-safe payments, full Saga/recovery, live Core-to-Ticketing integration and approved-payment ticket issuance remain unverified. The in-process adapter is a provisional implementation pending team architecture review before PR; it does not make the entire payment flow complete.
