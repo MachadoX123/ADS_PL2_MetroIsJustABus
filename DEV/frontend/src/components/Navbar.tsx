@@ -31,6 +31,9 @@ export function Navbar() {
             <Link to="/lines" className="hover:text-gray-900">
               Timetables &amp; Lines
             </Link>
+            <Link to="/stops" className="hover:text-gray-900">
+              Fake Metro Stops
+            </Link>
             {isAuthenticated && (
               <Link to="/dashboard" className="hover:text-gray-900">
                 Dashboard
@@ -45,7 +48,6 @@ export function Navbar() {
               <span className="text-sm text-gray-700" data-testid="user-greeting">
                 Signed in as <strong className="font-semibold">{user.name || user.email}</strong>
               </span>
-              {/* Role badge displayed strictly for staff users (RF-017, RNF-012, TASK-AUTH-15) */}
               {user.role === 'staff' && (
                 <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 capitalize" data-testid="user-role-badge">
                   {user.role}
