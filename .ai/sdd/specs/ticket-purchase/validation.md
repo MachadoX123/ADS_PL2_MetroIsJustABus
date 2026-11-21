@@ -2,9 +2,9 @@
 
 **Branch:** `4-feat-ticket-purchase`
 **Phase:** PL7
-**Latest observed verification (2026-11-21):** Backend TASK-TKP-02–13: **152/152 selected Maven tests PASS**, zero failures/errors/skips, `BUILD SUCCESS` (confirmed 12:47:09 UTC; Java 21, PostgreSQL 16/Testcontainers, Flyway V1+V2). Frontend TASK-TKP-14: **54/54 Vitest tests PASS across 11 files** (51 pre-wording-correction tests + 3 presentation regression tests); **`npm.cmd run build` PASS** and **`npm.cmd run lint` PASS** in the earlier pre-wording-correction local run. The post-correction browser screenshot confirms the updated label is displayed; latest local build/lint rerun results have not been separately supplied. All frontend results are from the developer's local Windows 11 PowerShell execution. Details and environment workaround are recorded below.
-**Full-stack browser happy path (developer-observed, 2026-11-21): PASS.** Docker Compose: eight services healthy; Ticketing health returned `{status: ok, service: ticketing}`; initially empty catalogue was correctly rendered, followed by a locally seeded *demo-only* ticket type; an actual passenger session was established via Core, the frontend completed a simulated-payment purchase, and My Tickets displayed the issued ticket. PostgreSQL query verified matching ticket UUID, `state=COMPRADO`, `remaining_journeys=1`, and purchase `status=COMPLETED`. **Additional developer confirmation:** the issued ticket remained visible in My Tickets after signing out and signing back in to the same passenger account. **Remaining:** persistence after an application/container restart, timeout/compensation/reconciliation live cases, and full Maven `verify`/CI remain unverified. A demo-only ticket type and test passenger were used; no official fares or real monetary charges are implied.
-**Scope:** Chronological evidence of earlier runs and corrections. Earlier 'pending' labels in historical sections are preserved as history. Backend selected tests mock the Core identity boundary; a live Core+Nginx+Compose **happy path** was later observed separately. Full `mvn verify`, CI, comprehensive E2E failure paths, simulator restart-safe reconciliation and real Notifications-down behavior remain unverified.
+**Latest observed verification (2026-11-21):** Full local `mvn -f DEV/services/ticketing/pom.xml -B verify`: **153 tests, zero failures/errors/skips, BUILD SUCCESS**, 01:09 min, finished 15:57:54 UTC (Java 21.0.9/PostgreSQL 16.16/Testcontainers/Flyway V1+V2). Historical frontend Vitest **54/54 PASS**; final post-wording TypeScript/Vite build **PASS** (127 modules, 3.11s) and ESLint **PASS** (no diagnostics). Developer Windows PowerShell evidence, not agent-run or CI-run results.
+**Full-stack local verification (2026-11-21): PASS.** Default Playwright suite **4 passed / 1 intentionally skipped / 0 failed (6.5s)**; separate Notifications-down case **1 passed / 0 skipped / 0 failed (4.9s)** and Notifications subsequently restored healthy. Ticketing application restart retained the same committed ticket and purchase with COMPRADO/COMPLETED and one ticket per purchase; authenticated My Tickets reread observed. Tests used real Nginx/Core/Ticketing/PostgreSQL and the configured in-process payment simulator with local demo fare data. The payment itself is simulated as required.
+**Scope:** Chronological local evidence with the final scenario matrix below as current status. Earlier prepared/pending entries remain historical and are superseded by later observations. Java integration tests use real PostgreSQL with a controlled/mocked Core boundary; separate Playwright checks exercise real Core. The local TKP-15 validation checkpoint is complete with disclosed coverage limits. Actual CI/CD (TKP-16), team design approvals and simulator restart-safe reconciliation of uncertain payments are not approved or proven by this checkpoint.
 
 ## Scope and traceability
 
@@ -532,3 +532,178 @@ The passing suite included `src/features/ticketing/__tests__/presentation.test.t
 **Current verified evidence (cumulative, not unique tests):** 152/152 selected Ticketing Maven tests PASS; 54/54 frontend Vitest tests PASS; local frontend TypeScript/Vite build and ESLint PASS **before** the final policy-label wording fix; updated catalogue wording observed running in Docker; live browser purchase/issuance/My Tickets and PostgreSQL persistence PASS; logout/login ticket retrieval PASS. The final policy-label fix has not been followed by separately supplied local build/lint terminal outputs.
 
 **Still to validate before broad PL7/PR claims:** Full `mvn verify`/CI, cross-service failure/timeout/compensation, concurrent live retries, recovery after application restart and the simulator's lost in-memory payment-operation map, Notifications-down scenario, and final team approval of `DEC-TKP-01` through `DEC-TKP-04`. The test fare and test account are local-only; neither is shipped to Git or other developers through a merge.
+
+---
+
+## TASK-TKP-15 — Full-stack scenario validation: test harness prepared (2026-11-21)
+
+**Scope and evidence policy.** This is a new **validation-only** increment after the fourth local commit (`482bdbf`, TKP-12–14). It adds `DEV/frontend/e2e/ticket-purchase.spec.ts` to the existing, team-owned Playwright setup; it does not change application/DB/Compose/CI files or introduce demo fares. The source was checked for TypeScript syntax errors (0 diagnostics) in the patch-generation environment, **not** run against Docker or Playwright there. All outcomes below must remain **Not run** for this new suite until actual user logs are supplied. The earlier 152/152 selected Java and 54/54 Vitest results, browser purchase, PostgreSQL query and logout/login observation are preserved as historical evidence, not silently rerun.
+
+**Test-first context:** TKP-01 previously recorded an actual behavioral RED (404 rather than 201) and later GREEN. TKP-15 extends acceptance/system regression coverage after the implementation exists; no fabricated new RED run is claimed. Regressions discovered by the new tests must be recorded with the actual failures before changing production code.
+
+### Test environment and execution commands
+
+Prerequisites: Docker Desktop running; `docker compose ps` with healthy Core, Ticketing, PostgreSQL, Nginx, Frontend; Ticketing's `PAYMENT_SIMULATOR_MODE` defaults to `APPROVE`; at least **one available configured ticket type in the local development `ticketing_db`**. `DEMO_SINGLE_1` used in the historical browser test was inserted **manually into that developer's local DB**, not included in source or Flyway. This suite creates fresh fictitious `@example.com` test accounts, purchase operations and issued tickets; **do not run against production/shared data**. Tests use the existing Playwright Chromium project and `BASE_URL` (`http://localhost` by default), through the real Nginx/Core/Ticketing/PostgreSQL services. Backend Testcontainers tests do not require this local fixture.
+
+From repository root:
+
+```powershell
+# Observe actual Compose service health first:
+docker compose ps
+cd DEV/frontend
+$env:NODE_OPTIONS = '--no-experimental-webstorage'  # optional Node 26 safeguard
+# One-time local browser installation, only if Playwright reports it missing:
+# npx.cmd playwright install chromium
+npm.cmd run test:e2e -- e2e/ticket-purchase.spec.ts --project=chromium --reporter=list
+```
+
+If a non-demo approved catalogue row is desired, set `$env:TKP_E2E_TICKET_TYPE_CODE = 'CODE_FROM_YOUR_LOCAL_CATALOGUE'` before the command. Without it, the test selects the first available type returned by the API. The test **fails explicitly** (rather than inventing a fare or reporting a misleading PASS) if the catalogue is empty. The new browser suite contains five named tests (four default + one opt-in service outage). Neither the selected Java count (152) nor the Vitest count (54) includes these Playwright cases. Results, HTML/JUnit reports and screenshots belong to local test artefacts, not to the Git commit.
+
+### Scenario traceability at harness preparation (historical; superseded by final matrix below)
+
+| Gherkin | Relevant executable method(s) / check | Evidence boundary and TASK-TKP-15 next action |
+|---|---|---|
+| **1** Success | Java `TicketPurchaseAcceptanceTest.purchase_AuthenticatedPassengerApprovedPayment_IssuesOnePersistedTicket`; new Playwright `purchase_AuthenticatedPassengerUi_IssuesOneTicketAndRetainsItAfterNewLogin` | **Observed** Java selected suite and full-stack manual browser/SQL happy path (TKP-14); new automated Playwright case **Not run** |
+| **2** Unauthenticated denied | Java `TicketPurchaseEndpointIntegrationTest.anonymousPost_Returns401BeforeGatewayOrWrites`; Playwright `purchase_AnonymousRequest_IsDeniedByRealTicketingSecurity` | Java in prior selected suite; live automated 401 **Not run** |
+| **3** Rejection | Java `TicketPurchaseEndpointIntegrationTest.paymentRejected_Returns422AndNoTicket`; `PurchaseRecoveryIntegrationTest.payment_ExplicitRejection_PersistsTerminalWithoutTicket` | Java/Testcontainers exercised with test payment adapter; **no separate Docker REJECT-mode observation** |
+| **4** Idempotent retry / concurrency | Java `PurchaseOperationClaimIntegrationTest.concurrentExactRetries_OnlyOneClaimWinsAndAllSharePaymentIdentity`, `TicketPurchaseHttpSimulatorIntegrationTest.realSimulator_HttpPurchaseAndReplay_Return201Then200AndOneTicket`; Playwright `purchase_SameKeyReplayAndConcurrentRequests_ProduceAtMostOneTicketPerOperation` | Prior Java suite passed; live sequential/concurrent HTTP check **Not run** |
+| **5** Compensation | Java `PurchaseRecoveryIntegrationTest.saga_IssuanceRejectedReference_ReversalConfirmedNoTicket`, `saga_FailedReversal_KeepsPendingUntilVerifiedThenCompensates` | Java/PostgreSQL test coverage exists; **no live failure-injected Docker proof**; in-memory simulator gate G2 still provisional |
+| **6** Ownership | Java `PassengerTicketsIntegrationTest.twoPassengers_EachSeesOnlyOwnedTickets`; Playwright `tickets_TwoRealPassengers_OnlySeeOwnPurchasedTickets` | Prior Java suite passed; live 2-account test **Not run** |
+| **7** Unactivated pass | Java `PurchaseIssuanceIntegrationTest.purchase_DailyPass_DoesNotStartValidityOnIssuance`; `PassengerTicketsIntegrationTest.newTimePass_LeavesActivationExpiryAndJourneyCountNull` | Prior Java suite passed; live 24-hour pass requires staff-configured pass fixture, **Not run** |
+| **8** Four types | Java `TicketCatalogueIntegrationTest.catalogue_FourConfiguredTypes_ReturnsOrderedPricesAndConditions` and read-only tests | Java uses four **test-only** fares; live developer catalogue contained only a local demo single fare; not proof of four live types |
+| **9** Notifications unavailable | Playwright opt-in `purchase_NotificationsUnavailable_DoesNotBlockCompletedPurchase` | **Not run**; must explicitly stop Notifications only in isolated Compose, run the tagged case, then restore Notifications |
+| **10** Unknown timeout | Java `PurchaseRecoveryIntegrationTest.payment_UnknownOutcome_PersistsStableIdentityAndNoTicket`, `PaymentAfterApprovalRecoveryIntegrationTest.simulator_TimeoutAfterApproval_ReconciliationCreatesExactlyOneTicket`, `PaymentBeforeProcessingRecoveryIntegrationTest.simulator_TimeoutBeforeProcessing_RemainsUncertainWithoutIssuance` | Prior Testcontainers coverage exists; live simulator restart/reconciliation durability **not proven**, limitations below |
+| **11** Application restart durability | Manual Docker restart + SQL and authenticated My Tickets reread (procedure below) | Logout/login previously **PASS**, but **not equivalent** to process restart; full scenario **Not run** |
+
+### Scenario 9 — Safe, opt-in Notifications outage (local development only)
+
+First run the four default Playwright cases and confirm they pass. Then, from repository root, stop **only** the Notifications service, not Core, Ticketing, PostgreSQL, RabbitMQ or Nginx:
+
+```powershell
+docker compose stop notifications
+cd DEV/frontend
+$env:TKP_E2E_NOTIFICATIONS_DOWN = '1'
+try {
+  npm.cmd run test:e2e -- e2e/ticket-purchase.spec.ts --project=chromium --grep NotificationsUnavailable --reporter=list
+} finally {
+  Remove-Item Env:TKP_E2E_NOTIFICATIONS_DOWN -ErrorAction SilentlyContinue
+  cd ../..
+  docker compose start notifications
+}
+docker compose ps
+```
+
+**Evidence gate:** actual 201/COMPLETED with one returned ticket and authenticated retrieval **while Notifications is down**; no manual test success should be recorded unless the Playwright output confirms it. `docker compose start notifications` restores the service without deleting data. If Docker or the test fails, inspect logs and record exact failure before retry.
+
+### Scenario 11 — Restart the Ticketing **application**, preserve PostgreSQL
+
+Use the ticket created in the earlier local browser test (ID `d6e4fb27-3138-41e6-b455-a67fb18e2326`) **only if it still exists in your local database**. Record the before and after output of this **read-only** query:
+
+```powershell
+# From repository root; BEFORE restart:
+docker exec mjb-postgres psql -U mjb -d ticketing_db -c "SELECT t.id, t.purchase_id, t.state, t.remaining_journeys, p.status, (SELECT COUNT(*) FROM tickets t2 WHERE t2.purchase_id = t.purchase_id) AS tickets_for_purchase FROM tickets t JOIN purchases p ON p.id = t.purchase_id WHERE t.id = 'd6e4fb27-3138-41e6-b455-a67fb18e2326';"
+# Restart only the Ticketing application; DO NOT stop/delete PostgreSQL:
+docker compose restart ticketing
+# Check health, then sign in through the UI and retrieve the SAME ticket ID:
+docker compose ps
+Invoke-RestMethod http://localhost/api/v1/ticketing/health
+# Repeat exactly the SELECT query above and compare result rows and IDs.
+```
+
+**Expected, not yet observed:** the same UUID and `COMPRADO`/`COMPLETED`, `tickets_for_purchase=1`, and the same ticket listed after signing in and opening `http://localhost/tickets`. There must be no extra issuance or payment on restart. **Do not run `docker compose down -v`** or clear the PostgreSQL volume. This verifies restart durability of **completed** purchases only; the current simulated payment gateway stores outstanding operation status **in process memory**, so unknown/ambiguous payment recovery after simulator restart remains an explicit **G2 architecture/reliability limit** that cannot be marked PASS by this test.
+
+### Sign-off conditions at harness preparation (historical; outcome below)
+
+- Collect the **actual** new Playwright output, system restart SQL/HTTP evidence and outage logs; record Pass/Fail/Blocked **per scenario** rather than asserting all eleven passed from 152 Java tests.
+- Run `mvn -f DEV/services/ticketing/pom.xml -B verify` (not only a selected `-Dtest` subset) in Windows + Docker Desktop with failure evidence retained; source changes after previous suite require a fresh actual verification.
+- After running the browser suite, record `npm.cmd run build`, `npm.cmd run lint` and `npm.cmd run test:unit` outcomes if not already independently demonstrated after the TKP-14 wording correction.
+- Never upload `playwright-report/`, `test-results/`, `results.xml`, temporary test data or Docker volumes to Git. CI/CD integration and team approval of provisional decisions remain TKP-16 / review gates.
+
+
+## TASK-TKP-15 — Developer full-stack Playwright run with temporary Node 22 (2026-11-21)
+
+**Observed user screenshot:** Chromium Headless Shell build v1148 and FFMPEG build v1010 installation completed using the repository-local Playwright CLI under temporary Node 22. The subsequent run against the developer running Docker Compose environment reported **4 passed, 1 skipped, 0 failed (6.5s)**. The four passing cases cover UI purchase/issued-ticket retrieval and new-login continuity, unauthenticated rejection, sequential/concurrent idempotency, and separation between two real passenger accounts. The Notifications outage test remained intentionally skipped (opt-in flag not enabled).
+
+Commands, from `DEV/frontend` (PowerShell):
+
+```powershell
+npx.cmd --yes --package=node@22 -- node .\node_modules\playwright\cli.js install chromium --only-shell
+npx.cmd --yes --package=node@22 -- node .\node_modules\playwright\cli.js test e2e/ticket-purchase.spec.ts --project=chromium --reporter=list
+```
+
+The preceding run under the original runtime had 3 API cases pass and the UI case fail before browser launch because `headless_shell.exe` was absent; browser installation repeatedly stalled at 100%. The Node 22 execution completed installation and all four enabled cases. The exact original Node version was not supplied, so the runtime incompatibility is strongly consistent with the observed workaround, not an independently isolated root-cause proof. Node 22 changed the host test runner; the suite still used the existing local Playwright dependency, actual Chromium and real Nginx/Core/Ticketing/PostgreSQL paths, without mocked purchase responses.
+
+**Still pending:** Scenario 9 actual Notifications outage; Scenario 11 Ticketing application restart and same-ticket persisted reread; full Maven verify and outstanding frontend build/lint verification; unresolved simulator restart durability and team review gates. This is local full-stack evidence, not CI or production sign-off.
+
+
+## TASK-TKP-15 — Scenario 9 developer Notifications outage evidence (2026-11-21)
+
+User screenshot `image(7).png` confirms `docker compose stop notifications` stopped `mjb-notifications`; the opt-in real-stack Playwright case `purchase_NotificationsUnavailable_DoesNotBlockCompletedPurchase` ran with `TKP_E2E_NOTIFICATIONS_DOWN=1` and temporary Node 22, reporting **1 passed (4.9s), 0 failed, 0 skipped**. The test checks Notifications health is unreachable through Nginx (502/503/504), then completes an approved purchase and retrieves its ticket through the authenticated API. **Scenario 9 PASS for this local execution.** The finally block removed the opt-in variable and restarted Notifications. Subsequent Compose output showed the other seven services healthy; Notifications was up for two seconds with `health: starting`, so its final return to healthy remains to be observed. Scenario 11 restart persistence and remaining full checks/CI are still pending.
+
+
+**Scenario 9 restoration confirmed (2026-11-21):** Subsequent developer screenshot `image(8).png` shows `docker compose ps notifications` reporting `mjb-notifications` **healthy** after about one minute. The outage test is PASS and service restoration is now observed. Cleanup of browser binaries may follow; preserve source, database and test evidence for Scenario 11 and final documentation.
+
+
+## TASK-TKP-15 — Scenario 11 developer application restart evidence (2026-11-21)
+
+**Observed developer screenshots:** `image(9).png` shows authenticated My Tickets with ticket `84a218d9-e722-4f3b-83c6-ae0ea386e8c1` in Purchased state, 1 remaining journey, no first-validation/expiry timestamps. `image(10).png` shows the same ticket before and after `docker compose restart ticketing` in PostgreSQL: identical ticket and purchase IDs, `COMPRADO`, purchase `COMPLETED`, and `tickets_for_purchase = 1`. Ticketing progressed from `health: starting` at 5 seconds to **healthy** at 16 seconds. PostgreSQL was not restarted or removed. The developer supplied the browser screenshot in response to the instruction to refresh My Tickets after restart.
+
+**Result:** Scenario 11 **PASS for committed-ticket persistence and authenticated reread after Ticketing application restart**. Two cards in the browser have different ticket UUIDs; the queried purchase still owns exactly one ticket. The evidence does not suggest duplicate issuance for that purchase. This is not proof of payment-provider call counts (no provider audit was captured), PostgreSQL-volume deletion survival, or recovery of ambiguous payments whose simulator map was lost on restart.
+
+**Latest local system evidence:** four default Playwright cases passed; the fifth Notifications outage case passed separately, with Notifications restored healthy; completed-ticket restart/SQL/browser reread passed. **Before final TKP-15 handoff:** full Ticketing Maven `verify` and post-wording-change frontend build/lint outputs remain to be supplied, as already listed in the original runbook. Vitest 54/54 is already observed for that wording change and does not require rerun solely for these documentation updates. TKP-16 actual CI/CD and provisional team design reviews remain separate pending gates.
+
+
+## TASK-TKP-15 — Full local Maven verify observed (2026-11-21 15:57 UTC)
+
+Authoritative developer-supplied `ticketing-mvn-verify.log` (Windows PowerShell UTF-16 output) confirms the unfiltered command `mvn -f DEV/services/ticketing/pom.xml -B verify` completed: **153 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS**, elapsed **01:09 min**, finished **2026-11-21T15:57:54Z**. Surefire lists 20 test classes, including original `TicketPurchaseAcceptanceTest` and the previous selected baseline plus the one-test existing `TicketingApplicationTest`; 153 is the full total, not 153 newly added tests. Java 21.0.9, Spring Boot 3.3.5, PostgreSQL 16.16/Testcontainers, Flyway V1/V2 and Spring Boot JAR repackage observed. This proves the local Ticketing Maven lifecycle, not a live CI run or standalone static-analysis gate. The earlier selected 152-test run remains historical evidence. **Remaining requested local evidence: frontend build and lint after the final wording correction.** No Maven rerun required absent changes/failures.
+
+
+## TASK-TKP-15 — Final local validation checkpoint (2026-11-21)
+
+**Decision:** Close the local validation increment and prepare the fifth feature commit. The selected complete Scenario 1 is GREEN, real-stack replay/ownership/outage checks and committed-ticket restart durability passed, and all eleven scenarios have explicit evidence/limits below. This is local execution by the developer, not formal team design approval or complete live fault/recovery certification. TKP-16 remains pending.
+
+### Final frontend verification
+
+Developer screenshot `image(20261121-160629).png` shows `npm.cmd run build` executing `tsc -b && vite build`, Vite **6.4.6**, **127 modules transformed**, successful build in **3.11s**. `npm.cmd run lint` then executed `eslint .`, produced no diagnostics, and returned to the PowerShell prompt. Both follow the last TKP-14 validity-label correction and include the applied TKP-15 E2E file. The historical **54/54 Vitest** result remains valid for unchanged production/test code; it was not rerun just for these documentation updates.
+
+```powershell
+# From repository root (backend result: 153 tests, BUILD SUCCESS):
+mvn -f DEV/services/ticketing/pom.xml -B verify *> .\ticketing-mvn-verify.log
+# Frontend commands as observed:
+cd DEV/frontend
+$env:NODE_OPTIONS = "--no-experimental-webstorage"
+npm.cmd run build
+npm.cmd run lint
+cd ../..
+```
+
+### Final scenario matrix — coverage level is explicit
+
+| Scenario | Executable identifiers / check | Final observed result and limit |
+|---|---|---|
+| **1** Success | Java `TicketPurchaseAcceptanceTest.purchase_AuthenticatedPassengerApprovedPayment_IssuesOnePersistedTicket`; new Playwright `purchase_AuthenticatedPassengerUi_IssuesOneTicketAndRetainsItAfterNewLogin` | **PASS — integration + live UI/API.** Original acceptance test in full Maven verify and Playwright UI purchase/new-login reread passed; SQL persistence independently checked. |
+| **2** Unauthenticated denied | Java `TicketPurchaseEndpointIntegrationTest.anonymousPost_Returns401BeforeGatewayOrWrites`; Playwright `purchase_AnonymousRequest_IsDeniedByRealTicketingSecurity` | **PASS — integration + live HTTP.** Anonymous purchase/list were rejected in the real stack; server-side no-write assertions are in Java tests. |
+| **3** Rejection | Java `TicketPurchaseEndpointIntegrationTest.paymentRejected_Returns422AndNoTicket`; `PurchaseRecoveryIntegrationTest.payment_ExplicitRejection_PersistsTerminalWithoutTicket` | **PASS — Java/PostgreSQL integration.** Definitive rejection/no issuance covered in full verify; standalone live Docker REJECT-mode run **Not run**. |
+| **4** Idempotent retry / concurrency | Java `PurchaseOperationClaimIntegrationTest.concurrentExactRetries_OnlyOneClaimWinsAndAllSharePaymentIdentity`, `TicketPurchaseHttpSimulatorIntegrationTest.realSimulator_HttpPurchaseAndReplay_Return201Then200AndOneTicket`; Playwright `purchase_SameKeyReplayAndConcurrentRequests_ProduceAtMostOneTicketPerOperation` | **PASS — integration + live HTTP.** Same-key replay and concurrent requests passed; one outcome per operation. |
+| **5** Compensation | Java `PurchaseRecoveryIntegrationTest.saga_IssuanceRejectedReference_ReversalConfirmedNoTicket`, `saga_FailedReversal_KeepsPendingUntilVerifiedThenCompensates` | **PASS — controlled Java/PostgreSQL compensation tests.** Forced issuance/reversal failures tested; live fault-injected Docker run **Not run**. Cross-restart uncertain-payment recovery remains **Blocked / unresolved G2**. |
+| **6** Ownership | Java `PassengerTicketsIntegrationTest.twoPassengers_EachSeesOnlyOwnedTickets`; Playwright `tickets_TwoRealPassengers_OnlySeeOwnPurchasedTickets` | **PASS — integration + live HTTP.** Two actual Core passenger accounts saw only their own purchased tickets. |
+| **7** Unactivated pass | Java `PurchaseIssuanceIntegrationTest.purchase_DailyPass_DoesNotStartValidityOnIssuance`; `PassengerTicketsIntegrationTest.newTimePass_LeavesActivationExpiryAndJourneyCountNull` | **PASS — Java/PostgreSQL integration.** Daily pass not activated on issuance. Separate live daily-pass run **Not run** (only demo single fare configured). |
+| **8** Four types | Java `TicketCatalogueIntegrationTest.catalogue_FourConfiguredTypes_ReturnsOrderedPricesAndConditions` and read-only tests | **PASS — Java/PostgreSQL integration.** Four configured synthetic test types and read-only catalogue behavior tested. Four-type live runtime catalogue **Not run**; no production fares seeded. |
+| **9** Notifications unavailable | Playwright opt-in `purchase_NotificationsUnavailable_DoesNotBlockCompletedPurchase` | **PASS — live outage.** Notifications stopped, outage asserted via gateway, purchase and owned-ticket read passed; service restored healthy. |
+| **10** Unknown timeout | Java `PurchaseRecoveryIntegrationTest.payment_UnknownOutcome_PersistsStableIdentityAndNoTicket`, `PaymentAfterApprovalRecoveryIntegrationTest.simulator_TimeoutAfterApproval_ReconciliationCreatesExactlyOneTicket`, `PaymentBeforeProcessingRecoveryIntegrationTest.simulator_TimeoutBeforeProcessing_RemainsUncertainWithoutIssuance` | **PASS — controlled Java/PostgreSQL integration.** Unknown outcome preserves operation identity, no false ticket, lookup-based recovery tested. Live timeout/reconciliation across simulator restart **Not run / unresolved G2**. |
+| **11** Application restart durability | Manual Docker restart + SQL and authenticated My Tickets reread (procedure below) | **PASS — local application restart + SQL + authenticated UI.** Same committed ticket and purchase, COMPRADO/COMPLETED, one ticket per purchase; Ticketing healthy. Provider payment-call count was not independently audited. |
+
+### Runtime workaround and evidence preservation
+
+The Chromium installation initially stalled at 100%; the first E2E run had three API cases pass while UI launch failed because `headless_shell.exe` was missing. Running the existing repository-local Playwright CLI under temporary **Node 22** completed Chromium Headless Shell v1148/FFMPEG v1010 installation and then the four enabled E2E cases. This changed the host runner, not the application, assertions, local Playwright version or actual service endpoints. The developer's original exact Node version was not supplied; do not claim a fully isolated root cause from the workaround alone. No npm dependency update was made.
+
+After the separate Notifications outage and restoration, the developer verified restart using ticket `84a218d9-e722-4f3b-83c6-ae0ea386e8c1` (both before and after the actual restart, not only logout/login). The second ticket shown in My Tickets has a different UUID and is not a duplicate of that purchase. Completed-purchase persistence does not prove recovery of pending payments after the simulator loses its in-memory map.
+
+Evidence supplied in this conversation: `image(4).png` initial UI launch failure, `image(5).png` installer stall, `image(6).png` four-case PASS, `image(7).png` outage PASS, `image(8).png` Notifications restored healthy, `image(9).png` authenticated My Tickets, `image(10).png` SQL before/after and Ticketing healthy, `ticketing-mvn-verify.log` full Maven verify, `image(20261121-160629).png` final frontend build/lint. Screenshots/logs remain external validation evidence; do not add generated reports, the Maven log, test credentials or demo database rows to the feature commit. The earlier commands using the historical ticket ID apply only if that ticket exists; the actual restart evidence above identifies the ticket used at this checkpoint.
+
+### Explicit remaining gates
+
+- **TASK-TKP-16:** actual CI build/test/static-analysis execution, deployable artifact/source/deployed-version traceability and deployed acceptance evidence. A local verify or committed YAML is not proof of these.
+- **G2 reliability limit:** in-process payment operations are not durable across simulator restart; background reconciliation defaults off. Controlled rejection/timeout/compensation tests passed, but durable pending-payment recovery still needs an agreed solution and verification.
+- **Team design review:** DEC-TKP-01–04 and remaining simulator/catalogue/policy agreements are not silently approved by the developer's successful test runs.
+- **Live coverage limits:** live Docker fault injection for rejection/issuance failure/timeouts, four runtime fares and a configured daily pass were not executed at this checkpoint. Integration-level PASS must not be relabeled full-stack PASS.

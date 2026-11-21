@@ -4,7 +4,7 @@
 **Directory:** `.ai/sdd/specs/ticket-purchase/requirements.md`  
 **Branch:** `4-feat-ticket-purchase`  
 **SDLC Phase:** PL6 — Part 2: Specification  
-**Status:** Specification draft for team review; PL7 test-first RED and locally verified persistence/security groundwork through TASK-TKP-05 (2026-11-20); Scenario 1 purchase/payment/issuance not yet GREEN.
+**Status:** Local TKP-15 validation checkpoint complete (2026-11-21): full Ticketing Maven verify **153/153 PASS**, frontend **54/54 Vitest PASS**, post-wording TypeScript/Vite build and ESLint PASS, default real-stack Playwright **4 PASS + 1 opt-in SKIP**, separate Notifications-outage run **1 PASS**, and completed-ticket restart/SQL/browser reread PASS. **TKP-16 CI/CD, team approvals and simulator restart-safe recovery of uncertain payments remain open.** This is not blanket production or all-scenarios live-E2E approval.
 
 ---
 
@@ -307,7 +307,7 @@ Scenario: A completed purchase remains available after Ticketing restarts
 - **[AS-19 / AS-23]** Purchases and personal ticket consultation require authentication; refunds and ticket transfers are not part of the agreed MVP.
 - **[Team architecture]** Ticketing & Validation is independently deployed, owns `ticketing_db`, and consumes identity from Core.
 
-**Current code facts (2026-11-20; not newly approved requirements):** Core `JwtTokenProvider` emits signed JWTs with `sub` = user UUID, `role` = `passenger`/`staff` and a default 24-hour expiry; the JWT also carries `ver` for logout revocation. Compose supplies `JWT_SECRET` to Core and Ticketing. Ticketing now implements local JWT verification plus Core `GET /api/v1/auth/me` identity/revocation confirmation; **15 new security tests and 18 regression tests passed locally (33/33 selected)**, using an HTTP test double for the Core boundary. A live Core login/logout-to-Ticketing check is still pending. Core signs with `signWith(signingKey)` rather than forcing HS256. Nginx routes `/api/v1/ticketing/` over HTTP in development. Flyway V1, JPA entities and repositories exist and passed their selected local tests; no actual purchase API or simulated-payment adapter is implemented yet.
+**Historical code checkpoint (2026-11-20; superseded by current verification below):** Core `JwtTokenProvider` emits signed JWTs with `sub` = user UUID, `role` = `passenger`/`staff` and a default 24-hour expiry; the JWT also carries `ver` for logout revocation. Compose supplies `JWT_SECRET` to Core and Ticketing. Ticketing now implements local JWT verification plus Core `GET /api/v1/auth/me` identity/revocation confirmation; **15 new security tests and 18 regression tests passed locally (33/33 selected)**, using an HTTP test double for the Core boundary. A live Core login/logout-to-Ticketing check is still pending. Core signs with `signWith(signingKey)` rather than forcing HS256. Nginx routes `/api/v1/ticketing/` over HTTP in development. Flyway V1, JPA entities and repositories exist and passed their selected local tests; no actual purchase API or simulated-payment adapter is implemented yet.
 
 **Proposed decisions for team review — not yet confirmed:**
 
@@ -319,6 +319,8 @@ Scenario: A completed purchase remains available after Ticketing restarts
 ---
 
 ## 8. Open Questions
+
+**Checkpoint interpretation (2026-11-21):** The questions below preserve the original PL6 provenance. Purchase cardinality, state, DTO/replay policy and simulator architecture still await team approval. Implementation and local execution have since established the purchase API, an in-process simulated gateway and actual Core/Compose login/logout integration; they are not missing implementations. Refer to the current status above and `validation.md` final matrix for observed evidence. Runtime catalogue management and simulator restart-safe recovery remain open concerns.
 
 **Source check (official assignment, pp. 7–9; team `REQ/REQUISITOS.md`, `AS-05`–`AS-08`, `AS-18`–`AS-19`, `AS-23`):** The project already establishes ticket acquisition and account-bound consultation, different ticket conditions, prevention of duplicate issuance, and recovery from communication failures. The team has further adopted four ticket types, simulated payments, idempotency keys, and compensation/Saga. These are **not open requirements questions** and must not be sent back to stakeholders as if unspecified.
 
@@ -337,3 +339,10 @@ Scenario: A completed purchase remains available after Ticketing restarts
 - **Catalogue visibility and API representation:** Public versus authenticated catalogue browsing, versioned resource paths, DTO fields, and null/remaining-journey representation are contract/design decisions. The team has already required authentication for **purchase and personal ticket consultation**; this does not imply that merely browsing the catalogue must be public or private.
 
 **PL6 review rule:** Obtain a decision for an item only when it blocks the selected acceptance scenario; otherwise document its owner and defer it to the appropriate design or follow-up feature. Never report an unspecified value or an unapproved proposal as a fact supplied by the project statement.
+
+
+## Current local verification checkpoint — 2026-11-21
+
+Local TKP-15 validation checkpoint complete (2026-11-21): full Ticketing Maven verify **153/153 PASS**, frontend **54/54 Vitest PASS**, post-wording TypeScript/Vite build and ESLint PASS, default real-stack Playwright **4 PASS + 1 opt-in SKIP**, separate Notifications-outage run **1 PASS**, and completed-ticket restart/SQL/browser reread PASS. **TKP-16 CI/CD, team approvals and simulator restart-safe recovery of uncertain payments remain open.** This is not blanket production or all-scenarios live-E2E approval.
+
+`validation.md` final scenario matrix supersedes implementation-status wording in earlier dated checkpoints. All 12 requirements, 11 acceptance scenarios and 16 planned tasks are retained; no new business rules, fares, migration or feature scope were introduced by this documentation synchronization. Java tests use real PostgreSQL with controlled dependencies; live E2E evidence separately exercises Core/Nginx/Ticketing. Compensation/unknown-payment tests passing within one process do not establish durable recovery after simulator restart.

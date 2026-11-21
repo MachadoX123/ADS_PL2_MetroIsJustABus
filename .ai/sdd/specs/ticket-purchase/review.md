@@ -4,7 +4,7 @@
 **Directory:** `.ai/sdd/specs/ticket-purchase/review.md`  
 **Branch:** `4-feat-ticket-purchase`  
 **SDLC Phase:** PL6 — Part 5: Specification Validation and AI Review  
-**Status:** AI-assisted PL6 review completed; **draft for human/team approval**. PL7 local evidence through TASK-TKP-05 synchronized on 2026-11-20; purchase Scenario 1 remains RED.
+**Status:** Local TKP-15 validation checkpoint complete (2026-11-21): full Ticketing Maven verify **153/153 PASS**, frontend **54/54 Vitest PASS**, post-wording TypeScript/Vite build and ESLint PASS, default real-stack Playwright **4 PASS + 1 opt-in SKIP**, separate Notifications-outage run **1 PASS**, and completed-ticket restart/SQL/browser reread PASS. **TKP-16 CI/CD, team approvals and simulator restart-safe recovery of uncertain payments remain open.** This is not blanket production or all-scenarios live-E2E approval.
 **Reviewed artifacts:** [`requirements.md`](requirements.md), [`design.md`](design.md), [`tasks.md`](tasks.md)  
 **Authoritative context:** Course Project Statement v1.1 (repository baseline after 2026-11-20 merge), `REQ/REQUISITOS.md`, `.ai/steering/{product,tech-stack,conventions,principles}.md`, PL6 and PL7 instructions.
 
@@ -36,6 +36,8 @@ The review evaluated requirement provenance, testability, coverage of normal/fai
 ---
 
 ## 1.1 Provisional Implementation Decisions — Pending Team Confirmation
+
+**Historical decision table:** Implementation-status wording below records its original checkpoint. The current implementation and local evidence are summarized in the header and final verification section; completed implementation does not imply team approval of the proposal.
 
 **Decision status:** On **2026-11-20**, the feature author authorized provisional implementation assumptions to unblock development. These choices remain **pending team confirmation** and do not override the official assignment, `REQ/REQUISITOS.md`, or shared steering. Review the affected contracts before final PR approval and adjust the implementation if necessary.
 
@@ -140,3 +142,10 @@ Scenario: Staff role cannot use the passenger-only purchase operation
 - **Original review / later implementation boundary:** At the time of the original PL6 review, no tests, pipelines, Docker deployments or DB migrations were executed *as part of that review*. Later PL7 work was executed locally and is recorded with its commands/results in `validation.md`. The initial RED and 33/33 selected-test success are **observed developer results**, not independently executed by the assistant or proof of real Core/payment integration.
 
 **PL6 → PL7 current checkpoint (2026-11-20):** Specification, design, task traceability and the three-case challenge remain **drafts for team approval**. Scenario 1 **has an executable test and observed initial RED** (404 instead of 201), while the supporting persistence and security tests passed locally through TASK-TKP-05. This is not a complete passing acceptance scenario. G1 proposals remain provisional pending team review; G2 simulator and G4 retry details are still open. G3 `/auth/me` approach was aligned with the Core contributor, but a live Core logout test remains outstanding. Continue the minimal complete scenario and record actual evidence before final acceptance.
+
+
+## Current local verification checkpoint — 2026-11-21
+
+Local TKP-15 validation checkpoint complete (2026-11-21): full Ticketing Maven verify **153/153 PASS**, frontend **54/54 Vitest PASS**, post-wording TypeScript/Vite build and ESLint PASS, default real-stack Playwright **4 PASS + 1 opt-in SKIP**, separate Notifications-outage run **1 PASS**, and completed-ticket restart/SQL/browser reread PASS. **TKP-16 CI/CD, team approvals and simulator restart-safe recovery of uncertain payments remain open.** This is not blanket production or all-scenarios live-E2E approval.
+
+`validation.md` final scenario matrix supersedes implementation-status wording in earlier dated checkpoints. All 12 requirements, 11 acceptance scenarios and 16 planned tasks are retained; no new business rules, fares, migration or feature scope were introduced by this documentation synchronization. Java tests use real PostgreSQL with controlled dependencies; live E2E evidence separately exercises Core/Nginx/Ticketing. Compensation/unknown-payment tests passing within one process do not establish durable recovery after simulator restart.
