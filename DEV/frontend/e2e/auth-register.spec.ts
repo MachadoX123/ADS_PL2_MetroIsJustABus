@@ -29,7 +29,7 @@ test.describe('account-creation (TASK-ACC-10): End-to-End Acceptance Tests', () 
     await page.goto('/');
     await expect(page).toHaveURL(/\/lines/);
     await expect(
-      page.getByRole('heading', { name: /Public Timetables & Lines/i })
+      page.getByRole('heading', { name: /Fake Metro Lines/i })
     ).toBeVisible();
   });
 
@@ -40,17 +40,17 @@ test.describe('account-creation (TASK-ACC-10): End-to-End Acceptance Tests', () 
     // Asserts page renders public timetable view without redirection to /login or /register
     await expect(page).toHaveURL(/\/lines/);
     await expect(
-      page.getByRole('heading', { name: /Public Timetables & Lines/i })
+      page.getByRole('heading', { name: /Fake Metro Lines/i })
     ).toBeVisible();
     await expect(
-      page.getByText(/Public transit schedule viewable without authentication/i)
+      page.getByText(/Browse all available Fake Metro lines/i)
     ).toBeVisible();
   });
 
-  test('register_validPassengerCredentials_redirectsToDashboardWithAuthenticatedSession', async ({
+  test('register_validPassengerCredentials_authenticatesAndRedirectsToLines', async ({
     page,
   }) => {
-    // E2E-02: Visitor navigates to /register, registers with unique credentials, is redirected, and reaches dashboard (REQ-ACC-01, Scenario 1)
+    // E2E-02: Visitor navigates to /register, registers with unique credentials, and is redirected to the public lines page with an authenticated session (REQ-ACC-01, Scenario 1)
     await page.goto('/register');
 
     await expect(
@@ -66,16 +66,13 @@ test.describe('account-creation (TASK-ACC-10): End-to-End Acceptance Tests', () 
     const submitButton = page.getByTestId('register-submit-button');
     await submitButton.click();
 
-    // Wait for redirection to dashboard
-    await page.waitForURL('**/dashboard', { timeout: 10000 });
-    await expect(page).toHaveURL(/\/dashboard/);
+    // Wait for redirection to /lines (post-registration landing per Register page)
+    await page.waitForURL('**/lines', { timeout: 10000 });
+    await expect(page).toHaveURL(/\/lines/);
 
-    // Assert authenticated UI state
-    await expect(
-      page.getByRole('heading', { name: /Passenger Dashboard/i })
-    ).toBeVisible();
-    await expect(page.getByText(/Welcome to MetroIsJustABus/i)).toBeVisible();
+    // Assert authenticated UI state: navbar greeting reflects the new user
     await expect(page.getByTestId('user-greeting')).toContainText(newPassenger.name);
+    await expect(page.getByTestId('logout-button')).toBeVisible();
 
     // Verify session token persisted in localStorage (TASK-AUTH-14 sanitization contract)
     const authStorage = await page.evaluate(() => {

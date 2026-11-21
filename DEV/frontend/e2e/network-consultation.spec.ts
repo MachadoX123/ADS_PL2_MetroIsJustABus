@@ -34,10 +34,10 @@ test.describe('network-consultation: Line Consultation', () => {
     const firstLineViewButton = page.getByRole('link', { name: /View Details/i }).first();
     await firstLineViewButton.click();
     
-    // Assert line detail page renders
+    // Assert line detail page renders (h1 shows the line's name)
     await expect(page).toHaveURL(/\/lines\/[a-f0-9-]+$/);
-    await expect(page.getByRole('heading', { name: /.*Line$/i })).toBeVisible();
-    
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
     // Assert stops section is visible (RF-003)
     await expect(page.getByRole('heading', { name: /Stops/i })).toBeVisible();
   });
@@ -92,10 +92,10 @@ test.describe('network-consultation: Stop Consultation', () => {
     const firstStopViewButton = page.getByRole('link', { name: /View Details/i }).first();
     await firstStopViewButton.click();
     
-    // Assert stop detail page renders
+    // Assert stop detail page renders (h1 shows the stop's name)
     await expect(page).toHaveURL(/\/stops\/[a-f0-9-]+$/);
-    await expect(page.getByRole('heading', { name: /.*Stop$/i })).toBeVisible();
-    
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
     // Assert serving lines section is visible
     await expect(page.getByRole('heading', { name: /Serving Lines/i })).toBeVisible();
   });
