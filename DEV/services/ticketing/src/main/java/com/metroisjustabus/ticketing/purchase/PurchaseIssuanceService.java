@@ -51,7 +51,9 @@ public class PurchaseIssuanceService {
                     .orElseThrow(() -> new IllegalStateException("Completed purchase has no issued ticket"));
             return result(purchaseId, existing);
         }
-        if (!PurchaseOperationService.INITIAL_STATUS.equals(purchase.getStatus())) {
+        if (!PurchaseOperationService.INITIAL_STATUS.equals(purchase.getStatus())
+                && !PurchaseRecoveryService.PAYMENT_APPROVED.equals(purchase.getStatus())
+                && !PurchaseRecoveryService.PAYMENT_UNKNOWN.equals(purchase.getStatus())) {
             throw new IllegalStateException("Purchase cannot be finalized from its current status");
         }
         if (tickets.findByPurchase_Id(purchaseId).isPresent()) {

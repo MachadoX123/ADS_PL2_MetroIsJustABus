@@ -227,7 +227,44 @@ class TicketPurchaseEndpointIntegrationTest {
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.error.code").value("PAYMENT_REJECTED"));
         assertEquals(0L, count("SELECT COUNT(*) FROM tickets WHERE passenger_id=?", passenger));
-        assertEquals(1L, count("SELECT COUNT(*) FROM purchases WHERE passenger_id=? AND status='PENDING_PAYMENT'", passenger));
+        assertEquals(1L, count("SELECT COUNT(*) FROM purchases WHERE passenger_id=? AND status='REJECTED'", passenger));
+        verify(gateway, times(1)).authorize(any(PaymentRequest.class));
+    }
+
+    @Test
+    void paymentRejected_SameKeyReplayReturns422WithoutSecondAuthorization() throws Exception {
+        TicketType type = type(true);
+        UUID passenger = UUID.randomUUID();
+        String token = passengerToken(passenger);
+        String key = UUID.randomUUID().toString();
+        when(gateway.authorize(any(PaymentRequest.class))).thenReturn(PaymentResult.rejected());
+        mvc.perform(request(type.getId(), token, key))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("PAYMENT_REJECTED"));
+        mvc.perform(request(type.getId(), token, key))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("PAYMENT_REJECTED"));
+        assertEquals(0L, count("SELECT COUNT(*) FROM tickets WHERE passenger_id=?", passenger));
+        assertEquals(1L, count("SELECT COUNT(*) FROM purchases WHERE passenger_id=? AND status='REJECTED'", passenger));
+        verify(gateway, times(1)).authorize(any(PaymentRequest.class));
+    }
+
+    @Test
+    void paymentCompensated_ReplayDoesNotClaimSuccessfulPurchase() throws Exception {
+        TicketType type = type(true);
+        UUID passenger = UUID.randomUUID();
+        String token = passengerToken(passenger);
+        String key = UUID.randomUUID().toString();
+        when(gateway.authorize(any(PaymentRequest.class)))
+                .thenReturn(PaymentResult.approved("x".repeat(300)));
+        when(gateway.reverse(any(UUID.class)))
+                .thenReturn(com.metroisjustabus.ticketing.purchase.payment.PaymentReversalOutcome.REVERSED);
+        mvc.perform(request(type.getId(), token, key))
+                .andExpect(status().isInternalServerError());
+        mvc.perform(request(type.getId(), token, key))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("PAYMENT_COMPENSATED"));
+        assertEquals(0L, count("SELECT COUNT(*) FROM tickets WHERE passenger_id=?", passenger));
         verify(gateway, times(1)).authorize(any(PaymentRequest.class));
     }
 
@@ -239,7 +276,7 @@ class TicketPurchaseEndpointIntegrationTest {
         String key = UUID.randomUUID().toString();
         when(gateway.authorize(any(PaymentRequest.class))).thenReturn(PaymentResult.unknown());
         JsonNode first = result(mvc.perform(request(type.getId(), token, key))
-                .andExpect(status().isAccepted()).andExpect(jsonPath("$.purchaseStatus").value("PENDING_PAYMENT"))
+                .andExpect(status().isAccepted()).andExpect(jsonPath("$.purchaseStatus").value("PAYMENT_UNKNOWN"))
                 .andExpect(jsonPath("$.ticketId").value((Object) null)).andReturn());
         JsonNode replay = result(mvc.perform(request(type.getId(), token, key))
                 .andExpect(status().isAccepted()).andReturn());

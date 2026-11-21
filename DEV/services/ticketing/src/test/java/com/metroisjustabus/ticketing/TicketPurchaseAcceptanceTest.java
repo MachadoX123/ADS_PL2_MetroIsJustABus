@@ -43,10 +43,10 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 /**
  * TASK-TKP-01 / Scenario 1: test-first, API + REAL PostgreSQL assertions.
  *
- * Initially RED: purchase API, schema and payment adapter do not yet exist.
- * The test deliberately asserts the HTTP outcome BEFORE asserting persistence,
- * so it fails on the missing purchase endpoint rather than a missing SQL table.
- * It is NOT a substitute for a real Core login/revocation integration test.
+ * Historical test-first RED baseline (initially HTTP 404).
+ * TASK-TKP-13 makes the GET /tickets assertion executable alongside the
+ * real purchase workflow, the in-process simulator and PostgreSQL.
+ * Core validation remains stubbed, so this is not a live Core login test.
  */
 @Testcontainers
 @SpringBootTest
@@ -54,9 +54,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @ActiveProfiles("test")
 @TestPropertySource(properties = {
         "jwt.secret=0123456789abcdef0123456789abcdef",
-        // Proposed test-only control for TASK-TKP-08's in-process simulator.
-        // The application adapter must implement/confirm this configuration.
-        "ticketing.payment.simulator.default-outcome=APPROVED"
+        // Actual server-side simulator configuration, exercised via purchase API.
+        "ticketing.payment.simulator.mode=APPROVE"
 })
 class TicketPurchaseAcceptanceTest {
 
@@ -100,12 +99,11 @@ class TicketPurchaseAcceptanceTest {
         UUID ticketTypeId = availableSingleJourneyFixtureIfSchemaExists();
         String idempotencyKey = "tkp-scenario1-" + UUID.randomUUID();
         String jwt = signedPassengerFixtureToken(passengerId);
-        // Only the external Core auth lookup is stubbed; DB and future payment remain real.
-        // Keeps the established RED baseline focused on the missing purchase endpoint.
+        // Only the external Core auth lookup is stubbed; DB and simulator are real.
         when(coreIdentityClient.validate(eq(jwt), isNull()))
                 .thenReturn(new CoreIdentityClient.CoreUser(passengerId, "passenger"));
 
-        // First RED stage: the Ticketing purchase endpoint is not implemented.
+        // Original RED assertion preserved: an approved purchase must now be 201.
         // No service/repository/payment behavior is mocked here.
         MvcResult result = mockMvc.perform(post(PURCHASE_PATH)
                         .header("Authorization", "Bearer " + jwt)

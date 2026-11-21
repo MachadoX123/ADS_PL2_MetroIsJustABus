@@ -75,6 +75,22 @@ class TicketingSchemaMigrationTest {
     }
 
     @Test
+    void migration_RecoveryV2_AddsDurableAttemptAndLeaseColumns() {
+        Long applied = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM flyway_schema_history
+                 WHERE version = '2' AND success = TRUE
+                   AND script = 'V2__add_purchase_recovery_tracking.sql'
+                """, Long.class);
+        assertEquals(1L, applied);
+        Long columns = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM information_schema.columns
+                 WHERE table_schema='public' AND table_name='purchases'
+                   AND column_name IN ('recovery_attempts', 'recovery_lease_token', 'recovery_lease_until')
+                """, Long.class);
+        assertEquals(3L, columns);
+    }
+
+    @Test
     @Sql(scripts = "/db/fixtures/ticket_types.sql")
     void catalogue_TestFixtures_SupportFourTicketTypesWithoutProductionFares() {
         // The four test-only codes/prices are loaded from src/test/resources.

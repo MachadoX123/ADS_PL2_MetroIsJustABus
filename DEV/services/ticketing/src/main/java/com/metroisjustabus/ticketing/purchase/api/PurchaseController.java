@@ -6,6 +6,7 @@ import com.metroisjustabus.ticketing.purchase.IdempotencyPayloadMismatchExceptio
 import com.metroisjustabus.ticketing.purchase.Purchase;
 import com.metroisjustabus.ticketing.purchase.PurchaseProcessingResult;
 import com.metroisjustabus.ticketing.purchase.PurchaseRepository;
+import com.metroisjustabus.ticketing.purchase.PurchaseRecoveryService;
 import com.metroisjustabus.ticketing.purchase.PurchaseWorkflowService;
 import com.metroisjustabus.ticketing.purchase.api.dto.CreatePurchaseRequest;
 import com.metroisjustabus.ticketing.purchase.api.dto.PurchaseResponse;
@@ -61,10 +62,15 @@ public class PurchaseController {
                     "Ticket type does not exist or is unavailable");
         }
 
-        // TASK-TKP-12 will durably record rejected/unknown payment outcomes.
-        // Until then, a definite rejection is an error, NOT a successful purchase.
-        if (result.immediatePaymentOutcome() == PaymentOutcome.REJECTED) {
+        // Confirmed refusals remain errors on every replay, not 202 success.
+        if (result.immediatePaymentOutcome() == PaymentOutcome.REJECTED
+                || PurchaseRecoveryService.REJECTED.equals(result.purchaseStatus())) {
             throw TicketingApiException.businessRule("PAYMENT_REJECTED", "Payment was rejected");
+        }
+
+        if (PurchaseRecoveryService.COMPENSATED.equals(result.purchaseStatus())) {
+            throw TicketingApiException.businessRule("PAYMENT_COMPENSATED",
+                    "Payment was reversed; no ticket was issued");
         }
 
         Purchase persisted = purchases.findByIdAndPassengerId(result.purchaseId(), passenger.userId())

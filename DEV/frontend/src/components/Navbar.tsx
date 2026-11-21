@@ -34,6 +34,14 @@ export function Navbar() {
             <Link to="/stops" className="hover:text-gray-900">
               Fake Metro Stops
             </Link>
+            <Link to="/tickets/catalogue" className="hover:text-gray-900">
+              Ticket Catalogue
+            </Link>
+            {isAuthenticated && user?.role === 'passenger' && (
+              <Link to="/tickets" className="hover:text-gray-900">
+                My Tickets
+              </Link>
+            )}
             {isAuthenticated && (
               <Link to="/dashboard" className="hover:text-gray-900">
                 Dashboard

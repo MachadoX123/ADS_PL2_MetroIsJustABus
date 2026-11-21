@@ -190,7 +190,7 @@ class PurchaseIssuanceIntegrationTest {
         assertFalse(first.completed());
         assertEquals(PaymentOutcome.REJECTED, first.immediatePaymentOutcome());
         assertNull(first.ticketId());
-        assertEquals("PENDING_PAYMENT", purchases.findById(first.purchaseId()).orElseThrow().getStatus());
+        assertEquals("REJECTED", purchases.findById(first.purchaseId()).orElseThrow().getStatus());
         assertFalse(replay.completed());
         assertNull(replay.immediatePaymentOutcome());
         assertEquals(0, countTickets(first.purchaseId()));
@@ -225,7 +225,7 @@ class PurchaseIssuanceIntegrationTest {
 
         assertThrows(IllegalStateException.class, () -> workflow.purchase(passenger, type.getId(), key));
         Purchase stored = purchases.findByPassengerIdAndIdempotencyKey(passenger, key).orElseThrow();
-        assertEquals("PENDING_PAYMENT", stored.getStatus());
+        assertEquals("PAYMENT_UNKNOWN", stored.getStatus());
         assertEquals(0, countTickets(stored.getId()));
         verify(paymentGateway, times(1)).authorize(any(PaymentRequest.class));
     }
@@ -235,16 +235,16 @@ class PurchaseIssuanceIntegrationTest {
         TicketType type = type("ROLLBACK", 1, "PER_JOURNEY");
         UUID passenger = UUID.randomUUID();
         String key = UUID.randomUUID().toString();
-        // Beyond the persisted varchar(255) limit: the DB rejects finalization.
-        when(paymentGateway.authorize(any(PaymentRequest.class)))
-                .thenReturn(PaymentResult.approved("x".repeat(300)));
-
-        assertThrows(RuntimeException.class, () -> workflow.purchase(passenger, type.getId(), key));
-        Purchase stored = purchases.findByPassengerIdAndIdempotencyKey(passenger, key).orElseThrow();
+        PurchaseClaimResult claim = operations.claim(passenger, type.getId(), key);
+        // Direct finalization isolates the actual DB transaction rollback from
+        // TKP-12's earlier validation/compensation of invalid payment references.
+        assertThrows(RuntimeException.class, () -> issuance.finalizeApproved(
+                claim.purchaseId(), claim.paymentOperationId(), "x".repeat(300)));
+        Purchase stored = purchases.findById(claim.purchaseId()).orElseThrow();
         assertEquals("PENDING_PAYMENT", stored.getStatus());
         assertNull(stored.getPaymentReference());
         assertEquals(0, countTickets(stored.getId()));
-        verify(paymentGateway, times(1)).authorize(any(PaymentRequest.class));
+        verifyNoInteractions(paymentGateway);
     }
 
     @Test

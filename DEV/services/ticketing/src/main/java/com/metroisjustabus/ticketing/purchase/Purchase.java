@@ -46,7 +46,7 @@ public class Purchase {
     @Column(name = "request_fingerprint", nullable = false, length = 64)
     private String requestFingerprint;
 
-    // String until the payment/recovery state machine is agreed in TASK-TKP-08/09/12.
+    // Provisional purchase/Saga status; intentionally distinct from ticket state.
     @Column(name = "status", nullable = false, length = 32)
     private String status;
 
@@ -65,6 +65,16 @@ public class Purchase {
 
     @Column(name = "last_error_code", length = 80)
     private String lastErrorCode;
+
+    // Recovery coordination is durable; a lease prevents simultaneous workers.
+    @Column(name = "recovery_attempts", nullable = false)
+    private int recoveryAttempts;
+
+    @Column(name = "recovery_lease_token")
+    private UUID recoveryLeaseToken;
+
+    @Column(name = "recovery_lease_until")
+    private Instant recoveryLeaseUntil;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -113,13 +123,34 @@ public class Purchase {
     public UUID getPaymentOperationId() { return paymentOperationId; }
     public String getPaymentReference() { return paymentReference; }
     public String getLastErrorCode() { return lastErrorCode; }
+    public int getRecoveryAttempts() { return recoveryAttempts; }
+    public UUID getRecoveryLeaseToken() { return recoveryLeaseToken; }
+    public Instant getRecoveryLeaseUntil() { return recoveryLeaseUntil; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 
-    /** Later orchestration tasks will define the allowed transitions. */
+    /** A purchase status is independent of the issued ticket state. */
     public void recordStatus(String status, String paymentReference, String lastErrorCode) {
         this.status = status;
         this.paymentReference = paymentReference;
         this.lastErrorCode = lastErrorCode;
+    }
+
+    public boolean acquireRecoveryLease(UUID token, Instant now, Instant until, int maxAttempts) {
+        if (recoveryAttempts >= maxAttempts ||
+                (recoveryLeaseUntil != null && recoveryLeaseUntil.isAfter(now))) {
+            return false;
+        }
+        recoveryAttempts++;
+        recoveryLeaseToken = token;
+        recoveryLeaseUntil = until;
+        return true;
+    }
+
+    public void releaseRecoveryLease(UUID token) {
+        if (token.equals(recoveryLeaseToken)) {
+            recoveryLeaseToken = null;
+            recoveryLeaseUntil = null;
+        }
     }
 }

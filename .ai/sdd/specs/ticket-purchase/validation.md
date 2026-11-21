@@ -2,8 +2,9 @@
 
 **Branch:** `4-feat-ticket-purchase`
 **Phase:** PL7
-**Status (latest developer verification, 2026-11-21 01:46 UTC):** `TASK-TKP-02` through `TASK-TKP-11` passed the **selected local** regression/integration checks, culminating in **117/117 tests**, `Failures: 0`, `Errors: 0`, `Skipped: 0`, `BUILD SUCCESS` (20 new TASK-TKP-11 methods + 97 earlier methods). `TASK-TKP-01` has a historical test-first **RED** (404 instead of 201) and has **not** been rerun with the current purchase controller; its owned-ticket GET still awaits TASK-TKP-13. Real Core login/logout→Ticketing, deployed Compose runtime, full current `mvn verify`, Saga/reconciliation, and post-change CI remain unverified.
-**Scope:** Chronological record of the initial `TASK-TKP-01` RED, subsequent local selected results for `TASK-TKP-02`–`TASK-TKP-11`, and historical failures/corrections. Earlier sections retain their **at-the-time preparation/checkpoint** language; the latest observed selected total is **117**, not the sum of overlapping runs. The selected HTTP tests demonstrate purchase/issuance in a local test context (with Core stubbed), **not** full original Scenario 1 acceptance, live Core revocation, deployed service integration or production-ready Saga recovery.
+**Latest observed verification (2026-11-21):** Backend TASK-TKP-02–13: **152/152 selected Maven tests PASS**, zero failures/errors/skips, `BUILD SUCCESS` (confirmed 12:47:09 UTC; Java 21, PostgreSQL 16/Testcontainers, Flyway V1+V2). Frontend TASK-TKP-14: **54/54 Vitest tests PASS across 11 files** (51 pre-wording-correction tests + 3 presentation regression tests); **`npm.cmd run build` PASS** and **`npm.cmd run lint` PASS** in the earlier pre-wording-correction local run. The post-correction browser screenshot confirms the updated label is displayed; latest local build/lint rerun results have not been separately supplied. All frontend results are from the developer's local Windows 11 PowerShell execution. Details and environment workaround are recorded below.
+**Full-stack browser happy path (developer-observed, 2026-11-21): PASS.** Docker Compose: eight services healthy; Ticketing health returned `{status: ok, service: ticketing}`; initially empty catalogue was correctly rendered, followed by a locally seeded *demo-only* ticket type; an actual passenger session was established via Core, the frontend completed a simulated-payment purchase, and My Tickets displayed the issued ticket. PostgreSQL query verified matching ticket UUID, `state=COMPRADO`, `remaining_journeys=1`, and purchase `status=COMPLETED`. **Additional developer confirmation:** the issued ticket remained visible in My Tickets after signing out and signing back in to the same passenger account. **Remaining:** persistence after an application/container restart, timeout/compensation/reconciliation live cases, and full Maven `verify`/CI remain unverified. A demo-only ticket type and test passenger were used; no official fares or real monetary charges are implied.
+**Scope:** Chronological evidence of earlier runs and corrections. Earlier 'pending' labels in historical sections are preserved as history. Backend selected tests mock the Core identity boundary; a live Core+Nginx+Compose **happy path** was later observed separately. Full `mvn verify`, CI, comprehensive E2E failure paths, simulator restart-safe reconciliation and real Notifications-down behavior remain unverified.
 
 ## Scope and traceability
 
@@ -310,3 +311,224 @@ mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=TicketPurchaseEndpointIntegrati
 **Developer rerun (finished 01:46:11 UTC):** Repeated the exact selected command above. **`BUILD SUCCESS` — 117/117 tests, 0 failures, 0 errors, 0 skipped; total time 56.312 s.** The new HTTP tests were **19/19 + 1/1**, and all **97 prior selected tests**, including the corrected TASK-TKP-09 regression (12/12), passed. Spring Boot/JPA/Flyway V1 and real PostgreSQL 16.16 Testcontainers were exercised. Expected negative-test SQL messages (`23505` uniqueness violations and `22001` oversized field) appeared but did not fail tests. Spring's generated development security password and default `open-in-view` warnings remain configuration follow-ups before deployment.
 
 **Verification boundary / next gate:** The successful result is the **selected TASK-TKP-02–11 local test run**, not a current full `mvn verify`, not a rerun of `TicketPurchaseAcceptanceTest`, and not a deployed, real-Core login/logout/revocation test. The missing `GET /api/v1/ticketing/tickets` is planned for TASK-TKP-13; TASK-TKP-12 must still address rejection/timeout persistence and payment reconciliation/compensation. `DEC-TKP-04` HTTP replay/pending behavior and the internal simulator architecture remain provisional for team review before PR. No post-TKP-11 CI or push is claimed.
+
+
+---
+
+## TASK-TKP-12 — Rejection, timeout, compensation and safe recovery (source prepared, 2026-11-21)
+
+**Starting point:** The user's current ZIP `ADS_PL2_MetroIsJustABus(5).zip` contains the TASK-TKP-09–11 purchase code and the last observed 117/117 selected regression results. Some introductory wording in `tasks.md`/`design.md` still referred to earlier unexecuted checkpoint states and was updated; the observed source of test evidence is the prior developer log, not this model's compilation.
+
+**Source changes:** Durable statuses (`REJECTED`, `PAYMENT_UNKNOWN`, `PAYMENT_APPROVED`, `COMPENSATING`, `COMPENSATION_PENDING`, `COMPENSATED`), short PostgreSQL V2 recovery lease and attempt counter, a `lookup`-only bounded reconciliation service, opt-in scheduler, technical reversal after confirmed approval and failed issuance. A 500 on gateway communication failure still contains a recoverable purchase; repeated confirmed refusal now returns 422 instead of misleading 202; unknown stays HTTP 202. Existing TKP-10 real DB rollback test is preserved and adapted to isolate transactional rollback from the new compensation path.
+
+**Added/updated validation methods:**
+
+- `PurchaseRecoveryIntegrationTest` — **14 new tests** for durable refusal, ambiguity, stable payment operation, approved/rejected/reversed provider lookup, missing reference, lookup failure, durable 3-attempt budget, no DB transaction during lookup, confirmed reversal, failed/unverifiable reversal, and concurrent lease ownership.
+- `PaymentAfterApprovalRecoveryIntegrationTest` — **2 new tests** with the real in-process simulator in `TIMEOUT_AFTER_APPROVAL` mode, confirming recovery by lookup with one persisted ticket and stable operation identity.
+- `PaymentBeforeProcessingRecoveryIntegrationTest` — **1 new test** with the real in-process simulator in `TIMEOUT_BEFORE_PROCESSING` mode; ambiguity never issues a ticket or reauthorizes.
+- `TicketPurchaseEndpointIntegrationTest` — **2 new methods** for rejected same-key replay and verified technical compensation replay, plus updated existing expectations for durable `REJECTED`/`PAYMENT_UNKNOWN`.
+- `TicketingSchemaMigrationTest` — **1 new method** verifies Flyway V2 and its three new recovery columns.
+- `PurchaseIssuanceIntegrationTest` — updated expected durable statuses; preserved the original PostgreSQL rollback assertion through direct `finalizeApproved` failure.
+
+**Run from the repository root (Windows PowerShell; Docker Desktop running):**
+
+```powershell
+mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=PurchaseRecoveryIntegrationTest,PaymentAfterApprovalRecoveryIntegrationTest,PaymentBeforeProcessingRecoveryIntegrationTest,TicketPurchaseEndpointIntegrationTest,TicketPurchaseHttpSimulatorIntegrationTest,PurchaseWorkflowSimulatorIntegrationTest,PurchaseIssuanceIntegrationTest,PurchaseOperationClaimIntegrationTest,SimulatedPaymentGatewayTest,TicketCatalogueIntegrationTest,TicketingApiContractTest,TicketingAuthorizationIntegrationTest,CoreIdentityClientHttpTest,TicketingJwtVerifierTest,TicketingRepositoryIntegrationTest,TicketingSchemaMigrationTest,TicketingPersistenceConfigurationTest" test
+```
+
+**Expected (not observed):** **137 selected tests** (117 previously observed + 20 new), 0 failures/errors/skips, `BUILD SUCCESS`. Until the developer runs this command and provides the actual output, mark TASK-TKP-12 **NOT RUN / PENDING**, not PASS. The historic `TicketPurchaseAcceptanceTest` remains excluded until TASK-TKP-13 implements owned-ticket GET.
+
+**Known limitations and approval gates:** Background recovery is disabled by default pending G2; controlled `reconcile(UUID)` is not an external REST endpoint. Unknown or `NOT_FOUND` payment state can never justify duplicate authorization. Reversal `NOT_FOUND`/`NOT_REVERSIBLE`/exception is not proof of compensation. A lost in-memory simulator map across restart may leave an unresolved operation requiring an approved durable provider or operator reconciliation; after the finite recovery budget it will not poll indefinitely. Full deployed Saga, live Core JWT/login/logout and service-down Notifications Scenario 9 remain **NOT RUN/BLOCKED**; `DEC-TKP-04` HTTP replay mapping and key retention remain provisional. No external payment, real charge/refund or cross-service 2PC exists.
+
+
+---
+
+## TASK-TKP-12 — Developer Maven confirmation (2026-11-21 12:31 UTC)
+
+**User-supplied terminal log** `Texto colado(20261121-123308).txt` (the user reported the terminal capture began after the Maven startup lines, but the final build summary is present). The exact selected Maven command is recorded in the previous TASK-TKP-12 section. **Observed:** `Tests run: 137, Failures: 0, Errors: 0, Skipped: 0`; **`BUILD SUCCESS`**; total time **01:05 min**, finished **2026-11-21T12:31:37Z**. The three newly added recovery test classes completed (14 + 2 + 1 tests); the two extra endpoint tests and the new Flyway V2 migration test account for the remaining three new methods. Existing 117 selected regression tests also passed. Real PostgreSQL 16.16/Testcontainers, Flyway migrations V1/V2, read/write transactions, payment simulator and HTTP security tests were exercised; Core remote validation was mocked in local integration tests. Expected negative-test SQL/log warnings do not indicate failures. **Do not label this a full `mvn verify` or deployed live-Core/Core-outage integration.**
+
+## TASK-TKP-13 — Passenger-scoped My Tickets and original acceptance test rerun (prepared, 2026-11-21)
+
+**Source prepared:** protected `GET /api/v1/ticketing/tickets` obtains the authenticated passenger from the verified Spring Security principal and queries Ticketing's PostgreSQL by `passenger_id`, ordered by `created_at DESC`. The existing `TicketSummaryResponse` exposes `ticketId`, `ticketTypeId`, `ticketTypeName`, state, nullable remaining journeys, nullable first validation and expiry; no owner/payment credentials are serialized. `@EntityGraph` fetches ticket type without lazy-load failures; read transaction is declared read-only; response includes `Cache-Control: no-store`. Unknown query/header `passengerId` does not affect the repository predicate. No change to ticket validation/activation, purchase lifecycle, schema or Core implementation.
+
+**New tests (14 methods, `PassengerTicketsIntegrationTest`):** empty list, two-passenger isolation, query/header ID spoofing, single-ticket fields, null first validation/expiry for unused pass, persisted activated validity, recent-first ordering, no response leakage or DB writes, missing/malformed credentials, staff 403, Core revocation 401, Core unavailable 503, JWT/Core identity mismatch 401. Real PostgreSQL 16 Testcontainers, real MockMvc/JWT filter, and stubbed Core identity boundary.
+
+**Historic test-first acceptance (`TicketPurchaseAcceptanceTest`, one existing method):** Retained its original HTTP 201, purchase/ticket SQL checks and subsequent owner GET assertion. Updated its obsolete simulator property to the actual `ticketing.payment.simulator.mode=APPROVE`; this makes the initial Scenario 1 RED eligible for a genuine rerun. **No GREEN claim until actually executed.** No real Core server is used in this test; the payment simulator and PostgreSQL are real test implementations.
+
+**Developer command from repository root (Docker Desktop required):**
+
+```powershell
+mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=TicketPurchaseAcceptanceTest,PassengerTicketsIntegrationTest,PurchaseRecoveryIntegrationTest,PaymentAfterApprovalRecoveryIntegrationTest,PaymentBeforeProcessingRecoveryIntegrationTest,TicketPurchaseEndpointIntegrationTest,TicketPurchaseHttpSimulatorIntegrationTest,PurchaseWorkflowSimulatorIntegrationTest,PurchaseIssuanceIntegrationTest,PurchaseOperationClaimIntegrationTest,SimulatedPaymentGatewayTest,TicketCatalogueIntegrationTest,TicketingApiContractTest,TicketingAuthorizationIntegrationTest,CoreIdentityClientHttpTest,TicketingJwtVerifierTest,TicketingRepositoryIntegrationTest,TicketingSchemaMigrationTest,TicketingPersistenceConfigurationTest" test
+```
+
+**Expected, not observed:** **152 selected tests** = 137 previously passed + 14 new owned-ticket tests + 1 previously excluded acceptance test, with `0 failures/errors/skips`, `BUILD SUCCESS`. If a failure occurs, preserve the real log and fix only the observed issue; do not increment the verified count until the user confirms. Live Core login/logout/revocation, Nginx/Compose runtime, Notifications outage and simulator restart recovery remain open gates for TKP-15/G2/G3; the endpoint contract remains provisional under DEC-TKP-03 until team review.
+
+
+---
+
+## TASK-TKP-13 — Developer Maven verification (2026-11-21 12:47 UTC)
+
+**Evidence:** user-supplied terminal log `Texto colado(20261121-124716).txt` (same selected command listed in the earlier TASK-TKP-13 section; includes original `TicketPurchaseAcceptanceTest`, 14 `PassengerTicketsIntegrationTest` methods and all previous selected classes). Final Maven output:
+
+```text
+[INFO] Tests run: 152, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  01:37 min
+[INFO] Finished at: 2026-11-21T12:47:09Z
+```
+
+**Observed:** 14/14 passenger-owned ticket GET integration tests, the original ticket purchase acceptance test, and 137/137 selected regressions passed with Java 21, Spring Boot 3.3.5, PostgreSQL 16 Testcontainers, Flyway V1+V2. Spring security/Core identity was exercised via local stubs/mocks, not a deployed Core service. Expected SQL negative-case errors and PowerShell `NativeCommandError` from Java warnings on stderr do not negate Maven `BUILD SUCCESS`.
+
+## TASK-TKP-14 — Prepared frontend implementation and test plan (2026-11-21)
+
+**Code:** `DEV/frontend/src/features/ticketing/` and three new `DEV/frontend/src/pages/` files. Existing frontend files changed only in `src/App.tsx` and `src/components/Navbar.tsx`, with additive routes/links. No npm dependency changes, migrations, backend modifications, or authentication-store edits. The existing gray/white/blue style, buttons, alerts, page headers and spacing are reused.
+
+**Source-only inspection:** TypeScript `transpileModule` (globally installed TypeScript) parsed 16 touched/created frontend `.ts`/`.tsx` files with **zero syntax diagnostics**. This is *not* `tsc -b` typechecking, `vite build`, `eslint`, or Vitest. An attempted `npm ci` inside the isolated authoring container timed out before package resolution; therefore **no frontend green claim is made**.
+
+**Prepared tests:** 7 in `ticketingApi.test.ts` (actual endpoint paths, catalogue values, JWT/header/payload, 202 nullable ticket, 422 error envelope, ambiguous network result, invalid server JSON and own-ticket response) and 10 in `ticketingPages.test.tsx` (catalogue navigation, empty catalogue, guest/staff guard, completed purchase, pending-key retry, ambiguous-key retry, rejected payment/new intent, owned ticket list and empty state). **17 new tests total**, not run. Additionally existing frontend Vitest tests must pass without regression. Server-side authorization remains the security boundary. These mocked frontend tests are not live Core/Compose/E2E verification.
+
+**Developer commands from repository root (Windows PowerShell; Node/npm and Docker Desktop as needed):**
+
+```powershell
+cd DEV/frontend
+npm.cmd ci
+npm.cmd run test:unit
+npm.cmd run build
+npm.cmd run lint
+```
+
+For file-captured output, from `DEV/frontend`:
+
+```powershell
+npm.cmd run test:unit 2>&1 | Tee-Object -FilePath tkp14-vitest.log
+npm.cmd run build 2>&1 | Tee-Object -FilePath tkp14-build.log
+npm.cmd run lint 2>&1 | Tee-Object -FilePath tkp14-lint.log
+```
+
+**Expected but not observed:** All 17 new and all existing Vitest tests pass; TypeScript build and lint report no failures. If test counts or failures differ, record the observed result rather than substituting a forecast. A runtime catalogue still depends on staff-configured rows (the backend contains no production prices); direct `npm run dev` Vite mode has no API proxy, while Compose/Nginx is intended for browser integration. TASK-TKP-15 must verify real login, purchase, issuance, My Tickets, Core communication and persistence in the assembled environment.
+
+
+---
+
+## TASK-TKP-14 — Developer frontend verification (2026-11-21, local Windows PowerShell)
+
+**Evidence:** Developer supplied terminal output for `npm.cmd run test:unit`, followed by successful `npm.cmd run build` and `npm.cmd run lint`, from `DEV/frontend`. The repository contains 17 new TASK-TKP-14 tests and 34 existing tests (auth/register). The **first test execution failed 51/51** because Node.js **26.13.1** exposed an unavailable experimental `localStorage`; all failures originated from `localStorage.clear()` / `localStorage.setItem()` in the test environment. This was an **environment/test harness incompatibility**, not 51 independent application assertions.
+
+**Remediation (process-local, no repository/dependency changes):**
+
+```powershell
+$env:NODE_OPTIONS = "--no-experimental-webstorage"
+npm.cmd run test:unit 2>&1 | Tee-Object -FilePath tkp14-vitest.log
+```
+
+**Observed successful rerun:**
+
+```text
+Test Files  10 passed (10)
+     Tests  51 passed (51)
+  Duration  4.94s
+```
+
+All **17 new** ticketing API/component tests and **34 existing** frontend regression tests passed. React Router v7 future-flag warnings and PowerShell `NativeCommandError` for messages written to stderr are non-fatal in this run. The environment workaround was set in the terminal session only; no source file or npm lockfile was changed to resolve it.
+
+**Production build, observed:**
+
+```powershell
+npm.cmd run build 2>&1 | Tee-Object -FilePath tkp14-build.log
+```
+
+`tsc -b && vite build` succeeded. Vite **6.4.6** transformed **127 modules** and reported **`built in 2.87s`**. Emitted assets were `dist/index.html`, CSS and JS. No typecheck/build error was reported.
+
+**Lint, observed:**
+
+```powershell
+npm.cmd run lint 2>&1 | Tee-Object -FilePath tkp14-lint.log
+```
+
+`eslint .` returned to the PowerShell prompt without diagnostics or reported errors.
+
+**Status:** TASK-TKP-14 **PASS** for local unit/component regression tests, TypeScript production build and lint. The **full-stack happy-path browser purchase was subsequently observed and database-verified**, as documented below. TASK-TKP-15 should still cover logout/login, restart and service-failure/recovery cases, plus any additional official acceptance conditions. Decisions `DEC-TKP-03/04` and the payment simulator recovery gate remain provisional.
+
+
+---
+
+## TASK-TKP-14 — Live Docker Compose and browser acceptance evidence (2026-11-21)
+
+**Source of evidence:** Developer-provided Docker CLI output, PowerShell REST responses, browser screenshots of the catalogue/checkout/My Tickets flow, and a PostgreSQL `psql` query. These results are *observations on the local developer environment*, not a CI run.
+
+1. `docker compose up -d --build`: Core, Ticketing, Notifications and Frontend images built, but the initial PostgreSQL container exited with code 126 because `docker/postgres/init-multi-db.sh` had CRLF line endings (`/bin/bash^M: bad interpreter`). The developer applied the LF correction, manually re-ran the DB initializer against the existing partially initialized Postgres volume, and restarted Compose. Subsequent `docker compose ps` displayed **eight services healthy** (Core, Ticketing, Frontend, Nginx, PostgreSQL, Notifications, RabbitMQ, Mailpit). No `docker compose down -v` was necessary.
+2. `Invoke-RestMethod http://localhost/api/v1/ticketing/health` returned `status=ok` and `service=ticketing` through Nginx; `GET /api/v1/ticketing/ticket-types` returned an empty catalogue. Frontend showed the correct empty-state message, proving the HTTP path worked without guessing fares.
+3. A **demo-only local fixture** was inserted into the developer PostgreSQL `ticket_types` table: `code=DEMO_SINGLE_1`, `name=Demo - Single Journey`, `price_amount=2.50`, `currency_code=EUR`, `journey_limit=1`, `validity_policy=FIRST_ACCEPTED_VALIDATION`, `is_available=TRUE`. This is *not* official fare data and should not be promoted as a production seed. The React catalogue then displayed the configured name, price, journey count, and Buy ticket button.
+4. Browser screenshots show an authenticated passenger session, an initially empty My Tickets page, the Confirm Purchase screen for the demo fare, the success indication `Purchase completed. Your ticket has been issued.`, and the My Tickets screen showing one purchased ticket with one journey remaining and dates `Not yet set`. The payment provider was the **in-process simulator**, not a real bank/payment processor.
+5. The developer ran an independent read of the actual development DB:
+
+```powershell
+docker exec mjb-postgres psql -U mjb -d ticketing_db -c "SELECT t.id AS ticket_id, t.state, t.remaining_journeys, p.status AS purchase_status FROM tickets t JOIN purchases p ON p.id = t.purchase_id ORDER BY t.created_at DESC LIMIT 5;"
+```
+
+**Observed output:**
+
+```text
+ticket_id                              | state    | remaining_journeys | purchase_status
+---------------------------------------+----------+--------------------+----------------
+d6e4fb27-3138-41e6-b455-a67fb18e2326 | COMPRADO |                  1 | COMPLETED
+(1 row)
+```
+
+The UUID matches the ticket displayed in My Tickets. This independently verifies the **happy-path** persistence and association between a completed purchase and exactly one issued ticket in this local database query. It does not prove idempotency under retry in the live deployment, nor post-restart durability or the reliability of the simulator after a restart.
+
+**Remaining before comprehensive sign-off / PR:** Verify logout + login retrieves the same ticket, app restart persistence, production-like Core failure handling, payment timeout/rejection/compensation/reconciliation in Docker, and full repository CI/PL7 checks. Keep demo fixture confined to local development; coordinate provisional decisions with the team. Visual follow-up (nonblocking): present `FIRST_ACCEPTED_VALIDATION` as a human-readable label rather than a raw enum/code.
+
+
+---
+
+## TASK-TKP-14 — Minor UI wording correction, pending local rerun (2026-11-21)
+
+**Scope:** `FIRST_ACCEPTED_VALIDATION` was observed as a raw technical validity-policy code in the live Ticket Catalogue and Confirm Purchase screenshots. The frontend now displays **“Validity starts on first validation”** at both presentation points using one shared `formatValidityPolicy()` helper. The API, PostgreSQL schema, Flyway migrations, policy identifier and semantics remain unchanged. Other/unknown policy values are left unchanged instead of assuming unsupported expiry durations. No official fares or demo seeding are introduced.
+
+**Regression tests added (NOT YET EXECUTED locally):** two pure presentation tests (known-code mapping and unknown-value fallback) plus one React component test confirming the catalogue and checkout show the same human-readable label. The last **observed** frontend baseline remains **51/51 passed, TypeScript/Vite build passed, ESLint passed**; expected next count is **54 frontend tests** if the existing suite is unchanged. The previously observed backend baseline remains 152/152 selected Maven tests. The developer must rerun the frontend checks and then confirm the label in the deployed Docker frontend.
+
+**Suggested local validation:**
+
+```powershell
+cd DEV/frontend
+$env:NODE_OPTIONS = "--no-experimental-webstorage"  # Node 26 / jsdom workaround
+npm.cmd run test:unit
+npm.cmd run build
+npm.cmd run lint
+cd ../..
+docker compose up -d --build frontend
+```
+
+Refresh `http://localhost/tickets/catalogue`; verify the demo fixture (if present **locally**) displays the readable label there and on the checkout page. The demo row is private to the local PostgreSQL Docker volume and is **not distributed by Git merge**. Use local SQL or a team-approved demo fixture to seed other development environments if needed; do not introduce unofficial fares through Flyway production migrations.
+
+
+---
+
+## TASK-TKP-14 — Validity-label regression rerun and visual check (2026-11-21)
+
+**Observed:** After applying `MetroIsJustABus_TKP-14_Validity_Label_Fix.zip`, the developer executed `npm.cmd run test:unit` with Node.js Web Storage experimental behavior disabled in the existing PowerShell session (`NODE_OPTIONS=--no-experimental-webstorage`). Vitest reported:
+
+```text
+Test Files  11 passed (11)
+     Tests  54 passed (54)
+   Start at  13:53:01
+   Duration  5.25s
+```
+
+The passing suite included `src/features/ticketing/__tests__/presentation.test.ts` (2 tests) and `src/features/ticketing/__tests__/ticketingPages.test.tsx` (11 tests), alongside the existing frontend tests. React Router future-flag warnings were emitted, but there were no test failures.
+
+**Visual evidence:** The developer subsequently supplied a new browser screenshot of the running Ticket Catalogue showing the existing demo fare with the user-facing string **“Validity starts on first validation”** (instead of raw `FIRST_ACCEPTED_VALIDATION`). The existing white card, blue button, spacing, typography and Navbar were retained. This establishes that the deployed frontend presented the updated catalogue label; the corrected checkout label was covered by the unit/component tests but was not separately shown in the latest screenshot.
+
+**Validation boundary:** Local `npm.cmd run build` and `npm.cmd run lint` were confirmed **before** this small wording correction (see above); their **post-correction terminal outputs have not been supplied**. The updated Docker/browser view indicates that a changed frontend bundle was served, but it is not proof of the local post-correction ESLint run. Backend evidence remains **152/152 selected tests PASS** from the preceding checkpoint. Logout/login retrieval of the same purchased ticket and failure/recovery-after-restart scenarios remain unchecked.
+
+
+---
+
+## TASK-TKP-14 — Session continuity verified after purchase (2026-11-21)
+
+**Developer observation:** After the successful local full-stack browser purchase and independent PostgreSQL verification, the developer **signed out, signed back in using the same test passenger account**, and confirmed that the previously issued ticket remained visible under **My Tickets**. This is evidence of successful authenticated reread across a **new browser login session** using the running Core, Ticketing, Nginx and PostgreSQL services. It does **not** constitute proof of persistence after restarting the Ticketing process or PostgreSQL container.
+
+**Current verified evidence (cumulative, not unique tests):** 152/152 selected Ticketing Maven tests PASS; 54/54 frontend Vitest tests PASS; local frontend TypeScript/Vite build and ESLint PASS **before** the final policy-label wording fix; updated catalogue wording observed running in Docker; live browser purchase/issuance/My Tickets and PostgreSQL persistence PASS; logout/login ticket retrieval PASS. The final policy-label fix has not been followed by separately supplied local build/lint terminal outputs.
+
+**Still to validate before broad PL7/PR claims:** Full `mvn verify`/CI, cross-service failure/timeout/compensation, concurrent live retries, recovery after application restart and the simulator's lost in-memory payment-operation map, Notifications-down scenario, and final team approval of `DEC-TKP-01` through `DEC-TKP-04`. The test fare and test account are local-only; neither is shipped to Git or other developers through a merge.
