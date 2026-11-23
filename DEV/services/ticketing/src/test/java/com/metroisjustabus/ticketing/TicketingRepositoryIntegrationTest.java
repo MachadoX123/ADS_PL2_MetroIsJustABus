@@ -26,6 +26,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.jdbc.Sql;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -67,6 +68,7 @@ class TicketingRepositoryIntegrationTest {
     }
 
     @Test
+    @Sql(statements = "TRUNCATE TABLE tickets, purchases, ticket_types CASCADE")
     void catalogue_AvailableType_FindsCodeAndPrice() {
         TicketType available = types.saveAndFlush(type("CATALOGUE_AVAILABLE", true));
         types.saveAndFlush(type("CATALOGUE_DISABLED", false));

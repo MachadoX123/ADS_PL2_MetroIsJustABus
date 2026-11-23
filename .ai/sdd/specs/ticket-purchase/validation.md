@@ -1,8 +1,10 @@
 # Validation — Ticket Purchase & Issuance
 
+**PR #9 catalogue bootstrap — locally validated 2026-11-23:** Full Maven verify plus Checkstyle/PMD: **156 tests PASS, zero failures/errors/skips, BUILD SUCCESS**. The rebuilt local Ticketing service is healthy; the catalogue API exposes all four V3 types and preserves the older local demo row. Three Playwright API cases passed; after installing the missing Chromium executable, the UI purchase/new-login case passed separately. The Notifications-outage case was intentionally skipped in this run. Shared dev deployment, the new commit's CI and overall PR approval remain pending; the simulator restart limitation is unchanged.
+
 **Branch:** `4-feat-ticket-purchase`
 **Phase:** PL7
-**Latest observed verification (2026-11-21):** Full local `mvn -f DEV/services/ticketing/pom.xml -B verify`: **153 tests, zero failures/errors/skips, BUILD SUCCESS**, 01:09 min, finished 15:57:54 UTC (Java 21.0.9/PostgreSQL 16.16/Testcontainers/Flyway V1+V2). Historical frontend Vitest **54/54 PASS**; final post-wording TypeScript/Vite build **PASS** (127 modules, 3.11s) and ESLint **PASS** (no diagnostics). Developer Windows PowerShell evidence, not agent-run or CI-run results.
+**Historical verification before V3 (2026-11-21):** Full local `mvn -f DEV/services/ticketing/pom.xml -B verify`: **153 tests, zero failures/errors/skips, BUILD SUCCESS**, 01:09 min, finished 15:57:54 UTC (Java 21.0.9/PostgreSQL 16.16/Testcontainers/Flyway V1+V2). Historical frontend Vitest **54/54 PASS**; final post-wording TypeScript/Vite build **PASS** (127 modules, 3.11s) and ESLint **PASS** (no diagnostics). Developer Windows PowerShell evidence, not agent-run or CI-run results.
 **Full-stack local verification (2026-11-21): PASS.** Default Playwright suite **4 passed / 1 intentionally skipped / 0 failed (6.5s)**; separate Notifications-down case **1 passed / 0 skipped / 0 failed (4.9s)** and Notifications subsequently restored healthy. Ticketing application restart retained the same committed ticket and purchase with COMPRADO/COMPLETED and one ticket per purchase; authenticated My Tickets reread observed. Tests used real Nginx/Core/Ticketing/PostgreSQL and the configured in-process payment simulator with local demo fare data. The payment itself is simulated as required.
 **Scope:** Chronological local evidence with the final scenario matrix below as current status. Earlier prepared/pending entries remain historical and are superseded by later observations. Java integration tests use real PostgreSQL with a controlled/mocked Core boundary; separate Playwright checks exercise real Core. The local TKP-15 validation checkpoint is complete with disclosed coverage limits. Actual CI/CD (TKP-16), team design approvals and simulator restart-safe reconciliation of uncertain payments are not approved or proven by this checkpoint.
 
@@ -500,7 +502,7 @@ cd ../..
 docker compose up -d --build frontend
 ```
 
-Refresh `http://localhost/tickets/catalogue`; verify the demo fixture (if present **locally**) displays the readable label there and on the checkout page. The demo row is private to the local PostgreSQL Docker volume and is **not distributed by Git merge**. Use local SQL or a team-approved demo fixture to seed other development environments if needed; do not introduce unofficial fares through Flyway production migrations.
+After deploying the version containing V3, refresh `http://localhost/tickets/catalogue`; the four default demo types are now provisioned by Flyway, so manual SQL insertion is no longer the bootstrap procedure. Existing same-code rows keep their configured values/availability. The older manually inserted `DEMO_SINGLE_1` remains local historical data and is not copied, changed or removed by V3. Prices in the seed are explicitly illustrative; pass activation/expiry logic remains unchanged.
 
 
 ---
@@ -543,7 +545,7 @@ The passing suite included `src/features/ticketing/__tests__/presentation.test.t
 
 ### Test environment and execution commands
 
-Prerequisites: Docker Desktop running; `docker compose ps` with healthy Core, Ticketing, PostgreSQL, Nginx, Frontend; Ticketing's `PAYMENT_SIMULATOR_MODE` defaults to `APPROVE`; at least **one available configured ticket type in the local development `ticketing_db`**. `DEMO_SINGLE_1` used in the historical browser test was inserted **manually into that developer's local DB**, not included in source or Flyway. This suite creates fresh fictitious `@example.com` test accounts, purchase operations and issued tickets; **do not run against production/shared data**. Tests use the existing Playwright Chromium project and `BASE_URL` (`http://localhost` by default), through the real Nginx/Core/Ticketing/PostgreSQL services. Backend Testcontainers tests do not require this local fixture.
+Prerequisites: Docker Desktop running; `docker compose ps` with healthy Core, Ticketing, PostgreSQL, Nginx, Frontend; Ticketing's `PAYMENT_SIMULATOR_MODE` defaults to `APPROVE`; at least **one available configured ticket type in the local development `ticketing_db`**. `DEMO_SINGLE_1` used in the historical browser test was inserted **manually into that developer's local DB**. For new runs, deploy the version containing V3: it bootstraps four available demo types without manual SQL, while preserving existing same-code configuration. This suite creates fresh fictitious `@example.com` test accounts, purchase operations and issued tickets; **do not run against production/shared data**. Tests use the existing Playwright Chromium project and `BASE_URL` (`http://localhost` by default), through the real Nginx/Core/Ticketing/PostgreSQL services. Backend Testcontainers tests do not require this local fixture.
 
 From repository root:
 
@@ -699,7 +701,7 @@ The Chromium installation initially stalled at 100%; the first E2E run had three
 
 After the separate Notifications outage and restoration, the developer verified restart using ticket `84a218d9-e722-4f3b-83c6-ae0ea386e8c1` (both before and after the actual restart, not only logout/login). The second ticket shown in My Tickets has a different UUID and is not a duplicate of that purchase. Completed-purchase persistence does not prove recovery of pending payments after the simulator loses its in-memory map.
 
-Evidence supplied in this conversation: `image(4).png` initial UI launch failure, `image(5).png` installer stall, `image(6).png` four-case PASS, `image(7).png` outage PASS, `image(8).png` Notifications restored healthy, `image(9).png` authenticated My Tickets, `image(10).png` SQL before/after and Ticketing healthy, `ticketing-mvn-verify.log` full Maven verify, `image(20261121-160629).png` final frontend build/lint. Screenshots/logs remain external validation evidence; do not add generated reports, the Maven log, test credentials or demo database rows to the feature commit. The earlier commands using the historical ticket ID apply only if that ticket exists; the actual restart evidence above identifies the ticket used at this checkpoint.
+Evidence supplied in this conversation: `image(4).png` initial UI launch failure, `image(5).png` installer stall, `image(6).png` four-case PASS, `image(7).png` outage PASS, `image(8).png` Notifications restored healthy, `image(9).png` authenticated My Tickets, `image(10).png` SQL before/after and Ticketing healthy, `ticketing-mvn-verify.log` full Maven verify, `image(20261121-160629).png` final frontend build/lint. Screenshots/logs remain external validation evidence; do not add generated reports, the Maven log, test credentials or database dumps to the feature commit. The separately reviewed V3 catalogue seed is versioned source, not an export of local purchases or accounts. The earlier commands using the historical ticket ID apply only if that ticket exists; the actual restart evidence above identifies the ticket used at this checkpoint.
 
 ### Explicit remaining gates
 
@@ -707,3 +709,98 @@ Evidence supplied in this conversation: `image(4).png` initial UI launch failure
 - **G2 reliability limit:** in-process payment operations are not durable across simulator restart; background reconciliation defaults off. Controlled rejection/timeout/compensation tests passed, but durable pending-payment recovery still needs an agreed solution and verification.
 - **Team design review:** DEC-TKP-01–04 and remaining simulator/catalogue/policy agreements are not silently approved by the developer's successful test runs.
 - **Live coverage limits:** live Docker fault injection for rejection/issuance failure/timeouts, four runtime fares and a configured daily pass were not executed at this checkpoint. Integration-level PASS must not be relabeled full-stack PASS.
+
+
+## PR #9 review — Runtime catalogue seed (2026-11-23)
+
+### Request and delivered scope
+
+Runtime catalogue data must be available for testing and dev. V1 creates the schema and V2 adds recovery metadata; neither supplied runtime ticket types. Prior four-type fixtures ran only in test databases, and the historical `DEMO_SINGLE_1` row existed only in one developer's local volume.
+
+`DEV/services/ticketing/src/main/resources/db/migration/V3__seed_ticket_catalogue.sql` now bootstraps missing catalogue codes:
+
+| Code | Display name | Demo price | Currency | Journey limit | Validity policy |
+|---|---|---|---|---|---|
+| `SINGLE_JOURNEY` | Demo - Single Journey | 1.00 | EUR | 1 | `PER_JOURNEY` |
+| `TEN_JOURNEYS` | Demo - 10 Journeys | 2.00 | EUR | 10 | `PER_JOURNEY` |
+| `DAILY_24H` | Demo - Daily Pass (24h) | 3.00 | EUR | NULL | `FIRST_ACCEPTED_VALIDATION` |
+| `MONTHLY_PASS` | Demo - Monthly Pass | 4.00 | EUR | NULL | `FIRST_ACCEPTED_VALIDATION` |
+
+These are illustrative amounts already used by the controlled test fixtures, not official fares. New rows are available. Existing same-code rows are left intact, including unavailable types, custom prices/IDs/policies and timestamps. The database's existing UUID default allocates new IDs. Purchases, tickets and the separate historical local demo row are untouched. There is no automatic reactivation, pass activation, expiry calculation or customer/account seeding.
+
+Following the repository's Core seed convention, V3 lives in the existing main Flyway migration directory and runs wherever this application version is deployed, including local/dev; it is not profile-restricted. Deploying an application image containing V3 is necessary. A PR push alone does not update the dev database. Official production catalogue decisions remain a separate concern.
+
+### Test changes and evidence boundary
+
+- The existing fixture SQL clears only the disposable test database's `tickets`, `purchases` and `ticket_types` before loading its original four fixed rows. Existing catalogue/schema assertions are unchanged.
+- `TicketingRepositoryIntegrationTest.catalogue_AvailableType_FindsCodeAndPrice` uses the same SQL isolation inside its existing `@DataJpaTest` rollback transaction. Its original exact-list assertion is preserved. Other existing tests and all application Java/React sources remain unchanged.
+- New `TicketCatalogueSeedMigrationTest` uses PostgreSQL 16 Testcontainers and per-test schemas, without application test fixtures. New identifiers:
+  - `migration_FreshDatabase_SeedsFourAvailableDemoTypesWithoutPurchases`
+  - `migration_ExistingV2Catalogue_PreservesConfiguredTypeAndPurchase`
+  - `migration_Rerun_DoesNotDuplicateTypesOrResetEditedPrice`
+- **Executed by the agent:** the original new Testcontainers test source compiled with Java 21. Its three test bodies passed against actual PostgreSQL **16.16** and Flyway **10.10.0**, using a temporary local-connection harness because Docker is unavailable here. A fourth temporary diagnostic passed after loading the fixture script twice, verifying four rows, original fixture IDs/names and prices. **4/4 diagnostic cases passed; no tests skipped.** The connection-only harness and extra diagnostic are not included in the patch.
+- **Initial preparation boundary (superseded by developer results below):** The agent initially could not run Docker/Testcontainers or full Maven in its environment. The later developer run completed the unmodified harness, full Maven verify, Checkstyle/PMD and local seeded-stack API/UI checks. Shared dev deployment and new-commit CI remain pending. Agent diagnostics and developer-run results are recorded separately.
+- **Historical evidence, before this seed:** 153 Java tests passed locally; after the rebase 54 frontend tests, build and lint passed. CI Checkstyle 3.3.1 (Google rules) and PMD 3.28.0/7.17.0 finished with BUILD SUCCESS on 2026-11-21. Preserve those outcomes as historical; do not relabel them as V3 execution evidence. The later run below confirms all **156 tests**, including the three new migration cases, actually passed; the earlier 153-test result remains historical.
+
+### Local verification after extracting this patch
+
+Keep Docker Desktop running. From the repository root:
+
+```powershell
+mvn -f DEV/services/ticketing/pom.xml -B verify checkstyle:check pmd:check *> .\ticketing-catalogue-seed-verify.log
+$LASTEXITCODE
+```
+
+Expected: exit 0 and BUILD SUCCESS, with the complete existing test suite plus the three new seed tests executed. Inspect actual counts/failures/skips; do not assume success from the expected count. Send the log before committing if anything fails. No skip flags, rule changes or CI changes are introduced by this patch.
+
+To apply V3 to the local stack, build and start the updated Ticketing service:
+
+```powershell
+docker compose up -d --build ticketing
+docker compose ps ticketing
+```
+
+Wait for Ticketing to be healthy. Do not delete database volumes, edit V1/V2, run Flyway clean or reset migration history. Verify migration history and the public catalogue:
+
+```powershell
+docker exec mjb-postgres psql -U mjb -d ticketing_db -c "SELECT version, script, success FROM flyway_schema_history ORDER BY installed_rank;"
+(Invoke-RestMethod http://localhost/api/v1/ticketing/ticket-types) | Format-Table code,name,price,journeyLimit
+```
+
+Expected: successful V3 history and four newly bootstrapped demo types on an initially empty catalogue. An existing custom same-code type retains its values/availability; an older `DEMO_SINGLE_1` may appear as an additional row. Visit `/tickets/catalogue`, purchase as a passenger and check My Tickets. Running containers must actually contain this source version; merely restarting an older image will not add V3.
+
+For the existing real-stack purchase regression, from `DEV/frontend`:
+
+```powershell
+npx.cmd --yes --package=node@22 -- node .\node_modules\playwright\cli.js test e2e/ticket-purchase.spec.ts --project=chromium --reporter=list
+```
+
+Expected default suite: four passes and one intentionally skipped Notifications-outage case, assuming all stack prerequisites and Chromium are available. For V3, the initial run passed the three API cases, skipped the outage case and failed before launching the UI browser because Chromium was absent. After installing the local headless shell with Node 22, the UI case passed separately; the full default command was not rerun as a single four-pass execution. For shared dev, deploy the team's traceable image/version containing V3 through the existing process, then confirm the same migration/API/UI outcomes; no deployment is claimed here.
+
+### PR and documentation follow-up
+
+Keep PR #9 and `Refs #6`. The prior RF-023 uncertain-payment/simulator-restart limitation and RF-026 validation ownership notes remain valid; this seed does not resolve them. Replace any current note that says demo catalogue rows still require manual SQL with the V3 bootstrap/deployment instructions above. Staff catalogue administration remains outside this change.
+
+Before the next push, run `git fetch origin` and check whether `origin/main` advanced. If an update/rebase is needed, preserve local changes and resolve it before the final validation/push. Do not reuse the previous rebase's explicit force-with-lease expected hash: the remote branch has already been updated since that backup.
+
+
+## Catalogue seed validation closure — 2026-11-23
+
+This section records actual developer-supplied terminal/log evidence after applying the seed patch; it supersedes the preparation-only/expected outcomes above. No new source code, migration, assertions, dependencies or infrastructure changes were needed during this closure.
+
+| Check | Observed result | Evidence and limits |
+|---|---|---|
+| Full Maven verify + Checkstyle + PMD | **PASS** | `ticketing-catalogue-seed-verify.log`: **156 tests, 0 failures, 0 errors, 0 skipped**; JAR packaged; Checkstyle 3.3.1 reports 0 violations; PMD 3.28.0/7.17.0 check completes; BUILD SUCCESS, **01:17 min**, finished **2026-11-23T23:09:43Z**. |
+| New seed migration tests | **3/3 PASS** | Actual unmodified `TicketCatalogueSeedMigrationTest` under Testcontainers: fresh V1/V2/V3 bootstrap, V2 upgrade preserving existing catalogue/purchase/ticket/local-demo data, and rerun preserving edited configuration. |
+| Existing repository/catalogue/schema/acceptance regressions | **PASS** | Included in the 156-test Maven total with V3 active; no assertions removed and no migration excluded. |
+| Local Ticketing image rebuild/start | **PASS** | `docker compose up -d --build ticketing`; Docker build completes; service reports healthy. This is a local image built from working-tree source, not a claim about a CI-promoted image or shared dev. |
+| Complete local stack | **8 services healthy** | `docker compose up -d` starts the gateway and other previously stopped services. Initial connection failure on localhost occurred before the gateway was started. |
+| Runtime catalogue over Nginx | **PASS** | GET `http://127.0.0.1/api/v1/ticketing/ticket-types` returns DAILY_24H (EUR 3.00), MONTHLY_PASS (EUR 4.00), SINGLE_JOURNEY (EUR 1.00, 1 journey), TEN_JOURNEYS (EUR 2.00, 10 journeys), and preserved DEMO_SINGLE_1 (EUR 2.50, 1 journey). Five total rows are expected for this existing local volume. No direct SQL migration-history output was supplied; this records the observed API catalogue. |
+| Real-stack Playwright API regressions | **3 PASS** | Anonymous purchase rejection, same-key replay/concurrency, and two-passenger ticket isolation passed in the initial run. UI failed before test execution because its browser executable was missing; that initial run is not recorded as an all-pass run. |
+| Real-stack Playwright UI regression | **1 PASS separately** | Headless shell installed using the existing local Playwright CLI under temporary Node 22. Rerun with `--grep AuthenticatedPassengerUi`: **1 passed (4.3s)**, test body 2.4s; covers purchase, issued ticket, logout and reread after a new login. No code/dependency change was made. |
+| Notifications-outage opt-in | **Intentionally skipped in this increment** | Earlier outage validation remains historical; it was not repeated for this catalogue-only change. |
+| Shared dev rollout and new-commit CI | **Pending** | The version containing V3 must still be pushed/reviewed and deployed through the existing team process. Local container startup does not prove a shared dev deployment. |
+
+Java acceptance covers the configured seed/upgrade semantics on fresh databases. The runtime API result separately demonstrates the four demo types in an existing development volume while retaining the older local row. Existing same-code prices/availability remain protected by the migration and its upgrade test.
+
+The local verification needed for this catalogue-bootstrap increment is complete. Keep the same PR and branch. Before pushing, fetch origin and check the current main/remote branch state; rebase only when needed, preserving the local changes first. Update the existing PR with the seed migration and these results. Pending review, shared dev rollout and RF-023/RF-026 limits must not be relabeled as complete by this local evidence.

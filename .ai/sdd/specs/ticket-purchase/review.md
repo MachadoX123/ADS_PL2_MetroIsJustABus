@@ -1,10 +1,12 @@
 # Specification Validation & Review: Ticket Purchase & Issuance
 
+**PR #9 catalogue bootstrap — locally validated 2026-11-23:** Full Maven verify plus Checkstyle/PMD: **156 tests PASS, zero failures/errors/skips, BUILD SUCCESS**. The rebuilt local Ticketing service is healthy; the catalogue API exposes all four V3 types and preserves the older local demo row. Three Playwright API cases passed; after installing the missing Chromium executable, the UI purchase/new-login case passed separately. The Notifications-outage case was intentionally skipped in this run. Shared dev deployment, the new commit's CI and overall PR approval remain pending; the simulator restart limitation is unchanged.
+
 **Feature Name:** Ticket Purchase & Issuance  
 **Directory:** `.ai/sdd/specs/ticket-purchase/review.md`  
 **Branch:** `4-feat-ticket-purchase`  
 **SDLC Phase:** PL6 — Part 5: Specification Validation and AI Review  
-**Status:** Local TKP-15 validation checkpoint complete (2026-11-21): full Ticketing Maven verify **153/153 PASS**, frontend **54/54 Vitest PASS**, post-wording TypeScript/Vite build and ESLint PASS, default real-stack Playwright **4 PASS + 1 opt-in SKIP**, separate Notifications-outage run **1 PASS**, and completed-ticket restart/SQL/browser reread PASS. **TKP-16 CI/CD, team approvals and simulator restart-safe recovery of uncertain payments remain open.** This is not blanket production or all-scenarios live-E2E approval.
+**Status:** V3 catalogue bootstrap locally validated (2026-11-23): 156 Java tests, Checkstyle/PMD, local runtime catalogue and four applicable Playwright cases PASS (API and UI in separate runs). Shared dev deployment, new-commit CI and PR approval remain pending. RF-023 uncertain-payment recovery after simulator restart and RF-026 validation ownership remain as documented.
 **Reviewed artifacts:** [`requirements.md`](requirements.md), [`design.md`](design.md), [`tasks.md`](tasks.md)  
 **Authoritative context:** Course Project Statement v1.1 (repository baseline after 2026-11-20 merge), `REQ/REQUISITOS.md`, `.ai/steering/{product,tech-stack,conventions,principles}.md`, PL6 and PL7 instructions.
 
@@ -31,7 +33,7 @@ The review evaluated requirement provenance, testability, coverage of normal/fai
 
 **Original PL6 review outcome:** The three omitted acceptance cases and the task-graph discrepancy were corrected in the **draft documents**. An additional cross-repository check corrected the scenario count and clarified JWT, simulator, HTTP and state-encoding facts. The current baseline still contains **12 atomic feature requirements**, **11 Gherkin acceptance scenarios** and **16 implementation/validation tasks**. That original review did not establish test results or team approval; subsequent local PL7 evidence is recorded in `validation.md`.
 
-**No unsupported expansion:** This review did **not** add actual payment providers, ticket refunds/transfers, arbitrary fares, new cross-database foreign keys, real-time GPS, a new staff-management feature, or unrequested `purchase.*` events. Staff catalogue editing, ticket validation and occupancy remain outside this bounded feature. The distinction between technical Saga compensation and a passenger refund feature is preserved. **Next implementation checks:** ensure ticket owner/type match the referenced purchase in TASK-TKP-10, source the runtime catalogue without test-only fares, and verify production JWT secret/configuration before delivery.
+**No unsupported expansion:** This review did **not** add actual payment providers, ticket refunds/transfers, arbitrary fares, new cross-database foreign keys, real-time GPS, a new staff-management feature, or unrequested `purchase.*` events. Staff catalogue editing, ticket validation and occupancy remain outside this bounded feature. The distinction between technical Saga compensation and a passenger refund feature is preserved. **Next implementation checks:** ensure ticket owner/type match the referenced purchase in TASK-TKP-10, provide reproducible runtime demo data as now requested in PR #9 (without presenting illustrative prices as official fares), and verify production JWT secret/configuration before delivery.
 
 ---
 
@@ -149,3 +151,12 @@ Scenario: Staff role cannot use the passenger-only purchase operation
 Local TKP-15 validation checkpoint complete (2026-11-21): full Ticketing Maven verify **153/153 PASS**, frontend **54/54 Vitest PASS**, post-wording TypeScript/Vite build and ESLint PASS, default real-stack Playwright **4 PASS + 1 opt-in SKIP**, separate Notifications-outage run **1 PASS**, and completed-ticket restart/SQL/browser reread PASS. **TKP-16 CI/CD, team approvals and simulator restart-safe recovery of uncertain payments remain open.** This is not blanket production or all-scenarios live-E2E approval.
 
 `validation.md` final scenario matrix supersedes implementation-status wording in earlier dated checkpoints. All 12 requirements, 11 acceptance scenarios and 16 planned tasks are retained; no new business rules, fares, migration or feature scope were introduced by this documentation synchronization. Java tests use real PostgreSQL with controlled dependencies; live E2E evidence separately exercises Core/Nginx/Ticketing. Compensation/unknown-payment tests passing within one process do not establish durable recovery after simulator restart.
+
+
+## Catalogue bootstrap review — PR #9 (2026-11-23)
+
+**Review finding:** A new local/dev database needs purchasable ticket types without manual SQL insertion. This follow-up addresses that bootstrap gap; pending design decisions and overall PR approval remain separate.
+
+**Finding:** V1/V2 create/update the schema; the four fixture rows existed only under test resources. The historical manually inserted local demo row was not shipped by Git, so a new local/dev DB had an empty catalogue.
+
+**Resolution implemented and locally validated:** V3 supplies the four demo types using existing codes/policies and the same illustrative amounts as the fixtures. Preserve existing configured rows and purchase/ticket references. Isolate test fixtures rather than disabling the new migration. Update obsolete bootstrap instructions; preserve historical test evidence. Current validation and remaining deployment evidence are recorded in `validation.md`.

@@ -1,10 +1,12 @@
 # Feature Specification: Ticket Purchase & Issuance
 
+**PR #9 catalogue bootstrap — locally validated 2026-11-23:** Full Maven verify plus Checkstyle/PMD: **156 tests PASS, zero failures/errors/skips, BUILD SUCCESS**. The rebuilt local Ticketing service is healthy; the catalogue API exposes all four V3 types and preserves the older local demo row. Three Playwright API cases passed; after installing the missing Chromium executable, the UI purchase/new-login case passed separately. The Notifications-outage case was intentionally skipped in this run. Shared dev deployment, the new commit's CI and overall PR approval remain pending; the simulator restart limitation is unchanged.
+
 **Feature Name:** Ticket Purchase & Issuance  
 **Directory:** `.ai/sdd/specs/ticket-purchase/requirements.md`  
 **Branch:** `4-feat-ticket-purchase`  
 **SDLC Phase:** PL6 — Part 2: Specification  
-**Status:** Local TKP-15 validation checkpoint complete (2026-11-21): full Ticketing Maven verify **153/153 PASS**, frontend **54/54 Vitest PASS**, post-wording TypeScript/Vite build and ESLint PASS, default real-stack Playwright **4 PASS + 1 opt-in SKIP**, separate Notifications-outage run **1 PASS**, and completed-ticket restart/SQL/browser reread PASS. **TKP-16 CI/CD, team approvals and simulator restart-safe recovery of uncertain payments remain open.** This is not blanket production or all-scenarios live-E2E approval.
+**Status:** V3 catalogue bootstrap locally validated (2026-11-23): 156 Java tests, Checkstyle/PMD, local runtime catalogue and four applicable Playwright cases PASS (API and UI in separate runs). Shared dev deployment, new-commit CI and PR approval remain pending. RF-023 uncertain-payment recovery after simulator restart and RF-026 validation ownership remain as documented.
 
 ---
 
@@ -17,6 +19,7 @@ The feature belongs to the independently deployable **Ticketing & Validation Ser
 **In scope:**
 
 - Read available ticket types and their configured prices for the purchase flow: single journey, 10 journeys, daily pass (24 hours), and monthly pass.
+- Provide reproducible demo catalogue data for local/test/dev startup, as requested in PR #9 review; illustrative amounts are not official fares or a new pricing requirement.
 - Purchase and issue a ticket for an authenticated passenger, using the team's simulated payment gateway.
 - Persist the purchase outcome and issued ticket, retaining the link to the purchaser and the ticket type.
 - Protect critical purchase requests against duplicate issuance when the same operation is retried.
