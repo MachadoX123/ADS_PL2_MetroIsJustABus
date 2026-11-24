@@ -7,8 +7,9 @@ describe('TASK-TKP-14 validity policy presentation', () => {
       .toBe('Validity starts on first validation');
   });
 
-  it('does not invent semantics for unknown policy values', () => {
-    expect(formatValidityPolicy('FUTURE_POLICY_CODE')).toBe('FUTURE_POLICY_CODE');
-    expect(formatValidityPolicy('Valid for one day')).toBe('Valid for one day');
+  it('omits journey policies and values without a passenger-facing label', () => {
+    expect(formatValidityPolicy('PER_JOURNEY')).toBeNull();
+    expect(formatValidityPolicy('FUTURE_POLICY_CODE')).toBeNull();
+    expect(formatValidityPolicy(null)).toBeNull();
   });
 });

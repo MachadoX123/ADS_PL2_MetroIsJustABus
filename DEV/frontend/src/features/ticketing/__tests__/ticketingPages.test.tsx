@@ -22,7 +22,7 @@ const ticketTypeId = '21111111-1111-4111-8111-111111111111';
 const purchaseId = '32222222-2222-4222-8222-222222222222';
 const ticketId = '43333333-3333-4333-8333-333333333333';
 const passengerId = '54444444-4444-4444-8444-444444444444';
-const type = { id: ticketTypeId, code: 'SINGLE', name: 'Single Journey', price: '1.50', currency: 'EUR', journeyLimit: 1, validityPolicy: 'First validation' };
+const type = { id: ticketTypeId, code: 'SINGLE_JOURNEY', name: 'Single Journey', price: '1.50', currency: 'EUR', journeyLimit: 1, validityPolicy: 'PER_JOURNEY' };
 
 function renderPage(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -62,19 +62,28 @@ describe('TASK-TKP-14 catalogue / checkout / My Tickets UI', () => {
     renderPage('/tickets/catalogue');
     expect(await screen.findByText('Single Journey')).toBeInTheDocument();
     expect(screen.getByText('€1.50')).toBeInTheDocument();
+    expect(screen.getByText('1 journey')).toBeInTheDocument();
+    expect(screen.queryByText(type.code)).not.toBeInTheDocument();
+    expect(screen.queryByText(type.validityPolicy)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Buy Single Journey' }));
     expect(await screen.findByRole('heading', { name: 'Confirm Purchase' })).toBeInTheDocument();
+    expect(screen.getByText('€1.50')).toBeInTheDocument();
+    expect(screen.getByText('1 journey')).toBeInTheDocument();
+    expect(screen.queryByText(type.code)).not.toBeInTheDocument();
+    expect(screen.queryByText(type.validityPolicy)).not.toBeInTheDocument();
   });
 
   it('knownValidityPolicy_hasSameReadableLabelInCatalogueAndCheckout', async () => {
     signIn();
     vi.mocked(api.getTicketCatalogue).mockResolvedValue([{
-      ...type, validityPolicy: 'FIRST_ACCEPTED_VALIDATION',
+      ...type, code: 'DAILY_24H', name: 'Daily Pass', journeyLimit: null,
+      validityPolicy: 'FIRST_ACCEPTED_VALIDATION',
     }]);
     renderPage('/tickets/catalogue');
     expect(await screen.findByText('Validity starts on first validation')).toBeInTheDocument();
     expect(screen.queryByText('FIRST_ACCEPTED_VALIDATION')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Buy Single Journey' }));
+    expect(screen.queryByText('DAILY_24H')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Buy Daily Pass' }));
     expect(await screen.findByRole('heading', { name: 'Confirm Purchase' })).toBeInTheDocument();
     expect(screen.getByText('Validity starts on first validation')).toBeInTheDocument();
     expect(screen.queryByText('FIRST_ACCEPTED_VALIDATION')).not.toBeInTheDocument();

@@ -19,6 +19,7 @@ export function TicketCheckout() {
   const [failure, setFailure] = useState<TicketingApiError | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const type = catalogue.data?.find((item) => item.id === ticketTypeId);
+  const validityLabel = formatValidityPolicy(type?.validityPolicy ?? null);
   const completed = result?.purchaseStatus === 'COMPLETED' && Boolean(result.ticketId);
   const pending = result?.httpStatus === 202 || (result !== null && !completed);
   const definiteFailure = failure?.code === 'PAYMENT_REJECTED' || failure?.code === 'PAYMENT_COMPENSATED';
@@ -77,7 +78,7 @@ export function TicketCheckout() {
                 <span className="text-lg font-bold text-gray-900">{formatFare(type.price, type.currency)}</span>
               </div>
               {type.journeyLimit !== null && <p className="text-gray-600">{type.journeyLimit} {type.journeyLimit === 1 ? 'journey' : 'journeys'}</p>}
-              {type.validityPolicy && <p className="text-gray-600">{formatValidityPolicy(type.validityPolicy)}</p>}
+              {validityLabel && <p className="text-gray-600">{validityLabel}</p>}
             </div>
             {completed && (
               <Alert variant="success" data-testid="purchase-completed">

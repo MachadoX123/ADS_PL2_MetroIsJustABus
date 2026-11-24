@@ -8,11 +8,11 @@ export function formatFare(amount: string, currency: string): string {
   }
 }
 
-/** Human-facing description for an explicitly known validity policy. */
-export function formatValidityPolicy(policy: string): string {
+/** Only policies with a passenger-facing explanation are displayed. */
+export function formatValidityPolicy(policy: string | null): string | null {
   return policy === 'FIRST_ACCEPTED_VALIDATION'
     ? 'Validity starts on first validation'
-    : policy;
+    : null;
 }
 
 export function formatTicketState(state: string): string {
