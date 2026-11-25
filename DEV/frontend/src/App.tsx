@@ -4,6 +4,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Register } from './pages/Register';
 import { Login } from './pages/Login';
 import { Navbar } from './components/Navbar';
+import { TicketCatalogue } from './pages/TicketCatalogue';
+import { TicketCheckout } from './pages/TicketCheckout';
+import { MyTickets } from './pages/MyTickets';
+import { RequirePassenger } from './features/ticketing/components/RequirePassenger';
 import { useAuthStore } from './features/auth/useAuthStore';
 import { validateSession } from './features/auth/authApi';
 import { LinesList } from './features/network/LinesList';
@@ -49,6 +53,9 @@ export function App() {
               <Route path="/" element={<Navigate to="/lines" replace />} />
               <Route path="/register" element={<Register />} />
               <Route path="/login" element={<Login />} />
+              <Route path="/tickets/catalogue" element={<TicketCatalogue />} />
+              <Route path="/tickets/checkout/:ticketTypeId" element={<RequirePassenger><TicketCheckout /></RequirePassenger>} />
+              <Route path="/tickets" element={<RequirePassenger><MyTickets /></RequirePassenger>} />
               <Route
                 path="/dashboard"
                 element={
