@@ -9,3 +9,11 @@
 | CAP-T5 | Próximos incrementos | RF-034 a RF-037 | CAP-T4 e validação de bilhetes para RF-035 | Especificar e validar cada requisito na mesma branch, pela ordem dos requisitos. |
 
 Antes de cada commit, executar as verificações aplicáveis e `git diff --cached --check`. Registar em `validation.md` o comando e os identificadores dos testes observados.
+
+### CAP-T2 — Testes do Core
+
+- CAP-S1 e CAP-S7 — `updateCapacity_staffSetsInitialCapacity_persistsAndAppearsInPublicSchedule`
+- CAP-S2 — `updateCapacity_inactiveScheduleAndRepeatedValue_updatesOnce`
+- CAP-S3 — `updateCapacity_missingInvalidOrPassengerSession_keepsStoredValue`
+- CAP-S4 — `updateCapacity_invalidBody_returnsBadRequestWithoutWriting`, `updateCapacity_invalidUuid_returnsBadRequestWithoutWriting`
+- CAP-S5 — `updateCapacity_wrongLineScheduleOrTrip_returnsNotFoundWithoutWriting`
