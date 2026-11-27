@@ -129,13 +129,14 @@ export async function searchStopsByName(name: string): Promise<StopSummary[]> {
 }
 
 // Schedule API functions
-async function fetchSchedules<T>(lineId: string, endpoint: string): Promise<T> {
+async function fetchSchedules<T>(lineId: string, endpoint: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  headers.set('Content-Type', 'application/json');
+  headers.set('Accept', 'application/json');
   const response = await fetch(`/api/v1/lines/${lineId}/schedules${endpoint}`, {
     method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
+    ...init,
+    headers,
   });
 
   const data = await response.json().catch(() => null);
@@ -171,6 +172,31 @@ export async function getScheduleById(lineId: string, scheduleId: string): Promi
   return fetchSchedules<Schedule>(lineId, `/${scheduleId}`);
 }
 
+export interface UpdatePlannedTripCapacity {
+  scheduleId: string;
+  plannedTripId: string;
+  token: string;
+  capacity: number;
+}
+
+export async function updatePlannedTripCapacity(lineId: string, update: UpdatePlannedTripCapacity) {
+  const { scheduleId, plannedTripId, token, capacity } = update;
+  const payload = await fetchSchedules<unknown>(
+    lineId,
+    `/${scheduleId}/planned-trips/${plannedTripId}/capacity`,
+    {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ capacity }),
+    },
+  );
+  const parsed = PlannedTripCapacityResponseSchema.safeParse(payload);
+  if (!parsed.success) {
+    throw new NetworkApiError('INVALID_RESPONSE', 'The server returned an invalid capacity response.', 200);
+  }
+  return parsed.data;
+}
+
 export async function getSchedulesByCondition(
   lineId: string,
   dayOfWeek: DayOfWeek,
@@ -183,4 +209,4 @@ export async function getSchedulesByCondition(
 }
 
 // Re-export types
-import { ApiErrorResponseSchema } from '../../types/network';
+import { ApiErrorResponseSchema, PlannedTripCapacityResponseSchema } from '../../types/network';

@@ -17,3 +17,9 @@ Antes de cada commit, executar as verificações aplicáveis e `git diff --cache
 - CAP-S3 — `updateCapacity_missingInvalidOrPassengerSession_keepsStoredValue`
 - CAP-S4 — `updateCapacity_invalidBody_returnsBadRequestWithoutWriting`, `updateCapacity_invalidUuid_returnsBadRequestWithoutWriting`
 - CAP-S5 — `updateCapacity_wrongLineScheduleOrTrip_returnsNotFoundWithoutWriting`
+
+### CAP-T3 e CAP-T4 — Testes da interface e do sistema
+
+- CAP-S6 — `saveCapacity_staffSubmitsCapacity_preventsDuplicateAndRefreshesSchedule` e `saveCapacity_invalidInputOrRejectedRequest_preservesDisplayedCapacity`
+- CAP-S7 — `render_nonStaff_hidesCapacityEditor`
+- CAP-S1, CAP-S6 e CAP-S7 — `editCapacity_staffAndPassengerOnRealStack_enforcesRoleAndPersistsAfterReload`

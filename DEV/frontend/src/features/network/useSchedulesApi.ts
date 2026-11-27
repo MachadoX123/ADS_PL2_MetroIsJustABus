@@ -1,10 +1,12 @@
-import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   getSchedulesByLineId,
   getSchedulesByLineIdWithDetails,
   getScheduleById,
   getSchedulesByCondition,
   NetworkApiError,
+  updatePlannedTripCapacity,
+  type UpdatePlannedTripCapacity,
 } from './networkApi';
 import type { Schedule, ScheduleSummary, DayOfWeek, OperationalCondition } from '../../types/network';
 
@@ -38,6 +40,14 @@ export function useScheduleById(lineId: string | undefined, scheduleId: string |
     queryKey: schedulesQueryKeys.byId(lineId || '', scheduleId || ''),
     queryFn: () => getScheduleById(lineId || '', scheduleId || ''),
     enabled: !!lineId && !!scheduleId,
+  });
+}
+
+export function useUpdatePlannedTripCapacity(lineId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (update: UpdatePlannedTripCapacity) => updatePlannedTripCapacity(lineId, update),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: schedulesQueryKeys.byLineId(lineId) }),
   });
 }
 

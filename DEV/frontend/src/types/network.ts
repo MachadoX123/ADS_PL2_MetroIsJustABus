@@ -86,6 +86,13 @@ export const PlannedTripSchema = z.object({
 });
 export type PlannedTrip = z.infer<typeof PlannedTripSchema>;
 
+export const PlannedTripCapacityValueSchema = z.number().int().min(1).max(2147483647);
+
+export const PlannedTripCapacityResponseSchema = z.object({
+  plannedTripId: z.string().uuid(),
+  capacity: PlannedTripCapacityValueSchema,
+});
+
 // Schedule schema
 export const ScheduleSummarySchema = z.object({
   id: z.string().uuid(),
