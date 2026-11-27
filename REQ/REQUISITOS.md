@@ -105,7 +105,7 @@ O MetroIsJustABus gere uma rede urbana de autocarros (linhas, paragens, horário
 | ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
 |---|---|---|---|---|---|---|
 | RF-033 | O staff define a capacidade total de cada viagem planeada; não existe entidade veículo. | Staff | M | AS-10 | "monitoring the occupancy of scheduled trips and their available capacity" (*Technical Description*) | **Em curso** (`12-feat-trip-occupancy-and-capacity`, validado localmente) |
-| RF-034 | A ocupação de uma ocorrência diária é o nº de validações aceites e só aumenta. | Sistema | M | AS-11 | "Passenger activity, including ticket validations, may affect the occupancy information associated with a trip." (*Technical Description*) | Pendente |
+| RF-034 | A ocupação de uma ocorrência diária é o nº de validações aceites e só aumenta. | Sistema | M | AS-11 | "Passenger activity, including ticket validations, may affect the occupancy information associated with a trip." (*Technical Description*) | **Em curso** (`12-feat-trip-occupancy-and-capacity`, núcleo validado localmente) |
 | RF-035 | A ocupação é atualizada a partir de eventos de validação (consistência eventual). | Sistema | M | AS-11 | idem | Pendente |
 | RF-036 | Quando a ocupação atinge a capacidade, a viagem é sinalizada como cheia, sem bloquear validações. | Sistema | M | AS-11 | idem | Pendente |
 | RF-037 | A capacidade/ocupação deve estar disponível ao staff e, quando apropriado, ao passageiro. | Staff, Passageiro | M | AS-24 | "Capacity information should be available to operational staff and, where appropriate, to passengers." (*Technical Description*) | Pendente |

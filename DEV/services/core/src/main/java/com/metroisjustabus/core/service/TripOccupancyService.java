@@ -1,0 +1,95 @@
+package com.metroisjustabus.core.service;
+
+import com.metroisjustabus.core.domain.TripOccurrence;
+import com.metroisjustabus.core.exception.ResourceNotFoundException;
+import com.metroisjustabus.core.exception.ValidationOccurrenceConflictException;
+import java.time.LocalDate;
+import java.util.Objects;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class TripOccupancyService {
+
+    private final JdbcTemplate jdbc;
+
+    public TripOccupancyService(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public TripOccurrence resolveOrCreateOccurrence(UUID plannedTripId, LocalDate serviceDate) {
+        Objects.requireNonNull(plannedTripId, "plannedTripId");
+        Objects.requireNonNull(serviceDate, "serviceDate");
+
+        jdbc.update("""
+                INSERT INTO trip_occurrences (planned_trip_id, service_date)
+                SELECT id, ? FROM planned_trips WHERE id = ?
+                ON CONFLICT (planned_trip_id, service_date) DO NOTHING
+                """, serviceDate, plannedTripId);
+
+        // A concurrent insert may have won. In READ COMMITTED this statement sees the committed row.
+        TripOccurrence occurrence = jdbc.query("""
+                SELECT id, planned_trip_id, service_date FROM trip_occurrences
+                WHERE planned_trip_id = ? AND service_date = ?
+                """, rows -> rows.next() ? new TripOccurrence(
+                rows.getObject("id", UUID.class),
+                rows.getObject("planned_trip_id", UUID.class),
+                rows.getObject("service_date", LocalDate.class)) : null, plannedTripId, serviceDate);
+        if (occurrence == null) {
+            throw new ResourceNotFoundException("PLANNED_TRIP_NOT_FOUND", "Planned trip was not found");
+        }
+        return occurrence;
+    }
+
+    /** Returns whether this call inserted the accepted validation. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public boolean recordAcceptedValidation(UUID occurrenceId, UUID validationId) {
+        Objects.requireNonNull(occurrenceId, "occurrenceId");
+        Objects.requireNonNull(validationId, "validationId");
+
+        int inserted = jdbc.update("""
+                INSERT INTO trip_occupancy_validations (id, occurrence_id)
+                SELECT ?, id FROM trip_occurrences WHERE id = ?
+                ON CONFLICT (id) DO NOTHING
+                """, validationId, occurrenceId);
+        if (inserted == 1) {
+            return true;
+        }
+
+        UUID recordedOccurrence = jdbc.query("""
+                SELECT occurrence_id FROM trip_occupancy_validations WHERE id = ?
+                """, rows -> rows.next() ? rows.getObject("occurrence_id", UUID.class) : null, validationId);
+        if (occurrenceId.equals(recordedOccurrence)) {
+            return false;
+        }
+        if (recordedOccurrence == null || !Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM trip_occurrences WHERE id = ?)", Boolean.class, occurrenceId))) {
+            throw occurrenceNotFound();
+        }
+        throw new ValidationOccurrenceConflictException(validationId);
+    }
+
+    @Transactional(readOnly = true)
+    public long getOccupancy(UUID occurrenceId) {
+        Objects.requireNonNull(occurrenceId, "occurrenceId");
+
+        Long occupancy = jdbc.query("""
+                SELECT (SELECT COUNT(*) FROM trip_occupancy_validations AS validation
+                        WHERE validation.occurrence_id = occurrence.id)
+                FROM trip_occurrences AS occurrence
+                WHERE occurrence.id = ?
+                """, rows -> rows.next() ? rows.getLong(1) : null, occurrenceId);
+        if (occupancy == null) {
+            throw occurrenceNotFound();
+        }
+        return occupancy;
+    }
+
+    private static ResourceNotFoundException occurrenceNotFound() {
+        return new ResourceNotFoundException("TRIP_OCCURRENCE_NOT_FOUND", "Trip occurrence was not found");
+    }
+}

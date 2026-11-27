@@ -25,3 +25,13 @@ Antes de cada commit, executar as verificações aplicáveis e `git diff --cache
 - CAP-S6 — `saveCapacity_staffSubmitsCapacity_preventsDuplicateAndRefreshesSchedule` e `saveCapacity_invalidInputOrRejectedRequest_preservesDisplayedCapacity`
 - CAP-S7 — `render_nonStaff_hidesCapacityEditor`
 - CAP-S1, CAP-S6 e CAP-S7 — `editCapacity_staffAndPassengerOnRealStack_enforcesRoleAndPersistsAfterReload`
+
+### CAP-T6 — Testes do RF-034 em PostgreSQL
+
+- OCC-S1 — `getOccupancy_distinctAcceptedValidations_increasesFromZeroToTwo`
+- OCC-S2 — `resolveOrCreateOccurrence_tripCrossingMidnight_keepsTheExplicitDepartureDate`
+- OCC-S3 — `recordAcceptedValidation_replayOrConflictingOccurrence_preservesBothCounts`
+- OCC-S4 — `resolveOrRecordOrRead_unknownIds_rejectsWithoutCreatingRecords`
+- OCC-S5 — `resolveAndRecord_concurrentRequests_deduplicatesOccurrencesAndValidations`
+- OCC-S6 — `migration_freshPostgres_appliesV13AndValidatesHistory`, `migration_upgradeFromV12_preservesCapacityAndPlannedStopTimes`
+- OCC-S7 — `getOccupancy_capacityChangeOrParentDeletion_preservesRecordedValidation`
