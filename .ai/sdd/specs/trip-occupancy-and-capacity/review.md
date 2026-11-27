@@ -1,0 +1,10 @@
+# Revisão PL6 — RF-033
+
+| Verificação | Resultado |
+| --- | --- |
+| Âmbito e fonte | O RF-033 e o AS-10 colocam a capacidade na viagem planeada. A issue #12 cobre os cinco requisitos da secção 1.7. |
+| Dados anteriores | A definição usa inteiros positivos. A coluna existente aceita os zeros históricos como valor por configurar. |
+| Segurança | O matcher do PUT exige staff e precede a regra pública de linhas. A escrita verifica a hierarquia completa. Os cenários verificam permissões e preservação dos dados nas rejeições. |
+| Percurso acordado | A edição vive nos horários atuais. A navegação lista horários ativos e a API suporta também viagens de horários inativos. |
+| Demonstração | Usar fixtures num ambiente descartável. A consulta pública mantém o contrato atual. |
+| Dependências futuras | A ocupação precisa de ocorrências com data e de validações aceites. Os ecrãs de passageiro serão definidos na iteração RF-037. |

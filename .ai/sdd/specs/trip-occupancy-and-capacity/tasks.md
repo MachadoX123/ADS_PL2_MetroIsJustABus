@@ -1,0 +1,11 @@
+# Tarefas — Ocupação e capacidade
+
+| Tarefa | Tipo e área | Rastreabilidade | Depende de | Conclusão verificável |
+| --- | --- | --- | --- | --- |
+| CAP-T1 | PL6, especificação | RF-033, CAP-S1 a CAP-S7 | Issue e branch | Revisão de requisitos, desenho e cenários. Baseline do Core e do frontend executada. |
+| CAP-T2 | PL7, Core e testes | CAP-S1 a CAP-S5, CAP-S7 | CAP-T1 | Primeiro teste falha pela ausência da operação. Após implementação, Maven verify passa com testes de persistência, entradas, autenticação e consulta pública. |
+| CAP-T3 | PL7, frontend | CAP-S6, CAP-S7 | CAP-T2 | Formulário e mutation integrados. Lint, Vitest e build passam. |
+| CAP-T4 | PL7, sistema | CAP-S1, CAP-S6, CAP-S7 | CAP-T3 | Playwright habitual e cenário dedicado passam. A capacidade guardada é confirmada no PostgreSQL isolado. |
+| CAP-T5 | Próximos incrementos | RF-034 a RF-037 | CAP-T4 e validação de bilhetes para RF-035 | Especificar e validar cada requisito na mesma branch, pela ordem dos requisitos. |
+
+Antes de cada commit, executar as verificações aplicáveis e `git diff --cached --check`. Registar em `validation.md` o comando e os identificadores dos testes observados.
