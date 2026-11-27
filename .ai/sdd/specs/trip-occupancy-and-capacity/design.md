@@ -26,3 +26,13 @@ A migração V13 acrescenta `trip_occurrences` e `trip_occupancy_validations`. C
 O serviço interno resolve ou cria a ocorrência com uma inserção idempotente. A operação de registo usa a unicidade do ID da validação em PostgreSQL. Uma repetição na mesma ocorrência devolve sucesso sem outra escrita. Um conflito de identidade é rejeitado. A consulta conta os registos aceites por ocorrência e distingue zero de uma ocorrência desconhecida.
 
 O RF-034 usa fixtures de validações aceites para exercitar o serviço. O consumidor de eventos do RF-035 chamará a operação de registo. O veredito sobre a validade do bilhete e os dados do passageiro pertencem ao Ticketing.
+
+## RF-035 — Outbox, RabbitMQ e ocupação
+
+O Ticketing publica JSON persistente no exchange topic `ticketing.validation.events` com a routing key `validation.accepted`. A versão 1 tem `schemaVersion`, `validationId` e `occurrenceId`. O `messageId` AMQP é o UUID da validação. O cabeçalho `X-Correlation-ID` é preservado quando fornecido.
+
+A migração V4 do Ticketing acrescenta `validation_event_outbox`. A operação de registo exige uma transação ativa e usa o UUID da validação como chave única. O worker usa `FOR UPDATE SKIP LOCKED` e espera pela confirmação do RabbitMQ. Uma confirmação negativa, devolução ou timeout reagenda a linha para cinco segundos depois. Uma reentrega usa o mesmo identificador.
+
+O Core declara a fila quorum `core.occupancy.validation-accepted`, o exchange de mensagens mortas `core.occupancy.dlx` e a fila durável `core.occupancy.validation-accepted.dlq`. A fila de consumo usa dead-lettering pelo menos uma vez com `reject-publish`. O consumidor confirma apenas depois de `TripOccupancyService.recordAcceptedValidation` terminar, inclusive com uma repetição sem escrita. Ocorrências desconhecidas, versões inválidas ou conflitos seguem imediatamente para a DLQ. Falhas transitórias têm três tentativas, separadas por 500 ms e 1 s. A recuperação manual publica novamente com os IDs originais e só confirma a mensagem da DLQ após confirmação da nova publicação.
+
+O Compose ativa cada integração com as credenciais RabbitMQ já configuradas. Os testes que não exercitam eventos mantêm os componentes de mensageria desativados. A validação de uso dos bilhetes ligará a sua própria transação à outbox. O Core reutiliza a persistência do RF-034.

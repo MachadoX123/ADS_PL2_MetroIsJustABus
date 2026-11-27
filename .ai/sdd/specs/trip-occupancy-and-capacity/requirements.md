@@ -54,6 +54,24 @@ Como sistema, quero contar as validações aceites distintas de cada ocorrência
 | OCC-S6 | Uma base limpa ou uma base V12 com dados de horários | O Flyway aplica a migração RF-034 | As novas tabelas ficam disponíveis e os dados de rede anteriores são preservados. |
 | OCC-S7 | Uma ocorrência já tem uma validação aceite | A capacidade da viagem muda ou tenta-se eliminar o histórico em cascata | A validação continua registada e a contagem permanece igual. |
 
+## RF-035 — Atualização por eventos de validação
+
+Como sistema, quero que o Core atualize a ocupação após receber uma validação aceite do Ticketing, para que falhas temporárias de comunicação não alterem a contagem final.
+
+- **EVT-01** — O Ticketing regista o evento na outbox na transação do chamador e preserva-o até à entrega confirmada ao RabbitMQ.
+- **EVT-02** — O Core regista a validação por ocorrência e confirma a mensagem após a transação. Reentregas não voltam a contar.
+- **EVT-03** — Falhas transitórias são repetidas. Mensagens inválidas ou com falhas persistentes ficam disponíveis na DLQ para diagnóstico e reenvio controlado.
+
+| ID | Given | When | Then |
+| --- | --- | --- | --- |
+| EVT-S1 | Uma ocorrência existente com ocupação zero | Uma validação na outbox é publicada e consumida | A ocupação converge para um. Uma segunda validação distinta leva a contagem a dois. |
+| EVT-S2 | Um registo de outbox | A transação é revertida ou o broker não confirma a entrega | O rollback não deixa evento. A indisponibilidade, timeout ou falta de rota mantém o evento pendente para nova tentativa. |
+| EVT-S3 | Uma validação já foi aplicada | O evento é novamente entregue com o mesmo ID | A repetição é confirmada e a contagem não muda. |
+| EVT-S4 | O Core recebe um evento | Ocorre uma falha transitória ou permanente | Há até três tentativas para uma falha transitória. Uma falha persistente ou permanente encaminha o evento para a DLQ sem alterar a contagem. |
+| EVT-S5 | O consumidor está indisponível ou um evento válido está na DLQ | O consumidor volta ou um operador reenvia o evento após corrigir a falha | A mensagem pendente é consumida ou a mensagem reenviada atualiza a ocupação sem duplicar. |
+
+O transporte será validado com fixtures. A aceitação real de bilhetes chamará a outbox quando os requisitos de validação estiverem implementados.
+
 ## Incrementos seguintes
 
-O RF-035 ligará o núcleo de ocupação aos eventos de validação aceite do Ticketing. O RF-036 usará a contagem e a capacidade estabelecidas nos incrementos anteriores. Os contextos de visibilidade ao passageiro serão acordados na especificação do RF-037.
+O RF-036 usará a contagem e a capacidade estabelecidas nos incrementos anteriores. Os contextos de visibilidade ao passageiro serão acordados na especificação do RF-037.

@@ -17,3 +17,12 @@
 | Origem | O Core recebe IDs de validações já aceites. O Ticketing mantém a decisão de validação e a ligação por eventos fica para RF-035. |
 | Contagem | A unicidade do ID evita duplicados concorrentes. O índice por ocorrência suporta a contagem e a projeção preserva os registos anteriores. |
 | Compatibilidade | A migração acrescenta tabelas. Os dados, contratos e testes de consulta de horários do Core mantêm a estrutura anterior. |
+
+## Revisão PL6 — RF-035
+
+| Verificação | Resultado |
+| --- | --- |
+| Origem e destino | O Ticketing regista validações já aceites na outbox. O Core resolve a atualização pela identidade da ocorrência e reutiliza a deduplicação do RF-034. |
+| Consistência | Confirmação de publicação e transação do consumidor são independentes. Reenvios usam o mesmo ID. |
+| Recuperação | O worker preserva pendentes. O consumidor distingue falhas transitórias e permanentes e usa a DLQ após esgotar as tentativas. |
+| Limite da entrega | A integração real do fluxo de uso de bilhetes continua dependente dos requisitos de validação. Os testes usam fixtures e serviços reais de infraestrutura. |

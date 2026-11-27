@@ -8,7 +8,9 @@
 | CAP-T4 | PL7, sistema | CAP-S1, CAP-S6, CAP-S7 | CAP-T3 | Playwright habitual e cenário dedicado passam. A capacidade guardada é confirmada no PostgreSQL isolado. |
 | CAP-T5 | PL6, especificação | RF-034, OCC-S1 a OCC-S7 | CAP-T4 | Fixar semântica da ocorrência e da contagem, rever o desenho e confirmar a baseline do Core. |
 | CAP-T6 | PL7, Core e PostgreSQL | RF-034, OCC-S1 a OCC-S7 | CAP-T5 | Registar a falha inicial do cenário 0 → 1 e obter sucesso no Maven verify com PostgreSQL descartável. |
-| CAP-T7 | Próximos incrementos | RF-035 a RF-037 | CAP-T6 e validação de bilhetes para RF-035 | Especificar e validar cada requisito na mesma branch, pela ordem dos requisitos. |
+| CAP-T7 | PL6, especificação | RF-035, EVT-S1 a EVT-S5 | CAP-T6 publicado | Fixar contrato e políticas de recuperação. Confirmar a baseline de Core e Ticketing. |
+| CAP-T8 | PL7, Ticketing e Core | RF-035, EVT-S1 a EVT-S5 | CAP-T7 | Observar a falha inicial e validar outbox, consumidor, RabbitMQ, PostgreSQL e recuperação. |
+| CAP-T9 | Próximos incrementos | RF-036 e RF-037 | CAP-T8 | Especificar e validar cada requisito na mesma branch. Ligar o produtor real ao RF-035 quando a validação de bilhetes estiver disponível. |
 
 Antes de cada commit, executar as verificações aplicáveis e `git diff --cached --check`. Registar em `validation.md` o comando e os identificadores dos testes observados.
 
