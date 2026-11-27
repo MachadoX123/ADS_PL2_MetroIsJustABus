@@ -44,7 +44,7 @@ class TicketCatalogueSeedMigrationTest {
 
     @Test
     void migration_FreshDatabase_SeedsFourAvailableDemoTypesWithoutPurchases() {
-        assertEquals(3, migrations("latest").migrate().migrationsExecuted);
+        assertEquals(4, migrations("latest").migrate().migrationsExecuted);
 
         assertEquals(List.of(
                 Map.of("code", "DAILY_24H", "name", "Demo - Daily Pass (24h)",
@@ -72,6 +72,7 @@ class TicketCatalogueSeedMigrationTest {
                                 "available", String.valueOf(rs.getBoolean("is_available")))));
         assertEquals(0L, count("purchases"));
         assertEquals(0L, count("tickets"));
+        assertEquals(0L, count("validation_event_outbox"));
         assertEquals(1L, jdbc.queryForObject("""
                 SELECT COUNT(*) FROM flyway_schema_history
                  WHERE version = '3' AND success = TRUE
@@ -112,7 +113,7 @@ class TicketCatalogueSeedMigrationTest {
         List<Map<String, Object>> beforePurchases = jdbc.queryForList("SELECT * FROM purchases");
         List<Map<String, Object>> beforeTickets = jdbc.queryForList("SELECT * FROM tickets");
 
-        assertEquals(1, migrations("latest").migrate().migrationsExecuted);
+        assertEquals(2, migrations("latest").migrate().migrationsExecuted);
 
         assertEquals(beforeTypes, jdbc.queryForList("""
                 SELECT * FROM ticket_types WHERE code IN ('SINGLE_JOURNEY', 'DEMO_SINGLE_1')
@@ -120,6 +121,7 @@ class TicketCatalogueSeedMigrationTest {
                 """));
         assertEquals(beforePurchases, jdbc.queryForList("SELECT * FROM purchases"));
         assertEquals(beforeTickets, jdbc.queryForList("SELECT * FROM tickets"));
+        assertEquals(0L, count("validation_event_outbox"));
         assertEquals(5L, count("ticket_types"));
         assertEquals(4L, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM ticket_types WHERE is_available = TRUE", Long.class));

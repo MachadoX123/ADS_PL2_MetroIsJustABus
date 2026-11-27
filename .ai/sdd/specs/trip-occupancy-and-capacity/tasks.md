@@ -37,3 +37,12 @@ Antes de cada commit, executar as verificações aplicáveis e `git diff --cache
 - OCC-S5 — `resolveAndRecord_concurrentRequests_deduplicatesOccurrencesAndValidations`
 - OCC-S6 — `migration_freshPostgres_appliesV13AndValidatesHistory`, `migration_upgradeFromV12_preservesCapacityAndPlannedStopTimes`
 - OCC-S7 — `getOccupancy_capacityChangeOrParentDeletion_preservesRecordedValidation`
+
+### CAP-T8 — Testes do RF-035
+
+- EVT-S1 e EVT-S3 — `consume_distinctValidationsAndDuplicate_countsEachValidationOnce`
+- EVT-S2 — `stageAcceptedValidation_callerRollsBackOrIsMissingTransaction_preservesAtomicity`, `stageAcceptedValidation_repetitionOrDifferentOccurrence_keepsFirstEvent`, `publishPending_unroutableMessage_retainsItUntilRoutedAndConfirmed`, `publishPending_brokerUnavailable_deliversAfterRecovery`
+- EVT-S4 — `consume_transientFailure_retriesAndCommits`, `consume_malformedUnsupportedOrConflictingEvents_deadLettersWithoutCounting`
+- EVT-S4 e EVT-S5 — `consume_persistentFailure_deadLettersAndAcceptsReplayAfterRecovery`
+- EVT-S5 — `consume_listenerUnavailable_keepsEventUntilListenerRestarts`
+- EVT-S1 — `rf035-occupancy-from-outbox.sh` com Ticketing, RabbitMQ, Core e PostgreSQL no Compose.

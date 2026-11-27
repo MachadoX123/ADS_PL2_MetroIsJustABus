@@ -2,7 +2,7 @@
 
 ## Âmbito
 
-Incrementos RF-033 e RF-034. As evidências seguintes são registadas por tarefa e cenário, com os comandos executados e os resultados observados.
+Incrementos RF-033 a RF-035. As evidências seguintes são registadas por tarefa e cenário, com os comandos executados e os resultados observados.
 
 | Cenário | Tarefa | Identificador do teste | Resultado |
 | --- | --- | --- | --- |
@@ -24,6 +24,16 @@ Incrementos RF-033 e RF-034. As evidências seguintes são registadas por tarefa
 | OCC-S6 | CAP-T6 | `migration_freshPostgres_appliesV13AndValidatesHistory` | Passou em PostgreSQL |
 | OCC-S6 | CAP-T6 | `migration_upgradeFromV12_preservesCapacityAndPlannedStopTimes` | Passou em PostgreSQL |
 | OCC-S7 | CAP-T6 | `getOccupancy_capacityChangeOrParentDeletion_preservesRecordedValidation` | Passou em PostgreSQL |
+| EVT-S1, EVT-S3 | CAP-T8 | `consume_distinctValidationsAndDuplicate_countsEachValidationOnce` | Passou |
+| EVT-S2 | CAP-T8 | `stageAcceptedValidation_callerRollsBackOrIsMissingTransaction_preservesAtomicity` | Passou |
+| EVT-S2 | CAP-T8 | `stageAcceptedValidation_repetitionOrDifferentOccurrence_keepsFirstEvent` | Passou |
+| EVT-S2 | CAP-T8 | `publishPending_unroutableMessage_retainsItUntilRoutedAndConfirmed` | Passou |
+| EVT-S2 | CAP-T8 | `publishPending_brokerUnavailable_deliversAfterRecovery` | Passou |
+| EVT-S4 | CAP-T8 | `consume_transientFailure_retriesAndCommits` | Passou |
+| EVT-S4 | CAP-T8 | `consume_malformedUnsupportedOrConflictingEvents_deadLettersWithoutCounting` | Passou |
+| EVT-S4, EVT-S5 | CAP-T8 | `consume_persistentFailure_deadLettersAndAcceptsReplayAfterRecovery` | Passou |
+| EVT-S5 | CAP-T8 | `consume_listenerUnavailable_keepsEventUntilListenerRestarts` | Passou |
+| EVT-S1 | CAP-T8 | `rf035-occupancy-from-outbox.sh` | Passou no Compose |
 
 ## Evidência de execução
 
@@ -39,3 +49,18 @@ Incrementos RF-033 e RF-034. As evidências seguintes são registadas por tarefa
 - **Baseline PL6** — `mvn -o -B -ntp -Dmaven.repo.local=/m2/repository verify` no contentor Java 21. Os 149 testes existentes passaram.
 - **Teste inicial** — `mvn -o -B -ntp -Dmaven.repo.local=/tmp/mjb-setup.gu1XHU/m2/repository '-Dtest=TripOccupancyIntegrationTest#getOccupancy_distinctAcceptedValidations_increasesFromZeroToTwo' test`. O PostgreSQL arrancou e o Flyway aplicou V1 a V12. A resolução da ocorrência falhou com `UnsupportedOperationException` na operação ainda por implementar.
 - **Verificação PL7** — `mvn -o -B -ntp -Dmaven.repo.local=/tmp/mjb-setup.gu1XHU/m2/repository verify` com Java 21 no host. Os 157 testes passaram, incluindo 8 testes do RF-034 em PostgreSQL 16 descartável, com zero falhas, erros ou skips. O Testcontainers 1.21.4 usou o Docker Engine local com `TESTCONTAINERS_RYUK_DISABLED=true`. A ligação a eventos do Ticketing será validada no RF-035.
+
+### RF-035 — Outbox e RabbitMQ
+
+- **Publicação e baseline** — O push levou a branch remota a `1fb170a` e o local e o remoto ficaram sincronizados antes de editar a especificação. `mvn -B -ntp -Dmaven.repo.local=/tmp/mjb-setup.gu1XHU/m2/repository verify` passou com 157 testes no Core e 156 no Ticketing.
+- **Teste inicial** — A stack descartável `mjb-rf035-red` usou as aplicações do RF-034. Depois de criar apenas a tabela de teste da outbox, `RF035_TIMEOUT_SECONDS=5 bash tests/integration/rf035-occupancy-from-outbox.sh mjb-rf035-red /tmp/mjb-rf035.ZVCFNx/compose.isolated.yml` esperou por ocupação 1 e observou 0. O snapshot anterior ainda não executava o worker nem o listener.
+- **Verificação PL7** — `mvn -B -ntp -Dmaven.repo.local=/tmp/mjb-setup.gu1XHU/m2/repository verify` em Java 21 com PostgreSQL 16 e RabbitMQ 4 descartáveis. O Core passou 162 testes e o Ticketing passou 160, ambos sem falhas, erros ou skips. O teste de migração do catálogo passou com V4, preservou os dados pré-existentes e confirmou que a outbox começa vazia.
+- **Integração Compose** — `bash tests/integration/rf035-occupancy-from-outbox.sh mjb-rf035-green /tmp/mjb-rf035.ZVCFNx/compose.isolated.yml` confirmou a transição 0 → 1 e o preenchimento de `published_at` no Ticketing. A fixture injeta um registo persistido na outbox. O teste Maven do Ticketing cobre separadamente a operação transacional de registo e o seu rollback.
+
+Para repetir o cenário do Compose, usar o [override descartável](../../../../tests/integration/rf035.compose.yml) a partir da raiz. O script requer volumes novos para os IDs fixos da fixture.
+
+```bash
+docker compose -p mjb-rf035-repro -f docker-compose.yml -f tests/integration/rf035.compose.yml up --build -d --wait core ticketing
+bash tests/integration/rf035-occupancy-from-outbox.sh mjb-rf035-repro tests/integration/rf035.compose.yml
+docker compose -p mjb-rf035-repro -f docker-compose.yml -f tests/integration/rf035.compose.yml down --volumes
+```
