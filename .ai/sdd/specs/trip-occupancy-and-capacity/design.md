@@ -16,3 +16,13 @@
 4. No ecrã atual de horários, o staff vê a edição junto à viagem. O cliente valida com Zod, envia o JWT da sessão e invalida as consultas de horários da linha após confirmação. Um erro mantém o valor guardado e apresenta uma mensagem acessível.
 
 O esquema contém `planned_trips.capacity INTEGER NOT NULL DEFAULT 0`. O incremento usa essa coluna e a semântica atual das consultas públicas. O ambiente de testes prepara a conta e a viagem em volumes descartáveis.
+
+## RF-034 — Ocorrência diária e contagem
+
+O Core representa cada ocorrência em `trip_occurrences`, com UUID próprio e chave única sobre `(planned_trip_id, service_date)`. A data é a data local de início planeado. O chamador escolhe a data e a viagem, incluindo as exceções de calendário. Uma validação associa-se ao UUID da ocorrência mesmo quando chega depois da meia-noite.
+
+A migração V13 acrescenta `trip_occurrences` e `trip_occupancy_validations`. Cada registo de ocupação tem como chave primária o UUID da validação aceite, com um índice por ocorrência. As chaves estrangeiras impedem eliminação em cascata. A tabela existente `daily_occurrences` e o respetivo contrato de consulta continuam a representar tempos de passagem planeados por paragem. A migração é aditiva e preserva os dados existentes.
+
+O serviço interno resolve ou cria a ocorrência com uma inserção idempotente. A operação de registo usa a unicidade do ID da validação em PostgreSQL. Uma repetição na mesma ocorrência devolve sucesso sem outra escrita. Um conflito de identidade é rejeitado. A consulta conta os registos aceites por ocorrência e distingue zero de uma ocorrência desconhecida.
+
+O RF-034 usa fixtures de validações aceites para exercitar o serviço. O consumidor de eventos do RF-035 chamará a operação de registo. O veredito sobre a validade do bilhete e os dados do passageiro pertencem ao Ticketing.

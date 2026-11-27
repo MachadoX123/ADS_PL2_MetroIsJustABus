@@ -36,6 +36,24 @@ Como membro do staff, quero definir a capacidade total de uma viagem planeada no
 | CAP-S6 | Staff autenticado e viagem visível nos horários | Guarda uma capacidade válida e recarrega a página | O formulário confirma o resultado e o valor guardado continua visível após recarregar. |
 | CAP-S7 | Passageiro autenticado ou visitante | Abre a mesma página de horários | A consulta permanece acessível e o formulário de capacidade não aparece. |
 
+## RF-034 — Ocupação de uma ocorrência diária
+
+Como sistema, quero contar as validações aceites distintas de cada ocorrência diária, para conhecer a ocupação acumulada dessa execução.
+
+- **OCC-01** — A ocorrência diária é a execução de uma viagem planeada numa data de serviço. O Core resolve ou cria a ocorrência sob pedido. O chamador fornece a data local de início planeado, que se mantém quando a viagem passa da meia-noite.
+- **OCC-02** — Uma ocorrência começa em zero e aumenta uma vez por validação aceite distinta. O Ticketing decide se uma validação é aceite.
+- **OCC-03** — Repetições são seguras. As validações de uma data ou viagem não alteram as contagens das outras ocorrências.
+
+| ID | Given | When | Then |
+| --- | --- | --- | --- |
+| OCC-S1 | Uma ocorrência existente sem validações | Duas validações aceites distintas são registadas | A contagem passa de 0 a 1 e depois a 2. |
+| OCC-S2 | A mesma viagem em duas datas explícitas | O Core resolve a ocorrência e regista uma validação na data de início planeado | A mesma data mantém o mesmo UUID, inclusive após a meia-noite. A outra data tem um UUID e uma contagem próprios. |
+| OCC-S3 | Uma validação já registada | O mesmo ID chega de novo para a ocorrência original, ou para outra ocorrência | O primeiro caso mantém a contagem. O segundo devolve conflito e preserva ambas as contagens. |
+| OCC-S4 | Um identificador de viagem ou de ocorrência inexistente | O Core tenta resolver, registar ou consultar | A operação falha sem criar dados para o identificador. |
+| OCC-S5 | Pedidos concorrentes para a mesma viagem e data ou com IDs de validação repetidos | Os pedidos terminam em transações independentes | Existe apenas uma ocorrência para o par e cada validação distinta conta uma vez. |
+| OCC-S6 | Uma base limpa ou uma base V12 com dados de horários | O Flyway aplica a migração RF-034 | As novas tabelas ficam disponíveis e os dados de rede anteriores são preservados. |
+| OCC-S7 | Uma ocorrência já tem uma validação aceite | A capacidade da viagem muda ou tenta-se eliminar o histórico em cascata | A validação continua registada e a contagem permanece igual. |
+
 ## Incrementos seguintes
 
-O RF-034 começa pela identidade da execução com data, devido ao modelo atual de tempos de passagem por paragem. O RF-035 depende de eventos de validação aceite do Ticketing. O RF-036 usa a contagem e a capacidade definidas nos incrementos anteriores. Os contextos de visibilidade ao passageiro serão acordados na especificação do RF-037.
+O RF-035 ligará o núcleo de ocupação aos eventos de validação aceite do Ticketing. O RF-036 usará a contagem e a capacidade estabelecidas nos incrementos anteriores. Os contextos de visibilidade ao passageiro serão acordados na especificação do RF-037.

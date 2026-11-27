@@ -8,3 +8,12 @@
 | Percurso acordado | A edição vive nos horários atuais. A navegação lista horários ativos e a API suporta também viagens de horários inativos. |
 | Demonstração | Usar fixtures num ambiente descartável. A consulta pública mantém o contrato atual. |
 | Dependências futuras | A ocupação precisa de ocorrências com data e de validações aceites. Os ecrãs de passageiro serão definidos na iteração RF-037. |
+
+## Revisão PL6 — RF-034
+
+| Verificação | Resultado |
+| --- | --- |
+| Identidade | O par viagem planeada e data de serviço identifica uma execução distinta dos tempos de passagem. A data é fornecida pelo chamador e mantém-se depois da meia-noite. |
+| Origem | O Core recebe IDs de validações já aceites. O Ticketing mantém a decisão de validação e a ligação por eventos fica para RF-035. |
+| Contagem | A unicidade do ID evita duplicados concorrentes. O índice por ocorrência suporta a contagem e a projeção preserva os registos anteriores. |
+| Compatibilidade | A migração acrescenta tabelas. Os dados, contratos e testes de consulta de horários do Core mantêm a estrutura anterior. |
