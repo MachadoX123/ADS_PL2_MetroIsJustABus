@@ -2,8 +2,8 @@
 
 **Branch** `14-feat-ticket-validation`  
 **Issue** #14  
-**Phase** PL7 — Part 3: Incremental implementation  
-**Status** TVL-01 initial failure observed. TASK-TVL-03 passed locally. TASK-TVL-04 Ticketing client passed locally. Core verification remains pending. The initial TASK-TVL-05 rules passed locally. TASK-TVL-06 passed locally. TASK-TVL-07 passed the targeted local suite and TVL-01 is green.  
+**Phase** PL7 — Parts 4 and 5: System verification and evidence\
+**Status** The TVL-01 RED-to-GREEN result, targeted Ticketing tests and Windows Compose pass are recorded below. Full Ticketing Maven verification, static analysis, frontend regression checks and the simulator suite passed. Core Maven verification and PR checks remain pending.\
 **Sources** [Requirements](requirements.md), [design](design.md), [tasks](tasks.md) and [PL6 review](review.md)
 
 ## Scope and traceability
@@ -12,18 +12,20 @@
 
 Use an issued ticket known to be eligible at the test clock instant. The scenario can establish acceptance and consumption independently of the open choice about the maximum journey-ticket validity period. For the first Ticketing test, control the Core boundary and keep the API, ticket update and PostgreSQL real. Verify the real occurrence resolution and occupancy path separately with the integrated stack.
 
-| Requirement / scenario | Task | Code location | Test identifier | Final result |
-|---|---|---|---|---|
-| REQ-TVL-01, REQ-TVL-03, REQ-TVL-05 / TVL-01 | TASK-TVL-02, TASK-TVL-03, TASK-TVL-05–07 | `DEV/services/ticketing/src/test/java/com/metroisjustabus/ticketing/TicketValidationAcceptanceTest.java` | `TicketValidationAcceptanceTest.validate_EligibleSingleJourney_RecordsAcceptanceAndExhaustsTicket` | Pass (HTTP 201, PostgreSQL and staged event) |
-| REQ-TVL-02, REQ-TVL-03, REQ-TVL-05 / TVL-02–04 | TASK-TVL-05, TASK-TVL-09 | Ticketing policy and integration tests | `TicketValidationRulesTest` for domain rules. API tests pending. | Rule tests pass (12/12). API coverage pending. |
-| REQ-TVL-02, REQ-TVL-04, REQ-TVL-08 / TVL-05–06 | TASK-TVL-03, TASK-TVL-06, TASK-TVL-07, TASK-TVL-09 | Ticketing transaction, idempotency and outbox tests | `TicketValidationTransactionIntegrationTest`, `TicketValidationAcceptanceTest` | Pass for the local replay and duplicate-use checks. |
-| REQ-TVL-01, REQ-TVL-02 / TVL-07 | TASK-TVL-04, TASK-TVL-09 | Core occurrence resolution and Ticketing integration tests | Pending | Not run |
-| REQ-TVL-06 / TVL-08 | TASK-TVL-08, TASK-TVL-10 | `DEV/tools/validator-simulator/` | `ValidatorSimulatorTest` | HTTP fixture tests pass (6/6 on Windows and in the workspace). Real-stack acceptance and rejection pending. |
-| REQ-TVL-07 / TVL-09 | TASK-TVL-04, TASK-TVL-07, TASK-TVL-09 | Ticketing integration test with occurrence resolution unavailable | Pending | Not run |
-| REQ-TVL-01, REQ-TVL-04, REQ-TVL-08 / TVL-10–11 | TASK-TVL-10, TASK-TVL-11 | Docker Compose with the validation API, Ticketing outbox, RabbitMQ and Core occupancy | Pending | Not run |
-| REQ-TVL-03, REQ-TVL-04, REQ-TVL-08 / Persistence supporting TVL-01, TVL-05 and TVL-06 | TASK-TVL-03 | `V5__create_ticket_validations.sql`, `TicketValidation.java`, `TicketValidationRepository.java` | `TicketCatalogueSeedMigrationTest.migration_ExistingV3Database_AddsValidationHistoryWithoutChangingIssuedTickets`, `TicketingRepositoryIntegrationTest.validation_AcceptedHistory_RetainsIdentityAndReplayFields`, `TicketingRepositoryIntegrationTest.validation_SameTicketAndOccurrence_RejectsSecondHistoryEntry`, `TicketingRepositoryIntegrationTest.validation_SameOperatorAndKey_RejectsHistoryForDifferentOccurrence` | Pass (targeted suite, 15/15) |
-
-The TVL-01 identifier matches the test source and TASK-TVL-02. Add the other identifiers as their tests are written.
+| Requirement / scenario | Task | Test identifier | Observed result |
+|---|---|---|---|
+| REQ-TVL-01, REQ-TVL-03, REQ-TVL-05 / TVL-01 | TASK-TVL-02, TASK-TVL-03, TASK-TVL-05–07, TASK-TVL-10 | `TicketValidationAcceptanceTest.validate_EligibleSingleJourney_RecordsAcceptanceAndExhaustsTicket` and the first acceptance in `tvl10_validation_occupancy.py` | **Pass.** HTTP 201, one PostgreSQL validation record and staged event, exhausted ticket. The Compose run also checked its passenger API representation. |
+| REQ-TVL-05 / TVL-02 | TASK-TVL-05, TASK-TVL-09 | `TicketValidationRulesTest.apply_TenJourneyTicket_ConsumesOnePerUseAndKeepsFirstUse` | **Pass at the domain layer.** First use leaves nine journeys and state `ATIVO`. |
+| REQ-TVL-05 / TVL-03 | TASK-TVL-05, TASK-TVL-09 | `TicketValidationRulesTest.apply_DailyPass_ActivatesFor24HoursAndKeepsOriginalWindow`, `apply_DailyPassAtExpiry_RejectsWithoutChangingWindow` | **Pass at the domain layer.** The first use opens a 24-hour window, reuse preserves it, and the expiry boundary is inclusive for rejection. |
+| REQ-TVL-02, REQ-TVL-03 / TVL-04 | TASK-TVL-05, TASK-TVL-07, TASK-TVL-09 | `TicketValidationRulesTest.apply_TerminalState_RejectsWithReasonAndPreservesTicket`, `apply_DailyPassAtExpiry_RejectsWithoutChangingWindow`, `apply_JourneyTicketWithStoredExpiry_RejectsAtDeadlineWithoutConsumption`, `apply_ZeroBalance_RejectsWithoutConsumingAnotherJourney`, `TicketValidationAcceptanceTest.validate_ExpiredTicket_ReturnsReasonAndPreservesJourney` | **Partial.** Domain rejections passed for cancelled, expired, exhausted, past the stored validity deadline and zero balance. HTTP expiry rejection preserved the ticket and validation history. Full HTTP and outbox assertions for the entire outline remain pending. |
+| REQ-TVL-04, REQ-TVL-08 / TVL-05 | TASK-TVL-03, TASK-TVL-06, TASK-TVL-07, TASK-TVL-09 | `TicketValidationTransactionIntegrationTest.validate_AcceptedRequest_PersistsOneHistoryAndOutboxEntryAcrossReplay`, `validate_ConcurrentIdenticalRequests_ReturnsSameAcceptanceAndStagesOneEvent` | **Pass.** Sequential and concurrent replay retain one accepted validation, one event and one journey debit. |
+| REQ-TVL-02, REQ-TVL-04 / TVL-06 | TASK-TVL-06, TASK-TVL-07, TASK-TVL-09 | `TicketValidationTransactionIntegrationTest.validate_SameOccurrenceWithNewKey_RejectsWithoutAnotherJourney`, `TicketValidationAcceptanceTest.validate_SameOccurrenceWithNewKey_ReturnsConflict` | **Pass.** The fresh key does not permit another validation or debit on the same occurrence. |
+| REQ-TVL-01, REQ-TVL-02 / TVL-07 | TASK-TVL-04, TASK-TVL-09 | `CoreTripOccurrenceClientHttpTest.resolve_KnownTripAndDepartureDate_ForwardsStaffTokenAndCorrelationId`, `resolve_MismatchedServiceDate_RejectsCoreResponse` and the PR #13 Core case `resolveOrCreateOccurrence_tripCrossingMidnight_keepsTheExplicitDepartureDate` | **Partial.** Ticketing's service-date forwarding and response check passed. The draft reports a passing Core resolver test. The full post-midnight repeat attempt remains pending. |
+| REQ-TVL-06 / TVL-08 | TASK-TVL-08, TASK-TVL-10 | `ValidatorSimulatorTest` and the acceptance and rejection calls in `tvl10_validation_occupancy.py` | **Pass.** Six CLI fixture tests passed. The CLI also displayed real HTTP acceptance and the reason for rejecting repeat use on the same occurrence. |
+| REQ-TVL-07 / TVL-09 | TASK-TVL-04, TASK-TVL-07, TASK-TVL-09 | `TicketValidationAcceptanceTest.validate_CoreOccurrenceUnavailable_ReturnsServiceUnavailableAndPreservesJourney` | **Partial.** The HTTP 503, unchanged balance and unchanged validation history passed with a controlled Core failure. Outbox absence and a live Core outage were not independently checked for this case. |
+| REQ-TVL-04, REQ-TVL-08 / TVL-10 | TASK-TVL-10 | `tvl10_validation_occupancy.py`, first acceptance, replay and republish | **Pass on the integrated Compose stack.** Real acceptance moves occupancy from zero to one. Same-key replay and event republishing preserve the count of one. |
+| REQ-TVL-01, REQ-TVL-08 / TVL-11 | TASK-TVL-10 | `tvl10_validation_occupancy.py`, full trip and broker recovery | **Pass on the integrated Compose stack.** A second ticket is accepted while the trip is full and the broker is paused. After recovery, occupancy moves from one to two once and the trip stays full. |
+| REQ-TVL-03, REQ-TVL-04, REQ-TVL-08 / Persistence supporting TVL-01, TVL-05 and TVL-06 | TASK-TVL-03 | `TicketCatalogueSeedMigrationTest.migration_ExistingV3Database_AddsValidationHistoryWithoutChangingIssuedTickets` and `TicketingRepositoryIntegrationTest` history and uniqueness checks | **Pass.** All 15 cases in the targeted persistence suite passed. |
 
 ## Execution evidence
 
@@ -46,15 +48,13 @@ The TVL-01 identifier matches the test source and TASK-TVL-02. Add the other ide
   BUILD FAILURE
   ```
 
-- **Final commands** Rerun the same targeted command after implementing TVL-01, then run `mvn -f DEV/services/ticketing/pom.xml -B verify`. Record the exact full-stack command during TASK-TVL-10 when its test exists.
-  **Result** Not run. The full-stack result needs a real API validation and an observed occupancy increment. Record broker outage and recovery evidence separately if that review recommendation is adopted.
-
+- **Final targeted commands and results** The GREEN run is recorded under TASK-TVL-07. The full Compose run is recorded under TASK-TVL-10. The repository's full regression commands and pending PR checks are listed under TASK-TVL-11.
 
 ### TASK-TVL-03 — Persistence verification
 
 - **Command** `mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=TicketCatalogueSeedMigrationTest,TicketingRepositoryIntegrationTest" test`
 - **Result (2026-11-28, 15:05 UTC)** `BUILD SUCCESS`. The targeted run passed 15 tests, with zero failures, errors or skips. `TicketCatalogueSeedMigrationTest` passed 4 and `TicketingRepositoryIntegrationTest` passed 11.
-- **Observed evidence** Flyway reached V5 on a clean disposable PostgreSQL database and upgraded a separate V3 schema to V5. The upgrade test checks that catalogue, purchase and issued ticket rows remain unchanged. The duplicate tests triggered SQLSTATE `23505` for both `uq_ticket_validations_ticket_occurrence` and `uq_ticket_validations_operator_key`, as asserted. The suite covers persistence. TVL-01 and the integration with the V4 outbox are still pending.
+- **Observed evidence** Flyway reached V5 on a clean disposable PostgreSQL database and upgraded a separate V3 schema to V5. The upgrade test checks that catalogue, purchase and issued ticket rows remain unchanged. The duplicate tests triggered SQLSTATE `23505` for both `uq_ticket_validations_ticket_occurrence` and `uq_ticket_validations_operator_key`, as asserted. The suite covers persistence. TVL-01 and integration with the V4 outbox were verified in later increments (TASK-TVL-06 and TASK-TVL-07).
 - **Migration sequencing** The reviewed main has Ticketing migrations through V3. Draft PR #13 supplies V4 for the outbox. Applying V5 first is suitable only for disposable persistence tests. Before upgrading a persistent database, integrate V4 and migrate in order. The V3 catalogue tests are pinned to their own migration. A separate test verifies that the upgrade from V3 preserves existing catalogue, purchase and ticket rows.
 
 
@@ -63,7 +63,7 @@ The TVL-01 identifier matches the test source and TASK-TVL-02. Add the other ide
 - **Ticketing command** `mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=CoreTripOccurrenceClientHttpTest,CoreIdentityClientHttpTest" test`
 - **Core command, after integrating the PR #13 resolver and the endpoint patch** `mvn -f DEV/services/core/pom.xml -B "-Dtest=TripOccurrenceControllerTest,TripOccupancyIntegrationTest" test`
 - **Ticketing result (2026-11-28, 15:16 UTC)** `BUILD SUCCESS`. `CoreTripOccurrenceClientHttpTest` passed 9 cases and `CoreIdentityClientHttpTest` passed 3 cases. Total 12, with zero failures, errors or skips. The tests use a controlled HTTP boundary.
-- **Core result** The endpoint patch passed an applicability check against a clean reconstruction of the supplied PR #13 Core baseline. The Core controller and real service-to-service flow have yet to run.
+- **Core result** The patch passed its applicability check. The real endpoint resolved the dated occurrence in the TASK-TVL-10 Compose run. The separate Core Maven command above and the full post-midnight acceptance scenario remain pending.
 - **Traceability** `CoreTripOccurrenceClientHttpTest` covers the outbound contract and the Core error cases supporting TVL-07, TVL-09 and TVL-10. `TripOccurrenceControllerTest` covers staff access, date binding and the resolver result. The existing resolver integration suite in PR #13 covers stable identity and departure dates across midnight. The caller-supplied service date policy and Core calendar checks remain as discussed in the PL6 review.
 
 - **Test identifiers** `CoreTripOccurrenceClientHttpTest` (`resolve_KnownTripAndDepartureDate_ForwardsStaffTokenAndCorrelationId`, `resolve_UnknownTrip_MapsCoreNotFoundReason`, `resolve_CoreHttpError_MapsExpectedStatusAndCode`, `resolve_MismatchedServiceDate_RejectsCoreResponse`, `resolve_CoreTimeout_FailsWithServiceUnavailable`) and `TripOccurrenceControllerTest` (`resolve_RepeatedStaffRequest_ReturnsResolverUuidAndDepartureDate`, `resolve_AnonymousRequest_RejectsBeforeCallingResolver`, `resolve_PassengerRequest_RejectsBeforeCallingResolver`, `resolve_InvalidServiceDate_ReturnsBadRequest`, `resolve_UnknownTrip_ReturnsResolverError`).
@@ -72,7 +72,7 @@ The TVL-01 identifier matches the test source and TASK-TVL-02. Add the other ide
 
 - **Command** `mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=TicketValidationRulesTest" test`
 - **Result (2026-11-28, 15:24 UTC)** `BUILD SUCCESS`. Maven compiled the sources and `TicketValidationRulesTest` passed all 12 cases with zero failures, errors or skips (6.865 s total). This run verifies the initial domain rules.
-- **Traceability** Unit cases support TVL-01 through TVL-04. They cover the initial and subsequent uses of a daily pass, the inclusive rejection boundary at expiry, journey consumption using the issued balance, and rejection without state changes. The first monthly activation rule and the maximum age of journey tickets remain undecided. The acceptance API has yet to run against these rules.
+- **Traceability** Unit cases support TVL-01 through TVL-04. They cover the initial and subsequent uses of a daily pass, the inclusive rejection boundary at expiry, journey consumption using the issued balance, and rejection without state changes. The first monthly activation rule and the maximum age of journey tickets remain undecided. The acceptance API was subsequently verified in TASK-TVL-07.
 - **Test identifiers** `TicketValidationRulesTest` (`apply_SingleJourney_ConsumesJourneyAndExhaustsTicket`, `apply_TenJourneyTicket_ConsumesOnePerUseAndKeepsFirstUse`, `apply_LegacyJourneyTicket_UsesItsIssuedJourneyBalance`, `apply_DailyPass_ActivatesFor24HoursAndKeepsOriginalWindow`, `apply_DailyPassAtExpiry_RejectsWithoutChangingWindow`, `apply_JourneyTicketWithStoredExpiry_RejectsAtDeadlineWithoutConsumption`, `apply_TerminalState_RejectsWithReasonAndPreservesTicket`, `apply_ZeroBalance_RejectsWithoutConsumingAnotherJourney`, `apply_MonthlyPassWithWindow_UsesStoredDates`, `apply_UnactivatedMonthlyPass_RequiresAgreedValidityPolicy`).
 
 ### TASK-TVL-06 — Atomic acceptance and idempotency
@@ -80,7 +80,7 @@ The TVL-01 identifier matches the test source and TASK-TVL-02. Add the other ide
 - **Command** `mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=TicketValidationTransactionIntegrationTest,TicketValidationRulesTest" test`
 - **Result (2026-11-28, 15:32 UTC)** `BUILD SUCCESS`. The targeted run passed 18 tests with zero failures, errors or skips. `TicketValidationTransactionIntegrationTest` passed six and `TicketValidationRulesTest` passed twelve. Flyway applied all five migrations to a clean disposable PostgreSQL database through V5. The cases exercised the real V4 outbox insert and the transaction rollback on staging failure, with Core resolution controlled by a mock.
 - **Traceability** The transaction tests use real PostgreSQL with controlled occurrence resolution at the Core boundary. They exercise accepted history and outbox identity, replay, duplicate use, changed payloads, rollback on a database constraint failure during outbox staging, and concurrent attempts. The HTTP acceptance path still belongs to TASK-TVL-07.
-- **Migration sequencing** The bundle contains the original V4 and staging component from draft PR #13. Their Git blob hashes match the supplied draft. Fresh Testcontainers databases can migrate from V3 through V4 and V5. The current increment verifies staging locally once the integration tests run. Publisher and consumer verification remain in the full-stack task.
+- **Migration sequencing** The TASK-TVL-06 bundle initially contained the original V4 and staging component from draft PR #13, with Git blob hashes matching the supplied draft. Fresh Testcontainers databases can migrate from V3 through V4 and V5. The local transaction tests verified staging. Publisher and consumer verification is recorded in TASK-TVL-10. In TASK-TVL-11 the staging component was adjusted to satisfy PMD `CheckResultSet` without changing its behaviour or contract; V4 was not changed.
 - **Test identifiers** `TicketValidationTransactionIntegrationTest` (`validate_AcceptedRequest_PersistsOneHistoryAndOutboxEntryAcrossReplay`, `validate_SameOccurrenceWithNewKey_RejectsWithoutAnotherJourney`, `validate_SameOperatorKeyWithChangedRequest_RejectsBeforeCallingCoreAgain`, `validate_OutboxInsertFails_RollsBackTicketAndHistory`, `validate_ConcurrentAttemptsForLastJourney_AcceptsOnlyOneOccurrence`, `validate_ConcurrentSameKeyAcrossTickets_RollsBackLosingAttempt`).
 
 ### TASK-TVL-07 — Validation API
@@ -88,7 +88,7 @@ The TVL-01 identifier matches the test source and TASK-TVL-02. Add the other ide
 - **Command** `mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=TicketValidationAcceptanceTest,TicketValidationTransactionIntegrationTest,TicketValidationRulesTest,TicketingAuthorizationIntegrationTest" test`
 - **Result (2026-11-28, 15:42 UTC)** `BUILD SUCCESS`. Maven reported 40 tests passed with zero failures, errors or skips in 38.254 s. `TicketValidationAcceptanceTest` passed 12, `TicketValidationTransactionIntegrationTest` passed 6, `TicketValidationRulesTest` passed 12 and `TicketingAuthorizationIntegrationTest` passed 10.
 - **TVL-01 RED to GREEN** The original HTTP 403 failure is retained above. The rerun passed the same HTTP 201 assertion and confirmed exactly one accepted history row, zero remaining journeys, state `ESGOTADO`, and the outbox entry with the matching validation and occurrence IDs.
-- **Traceability** TVL-01 retains the initial assertions and checks acceptance, history, exhaustion and the staged outbox entry using PostgreSQL. Further tests check request validation, staff and passenger permissions, unknown tickets, accepted replay, conflicts, expiry and Core occurrence unavailability. The Core HTTP fixture controls identity and occurrence responses. The full-stack event delivery and occupancy checks remain pending.
+- **Traceability** TVL-01 retains the initial assertions and checks acceptance, history, exhaustion and the staged outbox entry using PostgreSQL. Further tests check request validation, staff and passenger permissions, unknown tickets, accepted replay, conflicts, expiry and Core occurrence unavailability. The Core HTTP fixture controls identity and occurrence responses. The full-stack event delivery and occupancy checks are recorded in TASK-TVL-10.
 - **Test identifiers** `TicketValidationAcceptanceTest` (`validate_EligibleSingleJourney_RecordsAcceptanceAndExhaustsTicket`, `validate_SameKeyAndPayload_ReturnsOriginalAcceptance`, `validate_SameKeyAndChangedPayload_ReturnsConflict`, `validate_SameOccurrenceWithNewKey_ReturnsConflict`, `validate_UnknownTicket_ReturnsNotFound`, `validate_InvalidServiceDate_ReturnsBadRequest`, `validate_MissingIdempotencyKey_ReturnsBadRequest`, `validate_AnonymousRequest_ReturnsUnauthorized`, `validate_PassengerRequest_ReturnsForbidden`, `validate_ExpiredTicket_ReturnsReasonAndPreservesJourney`, `validate_CoreOccurrenceUnavailable_ReturnsServiceUnavailableAndPreservesJourney`).
 
 ### TASK-TVL-08 — Validator simulator
@@ -96,15 +96,89 @@ The TVL-01 identifier matches the test source and TASK-TVL-02. Add the other ide
 - **Command** `python3 -m unittest discover -s DEV/tools/validator-simulator -v`
 - **Result (2026-11-28)** Six tests passed (3.320 s, `OK`). The tests launch the CLI against a local HTTP server and cover accepted and rejected results, the departure date in the request, transport interruption and same-key retry, a service error, redirect handling and locally rejected dates.
 - **Windows local verification (2026-11-28, 15:50 UTC)** `py -3 -m unittest discover -s DEV/tools/validator-simulator -v` reported six tests, `OK` (8.486 s).
-- **Real-stack result** Pending. Use the instructions in `DEV/tools/validator-simulator/README.md` once the Core occurrence endpoint is available. The fixture verifies the CLI contract and does not establish real Core or RabbitMQ integration.
+- **Real-stack result** TASK-TVL-10 verified both acceptance and rejection through the CLI against the real API. The CLI usage guide is `DEV/tools/validator-simulator/README.md`.
 - **Test identifiers** `ValidatorSimulatorTest` (`test_cli_acceptedTicket_sendsContractAndDisplaysVerdict`, `test_cli_rejectedTicket_displaysApiReason`, `test_cli_lostResponse_reusesOriginalKeyWhenRetried`, `test_cli_coreUnavailable_preservesKeyForRetry`, `test_cli_redirect_doesNotFollowWithBearerToken`, `test_cli_invalidServiceDate_doesNotSendRequest`).
 
 ### TASK-TVL-09 — Failure handling, concurrency and My Tickets
 
 - **Command** `mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=TicketValidationAcceptanceTest,TicketValidationTransactionIntegrationTest,TicketValidationRulesTest,PassengerTicketsIntegrationTest" test`
-- **Result** Not run here. Java 21 parsed both updated test files. The shell could not invoke Maven (exit 127). The previously recorded TASK-TVL-07 results do not include these assertions.
+- **Result (2026-11-28, 15:55 UTC)** `BUILD SUCCESS`. Maven reported 46 passed tests with zero failures, errors or skips (38.971 s). `TicketValidationAcceptanceTest` passed 13, `TicketValidationTransactionIntegrationTest` passed 7, `TicketValidationRulesTest` passed 12 and `PassengerTicketsIntegrationTest` passed 14.
+- **Observed regressions** Concurrent identical requests returned the same accepted validation with one charge and one staged event. Retrying with the original key after a real PostgreSQL staging failure succeeded. The passenger read response reflected the accepted validation, including zero journeys, state `ESGOTADO` and the validation timestamp.
 - **Traceability** A synchronized replay checks one validation ID, one journey charge and one outbox row (TVL-05). The staging failure test checks that the same key succeeds after a rollback. The My Tickets test checks the existing passenger read API before and after accepted staff validation (RF-024, TVL-01). The targeted suite also exercises the existing expiry, unavailable-Core and concurrent last-journey tests. The Core HTTP responses remain controlled in these tests.
 - **Tests added or extended** `TicketValidationAcceptanceTest.validate_PassengerReadsTicketAfterAcceptance_SeesUpdatedBalanceAndState`, `TicketValidationTransactionIntegrationTest.validate_ConcurrentIdenticalRequests_ReturnsSameAcceptanceAndStagesOneEvent` and `TicketValidationTransactionIntegrationTest.validate_OutboxInsertFails_RollsBackTicketAndHistory` (now also checks retry after recovery).
+
+### TASK-TVL-10 — End-to-end validation and occupancy
+
+- **Baseline** Windows Docker Desktop, feature commit `05ef8f5` and the supplied PR #13 runtime code with the TASK-TVL-04 Core occurrence endpoint applied to a detached worktree. The Compose override uses the base stack with separate project resources and a loopback-only gateway. The test buys tickets through the API and obtains its outbox events from actual accepted validations.
+- **Command** `py -3 tests/integration/tvl10_validation_occupancy.py --measure-load` from the detached integration worktree.
+- **Result (2026-11-28)** `TVL-10 PASS`. All eight services became healthy. The first ticket was exhausted in the My Tickets API and occupancy rose from zero to one. Same-key replay, duplicate-use rejection and republishing preserved the count of one. A second eligible ticket was accepted on the full trip while RabbitMQ was stopped and its event remained in the outbox. After recovery, occupancy reached two exactly once, the trip remained full and the dead-letter queue was empty. Compose removed the test containers, network and volumes.
+- **Load sample** The integrated stack accepted 40 requests submitted with up to 12 concurrent workers in 0.285 s (140.40 validations/s) and eventually counted all 40. The rate measures HTTP acceptance on this local run. Occupancy convergence was checked after the timed interval. The result exceeds the repository's approximate 20/s target in this sample. Sustained deployment throughput was outside the measurement.
+
+```text
+PASS: simulator accepted the ticket, My Tickets shows it exhausted, occupancy 0 -> 1.
+PASS: RabbitMQ delivered a second publication of the same event without double-counting.
+PASS: full trip accepted a second ticket, RabbitMQ recovered, occupancy 1 -> 2 exactly once.
+LOAD: 40 accepted requests in 0.285 s (140.40 validations/s); local sample, repository target about 20/s.
+TVL-10 PASS
+```
+
+#### Reproduce the Compose run
+
+Use the feature checkout with `tests/integration/tvl10.compose.yml` and `tests/integration/tvl10_validation_occupancy.py` in place. The tested feature checkpoint requires `MetroIsJustABus_TVL_10_Integration.patch` from the TVL-10 integration bundle. The patch adds the PR #13 runtime pieces and the Core occurrence endpoint. If the checkout already includes those pieces, run the Python command directly from its root with Docker available.
+
+To reproduce the tested checkpoint before the integration code is present, save the extracted patch to Downloads or update `$patch` to its actual path. Run the following from the feature repository in PowerShell with Docker Desktop open.
+
+```powershell
+& {
+    $repo = (Get-Location).Path
+    $suffix = [guid]::NewGuid().ToString('N').Substring(0, 8)
+    $worktree = Join-Path (Split-Path $repo -Parent) "MetroIsJustABus_TVL10_$suffix"
+    $patch = Join-Path $env:USERPROFILE 'Downloads\MetroIsJustABus_TVL_10_Integration.patch'
+    if (!(Test-Path -LiteralPath $patch -PathType Leaf)) { throw "Missing integration patch at $patch" }
+
+    git worktree add --detach $worktree 05ef8f5
+    if ($LASTEXITCODE -ne 0) { throw 'Could not create the integration worktree' }
+
+    git -C $worktree apply --check --ignore-space-change $patch
+    if ($LASTEXITCODE -ne 0) { throw 'Patch does not apply to the tested checkpoint' }
+    git -C $worktree apply --ignore-space-change $patch
+    if ($LASTEXITCODE -ne 0) { throw 'Could not apply the integration patch' }
+
+    $tests = Join-Path $worktree 'tests\integration'
+    New-Item -ItemType Directory -Force -Path $tests -ErrorAction Stop | Out-Null
+    $files = @('tvl10.compose.yml', 'tvl10_validation_occupancy.py')
+    foreach ($file in $files) {
+        Copy-Item -LiteralPath (Join-Path $repo "tests\integration\$file") -Destination $tests -ErrorAction Stop
+    }
+
+    Push-Location $worktree
+    try {
+        py -3 tests/integration/tvl10_validation_occupancy.py --measure-load
+        if ($LASTEXITCODE -ne 0) { throw 'TVL-10 integration run failed' }
+    } finally {
+        Pop-Location
+    }
+}
+```
+
+The runner generates a fresh Compose project name and removes its test volumes and containers on exit. The detached worktree remains available for inspection until removed. The original temporary worktrees were removed after verification; the feature checkout retains the two test files. Keep the integration patch outside the feature repository while PR #13 is pending. Omit `--measure-load` to run the functional scenarios alone.
+
+### TASK-TVL-11 — Regressions and PR checks
+
+| Check | Command and scope | Observed result |
+|---|---|---|
+| Ticketing static analysis | `mvn -B pmd:check` from `DEV/services/ticketing`; `mvn -f DEV/services/ticketing/pom.xml -B checkstyle:check` from the root | **Pass (2026-11-28, 16:42 and 16:46 UTC).** PMD 7.17.0 passed after replacing the checked `ResultSet.next()` ternary with an explicit conditional in `ValidationEventOutbox`. Checkstyle reported zero violations. Both commands returned `BUILD SUCCESS`. |
+| Ticketing full suite | `mvn -B verify` from `DEV/services/ticketing` with Docker running | **Pass (2026-11-28, 16:41 UTC).** 201 tests, zero failures, errors or skips. `BUILD SUCCESS` (1 min 28 s). Flyway applied migrations V1–V5 on disposable PostgreSQL databases. |
+| Core full suite on the integration baseline | `mvn -f DEV/services/core/pom.xml -B verify` from the detached integration worktree | **Pending.** The Compose pass exercises the real occurrence and occupancy APIs. |
+| Validator CLI | `python3 -m unittest discover -s DEV/tools/validator-simulator -v` | **Pass.** Six tests in 3.286 s in the workspace. Prior Windows run also passed. |
+| Frontend lint | `npm run lint -- --max-warnings=0` from `DEV/frontend` | **Pass.** Exit 0. |
+| Frontend unit suite | `npm run test:unit -- --coverage` from `DEV/frontend` | **Pass.** 54 tests in 11 files. |
+| Frontend production build | `npm run build` from `DEV/frontend` | **Pass.** TypeScript and Vite completed. |
+| Feature PR CI and dev deployment | Inspect the Actions results and actual job statuses for the proposed head. The existing pipeline uses component path filters. | **Pending.** No run for the proposed head was available to verify. The local TVL-10 run is separate evidence. |
+
+The local Ticketing results were obtained at checkpoint `05ef8f5` with the PMD correction in the working tree, before the final evidence commit. The TVL-10 Compose result predates that correction and is recorded against its own integration baseline.
+
+The workspace frontend run used Node 24.22.3 and dependencies from a local checkout with a byte-identical lockfile. Vitest emitted React Router migration warnings. The PL7 record links the existing CI definitions in [ci.yml](../../../../.github/workflows/ci.yml) and [cd-dev.yml](../../../../.github/workflows/cd-dev.yml). Record the exact commit, passing or skipped jobs and run URL when a real check is available.
 
 ## AI assistance and human decisions
 
@@ -114,5 +188,5 @@ The TVL-01 identifier matches the test source and TASK-TVL-02. Add the other ide
 
 ## Limitations and reflection
 
-- **Remaining work** Start the incremental implementation and rerun the same test to verify acceptance, history and ticket exhaustion. The simulator and real outbox-to-occupancy path are still pending. Keep any assumptions used by local fixtures visible when reporting later results.
-- **Reflection** The PL6 scenario identifies three observable effects of the first slice: the API response, the history record and the updated ticket balance. Treating Core as a controlled boundary in the first test makes those effects reproducible. A real-stack check is needed to show that the same validation reaches the occupancy consumer.
+- **Remaining work** Verify the Core Maven suite on the integration baseline and record the actual PR checks. The full post-midnight repeat scenario, the missing outline assertions and outbox absence under Core failure remain pending, as does the live Core outage check. The validity and calendar decisions in the PL6 review remain open. The Core occurrence endpoint patch and remaining PR #13 runtime code must be integrated before the full flow is available on a shared deployment.
+- **Reflection** The controlled Core fixture made the HTTP acceptance and PostgreSQL transition easy to diagnose. The isolated stack added evidence that an event staged by a real validation reached the occupancy consumer, survived a broker outage and was counted once after republication. The user ran the trial on Docker Desktop and supplied the console output. The isolated project made deliberate broker downtime and volume cleanup repeatable.

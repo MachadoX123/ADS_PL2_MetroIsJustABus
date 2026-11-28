@@ -34,7 +34,12 @@ public class ValidationEventOutbox {
         }
         UUID originalOccurrence = jdbc.query("""
                 SELECT occurrence_id FROM validation_event_outbox WHERE id = ?
-                """, rows -> rows.next() ? rows.getObject(1, UUID.class) : null, validationId);
+                """, rows -> {
+                    if (rows.next()) {
+                        return rows.getObject(1, UUID.class);
+                    }
+                    return null;
+                }, validationId);
         if (!occurrenceId.equals(originalOccurrence)) {
             throw new IllegalStateException("Accepted validation already staged for a different occurrence");
         }

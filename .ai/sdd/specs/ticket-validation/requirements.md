@@ -23,7 +23,7 @@ The assignment's *Technical Description* requires validation at the point of use
 
 | ID | Requirement | Source |
 |---|---|---|
-| REQ-TVL-01 | Check an issued ticket for the requested dated trip occurrence and return an accepted or rejected outcome. | RF-027 |
+| REQ-TVL-01 | Check an issued ticket for the requested dated trip occurrence and return an accepted or rejected outcome. | RF-027, RF-036 |
 | REQ-TVL-02 | Reject expired, cancelled or exhausted tickets, tickets outside the applicable validity window, tickets with no journeys remaining where a limit applies, and repeat use of the same ticket on the same occurrence. | RF-028 |
 | REQ-TVL-03 | Record every accepted validation with a stable validation ID, the ticket, the dated occurrence, the validation instant and the outcome. Return a reason for rejected validations using the project's API error convention where applicable. | RF-029, RF-055 |
 | REQ-TVL-04 | Require an `Idempotency-Key` for validation writes. Repeating a request must leave the original record and ticket update intact. A different key must not allow a second accepted validation for the same ticket and occurrence. | RF-028, RF-030, RNF-007 |
