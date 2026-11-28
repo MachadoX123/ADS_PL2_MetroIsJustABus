@@ -76,6 +76,10 @@ The scope comes from the official assignment, the team requirements and the repo
 - **Dependencies** TASK-TVL-01 for the endpoint and access contract. The Core implementation uses the occurrence resolver and migration in draft PR #13.
 - **Action** Expose the agreed internal Core operation over the existing service network and delegate to the existing resolver. On the Ticketing side, call it using the planned-trip UUID and explicit departure service date. Propagate correlation IDs and map an unknown trip and Core unavailability to the documented API outcomes.
 - **Completion condition** Given the same trip and service date, repeated calls return the same occurrence UUID. A trip across midnight keeps its departure date. The tests cover an unknown trip, denied access and an unavailable Core.
+- **Implemented against the proposed contract** Ticketing now has a Core occurrence HTTP client. The Core controller, staff matcher and controller test are prepared as a patch based on the supplied PR #13 draft. Apply that patch only to an integration base containing the draft resolver. The validation API will call the client during TASK-TVL-07.
+- **Prepared tests** `CoreTripOccurrenceClientHttpTest` and `TripOccurrenceControllerTest`. The first exercises the exact HTTP contract, departure date, JWT and correlation headers, and upstream error mapping. The second verifies delegation and role-based access. Maven runs are pending.
+
+- **Test identifiers** `CoreTripOccurrenceClientHttpTest` (`resolve_KnownTripAndDepartureDate_ForwardsStaffTokenAndCorrelationId`, `resolve_UnknownTrip_MapsCoreNotFoundReason`, `resolve_CoreHttpError_MapsExpectedStatusAndCode`, `resolve_MismatchedServiceDate_RejectsCoreResponse`, `resolve_CoreTimeout_FailsWithServiceUnavailable`) and `TripOccurrenceControllerTest` (`resolve_RepeatedStaffRequest_ReturnsResolverUuidAndDepartureDate`, `resolve_AnonymousRequest_RejectsBeforeCallingResolver`, `resolve_PassengerRequest_RejectsBeforeCallingResolver`, `resolve_InvalidServiceDate_ReturnsBadRequest`, `resolve_UnknownTrip_ReturnsResolverError`).
 
 ### TASK-TVL-05 — Implement the ticket validation rules
 

@@ -3,7 +3,7 @@
 **Branch** `14-feat-ticket-validation`  
 **Issue** #14  
 **Phase** PL7 — Part 3: Incremental implementation  
-**Status** TVL-01 initial failure observed. TASK-TVL-03 persistence passed local verification.  
+**Status** TVL-01 initial failure observed. TASK-TVL-03 passed locally. TASK-TVL-04 client and Core patch are ready for verification.  
 **Sources** [Requirements](requirements.md), [design](design.md), [tasks](tasks.md) and [PL6 review](review.md)
 
 ## Scope and traceability
@@ -56,6 +56,16 @@ The TVL-01 identifier matches the test source and TASK-TVL-02. Add the other ide
 - **Result (2026-11-28, 15:05 UTC)** `BUILD SUCCESS`. The targeted run passed 15 tests, with zero failures, errors or skips. `TicketCatalogueSeedMigrationTest` passed 4 and `TicketingRepositoryIntegrationTest` passed 11.
 - **Observed evidence** Flyway reached V5 on a clean disposable PostgreSQL database and upgraded a separate V3 schema to V5. The upgrade test checks that catalogue, purchase and issued ticket rows remain unchanged. The duplicate tests triggered SQLSTATE `23505` for both `uq_ticket_validations_ticket_occurrence` and `uq_ticket_validations_operator_key`, as asserted. The suite covers persistence. TVL-01 and the integration with the V4 outbox are still pending.
 - **Migration sequencing** The reviewed main has Ticketing migrations through V3. Draft PR #13 supplies V4 for the outbox. Applying V5 first is suitable only for disposable persistence tests. Before upgrading a persistent database, integrate V4 and migrate in order. The V3 catalogue tests are pinned to their own migration. A separate test verifies that the upgrade from V3 preserves existing catalogue, purchase and ticket rows.
+
+
+### TASK-TVL-04 — Dated occurrence resolution
+
+- **Ticketing command** `mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=CoreTripOccurrenceClientHttpTest,CoreIdentityClientHttpTest" test`
+- **Core command, after integrating the PR #13 resolver and the endpoint patch** `mvn -f DEV/services/core/pom.xml -B "-Dtest=TripOccurrenceControllerTest,TripOccupancyIntegrationTest" test`
+- **Result** Java 21 parsed the changed Java sources. The Core patch passed an applicability check against a clean reconstruction of the supplied PR #13 Core baseline. Maven was unavailable in this environment. The targeted tests and the real cross-service flow have yet to run.
+- **Traceability** `CoreTripOccurrenceClientHttpTest` covers the outbound contract and the Core error cases supporting TVL-07, TVL-09 and TVL-10. `TripOccurrenceControllerTest` covers staff access, date binding and the resolver result. The existing resolver integration suite in PR #13 covers stable identity and departure dates across midnight. The caller-supplied service date policy and Core calendar checks remain as discussed in the PL6 review.
+
+- **Test identifiers** `CoreTripOccurrenceClientHttpTest` (`resolve_KnownTripAndDepartureDate_ForwardsStaffTokenAndCorrelationId`, `resolve_UnknownTrip_MapsCoreNotFoundReason`, `resolve_CoreHttpError_MapsExpectedStatusAndCode`, `resolve_MismatchedServiceDate_RejectsCoreResponse`, `resolve_CoreTimeout_FailsWithServiceUnavailable`) and `TripOccurrenceControllerTest` (`resolve_RepeatedStaffRequest_ReturnsResolverUuidAndDepartureDate`, `resolve_AnonymousRequest_RejectsBeforeCallingResolver`, `resolve_PassengerRequest_RejectsBeforeCallingResolver`, `resolve_InvalidServiceDate_ReturnsBadRequest`, `resolve_UnknownTrip_ReturnsResolverError`).
 
 ## AI assistance and human decisions
 
