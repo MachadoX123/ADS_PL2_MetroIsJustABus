@@ -83,6 +83,8 @@ Reuse the issued ticket's state, journey balance, `first_validated_at`, `expires
 
 Refuse invalid use even if an elapsed ticket's persisted state has not yet been marked `EXPIRADO`. Define the existing My Tickets view of expired tickets during design review. Cancelled and exhausted tickets remain ineligible. Capacity has no effect on the verdict.
 
+**Initial implementation boundary (TASK-TVL-05).** The validation rules take one instant from the caller so the upcoming acceptance service can use the same clock reading for ticket changes and accepted history. A journey-limited ticket uses the balance persisted at issuance, including older catalogue entries, and honours any stored expiry. Tickets without a stored expiry still need the team's maximum validity decision before release. An already activated pass honours its stored window. A first monthly activation is unavailable until its validity calculation is agreed. The rules leave the persisted state unchanged on rejection. The view of expired tickets remains a review item.
+
 ### Accepted validation history
 
 Add a Flyway migration for `ticket_validations`. Reserve Ticketing `V4` for the outbox in PR #13 and verify migration numbering against the integration base before committing.
@@ -99,6 +101,8 @@ Add a Flyway migration for `ticket_validations`. Reserve Ticketing `V4` for the 
 3. In one transaction, lock the ticket row, recheck the operator's accepted key and prior use of the occurrence, then evaluate eligibility at the current clock instant. Locking serialises concurrent attempts to consume the same ticket, including attempts for different trips.
 4. For acceptance, insert the history row, update the ticket and call `ValidationEventOutbox.stageAcceptedValidation(validationId, occurrenceId, correlationId)`. A failure rolls back all three writes. If a concurrent insert wins a uniqueness constraint, end the failed transaction before querying the committed record to return the original result or the conflict.
 5. After commit, reuse the draft publisher on exchange `ticketing.validation.events` with routing key `validation.accepted`. Version 1 carries `schemaVersion`, `validationId` and `occurrenceId`. The publisher retries if the broker is unavailable. Core applies the event idempotently.
+
+**Implementation checkpoint (TASK-TVL-06).** The local transaction uses a pessimistic Ticket lock and PostgreSQL read-committed isolation. It reads the clock once and stores the instant at microsecond precision so a replay returns the same value. This increment brings in the existing V4 migration and `ValidationEventOutbox` from the supplied PR #13 without changes. This allows real PostgreSQL staging tests while the broker publisher and Core consumer are still pending integration.
 
 ```mermaid
 sequenceDiagram

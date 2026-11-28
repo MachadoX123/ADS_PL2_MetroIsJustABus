@@ -77,7 +77,7 @@ The scope comes from the official assignment, the team requirements and the repo
 - **Action** Expose the agreed internal Core operation over the existing service network and delegate to the existing resolver. On the Ticketing side, call it using the planned-trip UUID and explicit departure service date. Propagate correlation IDs and map an unknown trip and Core unavailability to the documented API outcomes.
 - **Completion condition** Given the same trip and service date, repeated calls return the same occurrence UUID. A trip across midnight keeps its departure date. The tests cover an unknown trip, denied access and an unavailable Core.
 - **Implemented against the proposed contract** Ticketing now has a Core occurrence HTTP client. The Core controller, staff matcher and controller test are prepared as a patch based on the supplied PR #13 draft. Apply that patch only to an integration base containing the draft resolver. The validation API will call the client during TASK-TVL-07.
-- **Prepared tests** `CoreTripOccurrenceClientHttpTest` and `TripOccurrenceControllerTest`. The first exercises the exact HTTP contract, departure date, JWT and correlation headers, and upstream error mapping. The second verifies delegation and role-based access. Maven runs are pending.
+- **Prepared tests** `CoreTripOccurrenceClientHttpTest` and `TripOccurrenceControllerTest`. The first exercises the exact HTTP contract, departure date, JWT and correlation headers, and upstream error mapping. The second verifies delegation and role-based access. The local Ticketing run passed all 12 tests. Execution of the Core tests and the real service-to-service flow is pending.
 
 - **Test identifiers** `CoreTripOccurrenceClientHttpTest` (`resolve_KnownTripAndDepartureDate_ForwardsStaffTokenAndCorrelationId`, `resolve_UnknownTrip_MapsCoreNotFoundReason`, `resolve_CoreHttpError_MapsExpectedStatusAndCode`, `resolve_MismatchedServiceDate_RejectsCoreResponse`, `resolve_CoreTimeout_FailsWithServiceUnavailable`) and `TripOccurrenceControllerTest` (`resolve_RepeatedStaffRequest_ReturnsResolverUuidAndDepartureDate`, `resolve_AnonymousRequest_RejectsBeforeCallingResolver`, `resolve_PassengerRequest_RejectsBeforeCallingResolver`, `resolve_InvalidServiceDate_ReturnsBadRequest`, `resolve_UnknownTrip_ReturnsResolverError`).
 
@@ -90,6 +90,10 @@ The scope comes from the official assignment, the team requirements and the repo
 - **Action** Use the existing ticket state and balance fields. Implement journey consumption, daily-pass activation and rejection of ineligible tickets. Add the reviewed validity rules using a clock that can be fixed in tests. Preserve the original activation and expiry on later accepted uses.
 - **Completion condition** Tests demonstrate the correct remaining count and state, daily-pass expiry 24 hours after first acceptance, retention of the original pass window, and explicit reasons for expired, cancelled and exhausted tickets. Once the open validity policies are agreed, add their boundary cases.
 
+- **Implemented for the initial slice** The domain logic consumes the issued balance, activates the 24-hour pass, preserves an existing validity window and rejects terminal states and elapsed expiry dates. It uses the instant supplied by the caller. TASK-TVL-06 will read that instant once from its clock and reuse it for history. The maximum journey validity and first activation of monthly passes remain open.
+- **Verification** The targeted local Maven run passed all 12 unit cases. The unresolved validity rules remain outside this result. See `validation.md`.
+- **Test identifiers** `TicketValidationRulesTest` (`apply_SingleJourney_ConsumesJourneyAndExhaustsTicket`, `apply_TenJourneyTicket_ConsumesOnePerUseAndKeepsFirstUse`, `apply_LegacyJourneyTicket_UsesItsIssuedJourneyBalance`, `apply_DailyPass_ActivatesFor24HoursAndKeepsOriginalWindow`, `apply_DailyPassAtExpiry_RejectsWithoutChangingWindow`, `apply_JourneyTicketWithStoredExpiry_RejectsAtDeadlineWithoutConsumption`, `apply_TerminalState_RejectsWithReasonAndPreservesTicket`, `apply_ZeroBalance_RejectsWithoutConsumingAnotherJourney`, `apply_MonthlyPassWithWindow_UsesStoredDates`, `apply_UnactivatedMonthlyPass_RequiresAgreedValidityPolicy`).
+
 ### TASK-TVL-06 — Implement atomic acceptance and idempotency
 
 - **Type** Backend transaction and messaging integration
@@ -99,6 +103,10 @@ The scope comes from the official assignment, the team requirements and the repo
 - **Action** Process a resolved occurrence under a database transaction that serialises mutations on the same ticket. Recheck the idempotency key and prior use before accepting. Persist the accepted validation, update the ticket and stage the existing outbox event in the transaction. Handle a winning concurrent request by reading its committed result after ending the losing transaction.
 - **Completion condition** A successful attempt produces one history row, one ticket update and one staged event with matching identifiers. Replaying an accepted request produces no further writes. A distinct attempt on the same ticket and occurrence is rejected. A staging failure rolls back the accepted write and ticket update.
 
+- **Implemented** `TicketValidationService` locks the ticket, checks replay and duplicate use, and writes history, ticket updates and the event in one transaction. The original V4 and outbox writer from draft PR #13 are included unchanged. The publisher is part of the later PR #13 integration.
+- **Verification** The local Maven run passed all six PostgreSQL transaction cases and twelve rule cases, including rollback and concurrent requests. See `validation.md` for the evidence.
+- **Test identifiers** `TicketValidationTransactionIntegrationTest` (`validate_AcceptedRequest_PersistsOneHistoryAndOutboxEntryAcrossReplay`, `validate_SameOccurrenceWithNewKey_RejectsWithoutAnotherJourney`, `validate_SameOperatorKeyWithChangedRequest_RejectsBeforeCallingCoreAgain`, `validate_OutboxInsertFails_RollsBackTicketAndHistory`, `validate_ConcurrentAttemptsForLastJourney_AcceptsOnlyOneOccurrence`, `validate_ConcurrentSameKeyAcrossTickets_RollsBackLosingAttempt`).
+
 ### TASK-TVL-07 — Expose the validation API
 
 - **Type** Backend API and security
@@ -107,6 +115,10 @@ The scope comes from the official assignment, the team requirements and the repo
 - **Dependencies** TASK-TVL-04 and TASK-TVL-06.
 - **Action** Add validated DTOs and wire the endpoint into the existing authentication and error handling. Use the reviewed authorisation and idempotency contracts. Return the stored result for an accepted replay and a project-format error for rejected requests. Keep the validator's role and rejection reason consistent with both the Core response and the simulator.
 - **Completion condition** Authenticated API calls cover acceptance, replay, an unknown ticket, invalid requests, business rejections, conflicting keys and unavailable Core. Missing authentication and unauthorised roles receive the corresponding API errors. TVL-01 passes against real PostgreSQL.
+
+- **Implemented** The new POST route requires a verified staff principal. It validates the request and idempotency key, forwards the verified bearer token for Core resolution, and maps a fresh acceptance to 201 or an accepted replay to 200. API responses use the existing error envelope.
+- **Verification** The existing TVL-01 test retains its original acceptance assertions and now also checks the staged outbox row. The HTTP suite covers the acceptance, replay, duplicate, input validation, authentication and rejection paths. The local Maven run is pending.
+- **Test identifiers** `TicketValidationAcceptanceTest` (`validate_EligibleSingleJourney_RecordsAcceptanceAndExhaustsTicket`, `validate_SameKeyAndPayload_ReturnsOriginalAcceptance`, `validate_SameKeyAndChangedPayload_ReturnsConflict`, `validate_SameOccurrenceWithNewKey_ReturnsConflict`, `validate_UnknownTicket_ReturnsNotFound`, `validate_InvalidServiceDate_ReturnsBadRequest`, `validate_MissingIdempotencyKey_ReturnsBadRequest`, `validate_AnonymousRequest_ReturnsUnauthorized`, `validate_PassengerRequest_ReturnsForbidden`, `validate_ExpiredTicket_ReturnsReasonAndPreservesJourney`, `validate_CoreOccurrenceUnavailable_ReturnsServiceUnavailableAndPreservesJourney`).
 
 ### TASK-TVL-08 — Add the validator simulator
 

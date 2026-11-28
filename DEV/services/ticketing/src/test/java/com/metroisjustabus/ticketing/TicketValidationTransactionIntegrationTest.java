@@ -1,0 +1,268 @@
+package com.metroisjustabus.ticketing;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.metroisjustabus.ticketing.api.TicketingApiException;
+import com.metroisjustabus.ticketing.ticket.Ticket;
+import com.metroisjustabus.ticketing.ticket.TicketRepository;
+import com.metroisjustabus.ticketing.ticket.TicketState;
+import com.metroisjustabus.ticketing.validation.CoreTripOccurrenceClient;
+import com.metroisjustabus.ticketing.validation.TicketValidationRepository;
+import com.metroisjustabus.ticketing.validation.TicketValidationService;
+import com.metroisjustabus.ticketing.validation.TicketValidationService.Request;
+import com.metroisjustabus.ticketing.validation.TicketValidationService.Result;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+/** Exercises the real Ticketing transaction and PostgreSQL outbox with controlled Core responses. */
+@Testcontainers
+@SpringBootTest
+@ActiveProfiles("test")
+class TicketValidationTransactionIntegrationTest {
+
+    private static final Instant NOW = Instant.parse("2026-11-28T23:30:00.123456789Z");
+    private static final Instant STORED_INSTANT = Instant.parse("2026-11-28T23:30:00.123456Z");
+    private static final LocalDate DATE = LocalDate.of(2026, 11, 28);
+    private static final String JWT = "staff-fixture";
+    private static final String TRACE = "validation-fixture";
+
+    @Container
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
+            .withDatabaseName("ticketing_db")
+            .withUsername("mjb")
+            .withPassword("mjb_test_password");
+
+    private final UUID operator = UUID.randomUUID();
+    private final UUID occurrence = UUID.randomUUID();
+
+    @Autowired private TicketValidationService validation;
+    @Autowired private TicketRepository tickets;
+    @Autowired private TicketValidationRepository history;
+    @Autowired private JdbcTemplate jdbc;
+    @MockBean private CoreTripOccurrenceClient core;
+    @MockBean(name = "ticketValidationClock") private Clock clock;
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("DB_HOST", POSTGRES::getHost);
+        registry.add("DB_PORT", () -> String.valueOf(POSTGRES.getMappedPort(5432)));
+        registry.add("DB_NAME", POSTGRES::getDatabaseName);
+        registry.add("DB_USER", POSTGRES::getUsername);
+        registry.add("DB_PASSWORD", POSTGRES::getPassword);
+    }
+
+    @BeforeEach
+    void registerFixtures() {
+        when(clock.instant()).thenReturn(NOW);
+        when(core.resolve(any(UUID.class), eq(DATE), eq(JWT), anyString())).thenReturn(occurrence);
+    }
+
+    @Test
+    void validate_AcceptedRequest_PersistsOneHistoryAndOutboxEntryAcrossReplay() {
+        Request request = request(insertTicket("TEN_JOURNEYS"));
+        String key = UUID.randomUUID().toString();
+
+        Result accepted = validation.validate(request, operator, key, JWT, TRACE);
+        Result replay = validation.validate(request, operator, key, JWT, TRACE);
+
+        assertFalse(accepted.replayed());
+        assertTrue(replay.replayed());
+        assertEquals(accepted.validationId(), replay.validationId());
+        assertEquals(STORED_INSTANT, accepted.validatedAt());
+        assertEquals(accepted.validatedAt(), replay.validatedAt());
+        assertEquals("ACCEPTED", replay.outcome());
+        assertEquals(accepted.validationId(),
+                history.findByOperatorIdAndIdempotencyKey(operator, key).orElseThrow().getId());
+        assertEquals(9, storedTicket(request).getRemainingJourneys());
+        assertEquals(1L, historyCount(request.ticketId()));
+        assertEquals(1L, eventCount(occurrence));
+        assertEquals(accepted.validationId(), jdbc.queryForObject(
+                "SELECT id FROM validation_event_outbox WHERE occurrence_id = ?", UUID.class, occurrence));
+        assertEquals(TRACE, jdbc.queryForObject(
+                "SELECT correlation_id FROM validation_event_outbox WHERE id = ?",
+                String.class, accepted.validationId()));
+        verify(core, times(1)).resolve(request.plannedTripId(), DATE, JWT, TRACE);
+    }
+
+    @Test
+    void validate_SameOccurrenceWithNewKey_RejectsWithoutAnotherJourney() {
+        Request request = request(insertTicket("TEN_JOURNEYS"));
+        validation.validate(request, operator, "first", JWT, TRACE);
+
+        var failure = assertThrows(TicketingApiException.class,
+                () -> validation.validate(request, operator, "second", JWT, TRACE));
+
+        assertEquals("TICKET_ALREADY_USED_ON_OCCURRENCE", failure.code());
+        assertEquals(9, storedTicket(request).getRemainingJourneys());
+        assertEquals(1L, historyCount(request.ticketId()));
+        assertEquals(1L, eventCount(occurrence));
+    }
+
+    @Test
+    void validate_SameOperatorKeyWithChangedRequest_RejectsBeforeCallingCoreAgain() {
+        Request request = request(insertTicket("TEN_JOURNEYS"));
+        String key = UUID.randomUUID().toString();
+        validation.validate(request, operator, key, JWT, TRACE);
+        Request changed = new Request(request.ticketId(), request.plannedTripId(), DATE.plusDays(1));
+
+        var failure = assertThrows(TicketingApiException.class,
+                () -> validation.validate(changed, operator, key, JWT, TRACE));
+
+        assertEquals("IDEMPOTENCY_KEY_REUSED", failure.code());
+        assertEquals(1L, historyCount(request.ticketId()));
+        verify(core, times(1)).resolve(any(UUID.class), any(LocalDate.class), eq(JWT), eq(TRACE));
+    }
+
+    @Test
+    void validate_OutboxInsertFails_RollsBackTicketAndHistory() {
+        Request request = request(insertTicket("SINGLE_JOURNEY"));
+        String key = UUID.randomUUID().toString();
+        jdbc.execute("""
+                ALTER TABLE validation_event_outbox ADD CONSTRAINT test_stage_failure
+                    CHECK (correlation_id IS DISTINCT FROM 'fail-outbox-insert')
+                """);
+        try {
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> validation.validate(request, operator, key, JWT, "fail-outbox-insert"));
+
+            Ticket ticket = storedTicket(request);
+            assertEquals(TicketState.COMPRADO, ticket.getState());
+            assertEquals(1, ticket.getRemainingJourneys());
+            assertNull(ticket.getFirstValidatedAt());
+            assertEquals(0L, historyCount(request.ticketId()));
+            assertEquals(0L, eventCount(occurrence));
+            assertTrue(history.findByOperatorIdAndIdempotencyKey(operator, key).isEmpty());
+        } finally {
+            jdbc.execute("ALTER TABLE validation_event_outbox DROP CONSTRAINT test_stage_failure");
+        }
+    }
+
+    @Test
+    void validate_ConcurrentAttemptsForLastJourney_AcceptsOnlyOneOccurrence() throws Exception {
+        UUID ticketId = insertTicket("SINGLE_JOURNEY");
+        Request first = request(ticketId);
+        Request second = request(ticketId);
+        UUID otherOccurrence = UUID.randomUUID();
+        synchronizeCore(first, second, otherOccurrence);
+
+        List<String> results = runInParallel(first, "last-first", second, "last-second");
+
+        assertTrue(results.contains("ACCEPTED"));
+        assertTrue(results.contains("TICKET_EXHAUSTED"));
+        assertEquals(0, storedTicket(first).getRemainingJourneys());
+        assertEquals(1L, historyCount(ticketId));
+        assertEquals(1L, eventCount(occurrence) + eventCount(otherOccurrence));
+    }
+
+    @Test
+    void validate_ConcurrentSameKeyAcrossTickets_RollsBackLosingAttempt() throws Exception {
+        Request first = request(insertTicket("SINGLE_JOURNEY"));
+        Request second = request(insertTicket("SINGLE_JOURNEY"));
+        UUID otherOccurrence = UUID.randomUUID();
+        synchronizeCore(first, second, otherOccurrence);
+        String key = UUID.randomUUID().toString();
+
+        List<String> results = runInParallel(first, key, second, key);
+
+        assertTrue(results.contains("ACCEPTED"));
+        assertTrue(results.contains("IDEMPOTENCY_KEY_REUSED"));
+        assertEquals(1, storedTicket(first).getRemainingJourneys() + storedTicket(second).getRemainingJourneys());
+        assertEquals(1L, historyCount(first.ticketId()) + historyCount(second.ticketId()));
+        assertEquals(1L, eventCount(occurrence) + eventCount(otherOccurrence));
+    }
+
+    private void synchronizeCore(Request first, Request second, UUID otherOccurrence) {
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        when(core.resolve(eq(first.plannedTripId()), eq(DATE), eq(JWT), eq(TRACE))).thenAnswer(call -> {
+            barrier.await(10, TimeUnit.SECONDS);
+            return occurrence;
+        });
+        when(core.resolve(eq(second.plannedTripId()), eq(DATE), eq(JWT), eq(TRACE))).thenAnswer(call -> {
+            barrier.await(10, TimeUnit.SECONDS);
+            return otherOccurrence;
+        });
+    }
+
+    private List<String> runInParallel(Request first, String firstKey, Request second, String secondKey)
+            throws Exception {
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var left = executor.submit(() -> validationOutcome(first, firstKey));
+            var right = executor.submit(() -> validationOutcome(second, secondKey));
+            return List.of(left.get(20, TimeUnit.SECONDS), right.get(20, TimeUnit.SECONDS));
+        }
+    }
+
+    private String validationOutcome(Request request, String key) {
+        try {
+            return validation.validate(request, operator, key, JWT, TRACE).outcome();
+        } catch (TicketingApiException exception) {
+            return exception.code();
+        }
+    }
+
+    private static Request request(UUID ticketId) {
+        return new Request(ticketId, UUID.randomUUID(), DATE);
+    }
+
+    private Ticket storedTicket(Request request) {
+        return tickets.findById(request.ticketId()).orElseThrow();
+    }
+
+    private long historyCount(UUID ticketId) {
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ticket_validations WHERE ticket_id = ?", Long.class, ticketId);
+    }
+
+    private long eventCount(UUID occurrenceId) {
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM validation_event_outbox WHERE occurrence_id = ?", Long.class, occurrenceId);
+    }
+
+    private UUID insertTicket(String code) {
+        UUID passengerId = UUID.randomUUID();
+        UUID purchaseId = jdbc.queryForObject("""
+                INSERT INTO purchases (passenger_id, ticket_type_id, idempotency_key, request_fingerprint,
+                                       status, amount_snapshot, currency_snapshot, payment_operation_id)
+                SELECT ?, id, ?, ?, 'COMPLETED', price_amount, currency_code, ?
+                FROM ticket_types WHERE code = ?
+                RETURNING id
+                """, UUID.class, passengerId, UUID.randomUUID().toString(),
+                "a".repeat(64), UUID.randomUUID(), code);
+        return jdbc.queryForObject("""
+                INSERT INTO tickets (purchase_id, ticket_type_id, passenger_id, remaining_journeys)
+                SELECT p.id, p.ticket_type_id, p.passenger_id, tt.journey_limit
+                FROM purchases p JOIN ticket_types tt ON tt.id = p.ticket_type_id
+                WHERE p.id = ?
+                RETURNING tickets.id
+                """, UUID.class, purchaseId);
+    }
+}

@@ -18,7 +18,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Issued ticket; validation/consumption transitions belong to a different feature. */
+/** An issued ticket and its state at the point of use. */
 @Entity
 @Table(name = "tickets")
 public class Ticket {
@@ -70,6 +70,20 @@ public class Ticket {
         this.ticketType = ticketType;
         this.passengerId = passengerId;
         this.remainingJourneys = remainingJourneys;
+    }
+
+    void consumeJourney(Instant validatedAt) {
+        if (firstValidatedAt == null) {
+            firstValidatedAt = validatedAt;
+        }
+        remainingJourneys--;
+        state = remainingJourneys == 0 ? TicketState.ESGOTADO : TicketState.ATIVO;
+    }
+
+    void activatePass(Instant validatedAt, Instant expiry) {
+        firstValidatedAt = validatedAt;
+        expiresAt = expiry;
+        state = TicketState.ATIVO;
     }
 
     @PrePersist

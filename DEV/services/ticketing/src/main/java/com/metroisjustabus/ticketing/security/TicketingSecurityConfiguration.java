@@ -1,5 +1,6 @@
 package com.metroisjustabus.ticketing.security;
 
+import com.metroisjustabus.ticketing.validation.api.TicketValidationController;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -55,6 +56,7 @@ public class TicketingSecurityConfiguration {
                 .requestMatchers(HttpMethod.GET, "/api/v1/ticketing/ticket-types",
                         "/api/v1/ticketing/ticket-types/**").permitAll()
                 .requestMatchers("/error").permitAll()
+                .requestMatchers(HttpMethod.POST, TicketValidationController.PATH).hasRole("STAFF")
                 .requestMatchers("/api/v1/ticketing/purchases", "/api/v1/ticketing/purchases/**",
                         "/api/v1/ticketing/tickets", "/api/v1/ticketing/tickets/**").hasRole("PASSENGER")
                 .requestMatchers("/api/v1/ticketing/ticket-types", "/api/v1/ticketing/ticket-types/**")
