@@ -2,7 +2,7 @@
 
 ## Âmbito
 
-Incrementos RF-033 a RF-035. As evidências seguintes são registadas por tarefa e cenário, com os comandos executados e os resultados observados.
+Incrementos RF-033 a RF-036. As evidências seguintes são registadas por tarefa e cenário, com os comandos executados e os resultados observados.
 
 | Cenário | Tarefa | Identificador do teste | Resultado |
 | --- | --- | --- | --- |
@@ -34,6 +34,13 @@ Incrementos RF-033 a RF-035. As evidências seguintes são registadas por tarefa
 | EVT-S4, EVT-S5 | CAP-T8 | `consume_persistentFailure_deadLettersAndAcceptsReplayAfterRecovery` | Passou |
 | EVT-S5 | CAP-T8 | `consume_listenerUnavailable_keepsEventUntilListenerRestarts` | Passou |
 | EVT-S1 | CAP-T8 | `rf035-occupancy-from-outbox.sh` | Passou no Compose |
+| FULL-S1 | CAP-T10 | `getOccupancyStatus_atConfiguredLimit_reportsFull` | Passou em PostgreSQL |
+| FULL-S1 | CAP-T10 | `getOccupancyStatus_belowAndAboveCapacity_reportsTheCurrentState` | Passou em PostgreSQL |
+| FULL-S2 | CAP-T10 | `getOccupancyStatus_unconfiguredCapacityWithValidations_doesNotReportFull` | Passou em PostgreSQL |
+| FULL-S3 | CAP-T10 | `getOccupancyStatus_capacityRaisedAndLowered_recalculatesWithoutChangingOccupancy` | Passou em PostgreSQL |
+| FULL-S4 | CAP-T10 | `getOccupancyStatus_sameTripOnDifferentDates_reportsFullIndependently` | Passou em PostgreSQL |
+| FULL-S5 | CAP-T10 | `getOccupancyStatus_unknownOccurrence_returnsNotFound` | Passou em PostgreSQL |
+| FULL-S6 | CAP-T10 | `consume_whenOccurrenceBecomesFull_recordsFurtherDistinctValidations` | Passou em RabbitMQ e PostgreSQL |
 
 ## Evidência de execução
 
@@ -64,3 +71,9 @@ docker compose -p mjb-rf035-repro -f docker-compose.yml -f tests/integration/rf0
 bash tests/integration/rf035-occupancy-from-outbox.sh mjb-rf035-repro tests/integration/rf035.compose.yml
 docker compose -p mjb-rf035-repro -f docker-compose.yml -f tests/integration/rf035.compose.yml down --volumes
 ```
+
+### RF-036 — Estado de cheio
+
+- **Baseline PL6** — `mvn -o -B -ntp -Dmaven.repo.local=/tmp/mjb-setup.gu1XHU/m2/repository verify` com Java 21 e Testcontainers. Os 162 testes do Core passaram antes do commit documental.
+- **Teste inicial** — `mvn -o -B -ntp -Dmaven.repo.local=/tmp/mjb-setup.gu1XHU/m2/repository '-Dtest=TripOccupancyIntegrationTest#getOccupancyStatus_atConfiguredLimit_reportsFull' test`. O cenário com capacidade e ocupação iguais a 1 chegou à leitura ainda por implementar e falhou com `UnsupportedOperationException`.
+- **Verificação PL7** — O mesmo comando de `verify` passou com 169 testes, sem falhas, erros ou skips. Em PostgreSQL 16, a sinalização acompanhou aumentos e reduções de capacidade sem alterar a ocupação. Em RabbitMQ 4, a capacidade 1 sinalizou cheio na primeira validação e a ocupação final chegou a 2 após a repetição da primeira e a receção de uma segunda validação distinta.

@@ -86,6 +86,25 @@ class ValidationAcceptedListenerIntegrationTest {
     }
 
     @Test
+    void consume_whenOccurrenceBecomesFull_recordsFurtherDistinctValidations() throws Exception {
+        TripOccurrence occurrence = occurrence(1);
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        assertThat(occupancy.getOccupancyStatus(occurrence.id()).full()).isFalse();
+
+        send(event(1, first, occurrence.id()));
+        waitForOccupancy(occurrence, 1);
+        assertThat(occupancy.getOccupancyStatus(occurrence.id()).full()).isTrue();
+
+        send(event(1, first, occurrence.id()));
+        send(event(1, second, occurrence.id()));
+        waitForOccupancy(occurrence, 2);
+        verify(occupancy, times(2)).recordAcceptedValidation(occurrence.id(), first);
+        assertThat(occupancy.getOccupancyStatus(occurrence.id()).occupancy()).isEqualTo(2);
+        assertThat(occupancy.getOccupancyStatus(occurrence.id()).full()).isTrue();
+    }
+
+    @Test
     void consume_transientFailure_retriesAndCommits() throws Exception {
         TripOccurrence occurrence = occurrence();
         UUID id = UUID.randomUUID();
@@ -165,9 +184,13 @@ class ValidationAcceptedListenerIntegrationTest {
     }
 
     private TripOccurrence occurrence() {
+        return occurrence(0);
+    }
+
+    private TripOccurrence occurrence(int capacity) {
         UUID trip = UUID.randomUUID();
-        jdbc.update("INSERT INTO planned_trips (id, schedule_id, trip_number) VALUES (?, ?, ?)",
-                trip, SCHEDULE_ID, trip.toString());
+        jdbc.update("INSERT INTO planned_trips (id, schedule_id, trip_number, capacity) VALUES (?, ?, ?, ?)",
+                trip, SCHEDULE_ID, trip.toString(), capacity);
         return occupancy.resolveOrCreateOccurrence(trip, LocalDate.of(2026, 11, 30));
     }
 

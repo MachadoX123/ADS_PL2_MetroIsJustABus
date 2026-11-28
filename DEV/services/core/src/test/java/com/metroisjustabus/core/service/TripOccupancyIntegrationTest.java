@@ -1,6 +1,7 @@
 package com.metroisjustabus.core.service;
 
 import com.metroisjustabus.core.domain.TripOccurrence;
+import com.metroisjustabus.core.domain.TripOccupancyStatus;
 import com.metroisjustabus.core.exception.ResourceNotFoundException;
 import com.metroisjustabus.core.exception.ValidationOccurrenceConflictException;
 import java.time.LocalDate;
@@ -35,6 +36,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringBootTest
 class TripOccupancyIntegrationTest {
 
+    private static final UUID SEEDED_LINE = UUID.fromString("660e8400-e29b-41d4-a716-446655440000");
     private static final UUID SEEDED_SCHEDULE = UUID.fromString("770e8400-e29b-41d4-a716-446655440000");
     private static final UUID SEEDED_STOP = UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
     private static final LocalDate SERVICE_DATE = LocalDate.of(2026, 11, 30);
@@ -52,6 +54,9 @@ class TripOccupancyIntegrationTest {
 
     @Autowired
     private TripOccupancyService occupancy;
+
+    @Autowired
+    private PlannedTripCapacityService capacity;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -193,10 +198,80 @@ class TripOccupancyIntegrationTest {
         assertThat(occupancy.getOccupancy(occurrence.id())).isEqualTo(2);
     }
 
+    @Test
+    void getOccupancyStatus_atConfiguredLimit_reportsFull() {
+        TripOccurrence occurrence = occupancy.resolveOrCreateOccurrence(seedTrip(jdbc, 1), SERVICE_DATE);
+        occupancy.recordAcceptedValidation(occurrence.id(), UUID.randomUUID());
+
+        assertStatus(occurrence, 1, 1, true);
+    }
+
+    @Test
+    void getOccupancyStatus_belowAndAboveCapacity_reportsTheCurrentState() {
+        TripOccurrence occurrence = occupancy.resolveOrCreateOccurrence(seedTrip(jdbc, 2), SERVICE_DATE);
+        occupancy.recordAcceptedValidation(occurrence.id(), UUID.randomUUID());
+        assertStatus(occurrence, 2, 1, false);
+
+        occupancy.recordAcceptedValidation(occurrence.id(), UUID.randomUUID());
+        occupancy.recordAcceptedValidation(occurrence.id(), UUID.randomUUID());
+        assertStatus(occurrence, 2, 3, true);
+    }
+
+    @Test
+    void getOccupancyStatus_unconfiguredCapacityWithValidations_doesNotReportFull() {
+        TripOccurrence occurrence = occupancy.resolveOrCreateOccurrence(seedTrip(jdbc, 0), SERVICE_DATE);
+        occupancy.recordAcceptedValidation(occurrence.id(), UUID.randomUUID());
+
+        assertStatus(occurrence, 0, 1, false);
+    }
+
+    @Test
+    void getOccupancyStatus_capacityRaisedAndLowered_recalculatesWithoutChangingOccupancy() {
+        UUID trip = seedTrip(jdbc, 2);
+        TripOccurrence occurrence = occupancy.resolveOrCreateOccurrence(trip, SERVICE_DATE);
+        occupancy.recordAcceptedValidation(occurrence.id(), UUID.randomUUID());
+        occupancy.recordAcceptedValidation(occurrence.id(), UUID.randomUUID());
+        assertStatus(occurrence, 2, 2, true);
+
+        capacity.updateCapacity(SEEDED_LINE, SEEDED_SCHEDULE, trip, 3);
+        assertStatus(occurrence, 3, 2, false);
+
+        capacity.updateCapacity(SEEDED_LINE, SEEDED_SCHEDULE, trip, 1);
+        assertStatus(occurrence, 1, 2, true);
+    }
+
+    @Test
+    void getOccupancyStatus_sameTripOnDifferentDates_reportsFullIndependently() {
+        UUID trip = seedTrip(jdbc, 1);
+        TripOccurrence first = occupancy.resolveOrCreateOccurrence(trip, SERVICE_DATE);
+        TripOccurrence second = occupancy.resolveOrCreateOccurrence(trip, SERVICE_DATE.plusDays(1));
+        occupancy.recordAcceptedValidation(first.id(), UUID.randomUUID());
+
+        assertStatus(first, 1, 1, true);
+        assertStatus(second, 1, 0, false);
+    }
+
+    @Test
+    void getOccupancyStatus_unknownOccurrence_returnsNotFound() {
+        assertThatThrownBy(() -> occupancy.getOccupancyStatus(UUID.randomUUID()))
+                .isInstanceOfSatisfying(ResourceNotFoundException.class,
+                        failure -> assertThat(failure.getErrorCode()).isEqualTo("TRIP_OCCURRENCE_NOT_FOUND"));
+    }
+
+    private void assertStatus(TripOccurrence occurrence, int capacityValue, long count, boolean full) {
+        TripOccupancyStatus status = occupancy.getOccupancyStatus(occurrence.id());
+        assertThat(status).isEqualTo(new TripOccupancyStatus(occurrence.id(), capacityValue, count));
+        assertThat(status.full()).isEqualTo(full);
+    }
+
     private static UUID seedTrip(JdbcTemplate target) {
+        return seedTrip(target, 48);
+    }
+
+    private static UUID seedTrip(JdbcTemplate target, int capacity) {
         UUID tripId = UUID.randomUUID();
-        target.update("INSERT INTO planned_trips (id, schedule_id, trip_number, capacity) VALUES (?, ?, ?, 48)",
-                tripId, SEEDED_SCHEDULE, tripId.toString());
+        target.update("INSERT INTO planned_trips (id, schedule_id, trip_number, capacity) VALUES (?, ?, ?, ?)",
+                tripId, SEEDED_SCHEDULE, tripId.toString(), capacity);
         return tripId;
     }
 

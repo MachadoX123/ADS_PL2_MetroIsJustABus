@@ -48,3 +48,12 @@ Antes de cada commit, executar as verificações aplicáveis e `git diff --cache
 - EVT-S4 e EVT-S5 — `consume_persistentFailure_deadLettersAndAcceptsReplayAfterRecovery`
 - EVT-S5 — `consume_listenerUnavailable_keepsEventUntilListenerRestarts`
 - EVT-S1 — `rf035-occupancy-from-outbox.sh` com Ticketing, RabbitMQ, Core e PostgreSQL no Compose.
+
+### CAP-T10 — Testes do RF-036
+
+- FULL-S1 — `getOccupancyStatus_atConfiguredLimit_reportsFull`, `getOccupancyStatus_belowAndAboveCapacity_reportsTheCurrentState`
+- FULL-S2 — `getOccupancyStatus_unconfiguredCapacityWithValidations_doesNotReportFull`
+- FULL-S3 — `getOccupancyStatus_capacityRaisedAndLowered_recalculatesWithoutChangingOccupancy`
+- FULL-S4 — `getOccupancyStatus_sameTripOnDifferentDates_reportsFullIndependently`
+- FULL-S5 — `getOccupancyStatus_unknownOccurrence_returnsNotFound`
+- FULL-S6 — `consume_whenOccurrenceBecomesFull_recordsFurtherDistinctValidations`

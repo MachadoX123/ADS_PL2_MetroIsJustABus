@@ -1,6 +1,7 @@
 package com.metroisjustabus.core.service;
 
 import com.metroisjustabus.core.domain.TripOccurrence;
+import com.metroisjustabus.core.domain.TripOccupancyStatus;
 import com.metroisjustabus.core.exception.ResourceNotFoundException;
 import com.metroisjustabus.core.exception.ValidationOccurrenceConflictException;
 import java.time.LocalDate;
@@ -75,18 +76,26 @@ public class TripOccupancyService {
 
     @Transactional(readOnly = true)
     public long getOccupancy(UUID occurrenceId) {
+        return getOccupancyStatus(occurrenceId).occupancy();
+    }
+
+    @Transactional(readOnly = true)
+    public TripOccupancyStatus getOccupancyStatus(UUID occurrenceId) {
         Objects.requireNonNull(occurrenceId, "occurrenceId");
 
-        Long occupancy = jdbc.query("""
-                SELECT (SELECT COUNT(*) FROM trip_occupancy_validations AS validation
-                        WHERE validation.occurrence_id = occurrence.id)
+        TripOccupancyStatus status = jdbc.query("""
+                SELECT trip.capacity,
+                       (SELECT COUNT(*) FROM trip_occupancy_validations AS validation
+                        WHERE validation.occurrence_id = occurrence.id) AS occupancy
                 FROM trip_occurrences AS occurrence
+                JOIN planned_trips AS trip ON trip.id = occurrence.planned_trip_id
                 WHERE occurrence.id = ?
-                """, rows -> rows.next() ? rows.getLong(1) : null, occurrenceId);
-        if (occupancy == null) {
+                """, rows -> rows.next() ? new TripOccupancyStatus(
+                occurrenceId, rows.getInt("capacity"), rows.getLong("occupancy")) : null, occurrenceId);
+        if (status == null) {
             throw occurrenceNotFound();
         }
-        return occupancy;
+        return status;
     }
 
     private static ResourceNotFoundException occurrenceNotFound() {
