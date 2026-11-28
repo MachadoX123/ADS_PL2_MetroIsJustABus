@@ -117,17 +117,21 @@ The scope comes from the official assignment, the team requirements and the repo
 - **Completion condition** Authenticated API calls cover acceptance, replay, an unknown ticket, invalid requests, business rejections, conflicting keys and unavailable Core. Missing authentication and unauthorised roles receive the corresponding API errors. TVL-01 passes against real PostgreSQL.
 
 - **Implemented** The new POST route requires a verified staff principal. It validates the request and idempotency key, forwards the verified bearer token for Core resolution, and maps a fresh acceptance to 201 or an accepted replay to 200. API responses use the existing error envelope.
-- **Verification** The existing TVL-01 test retains its original acceptance assertions and now also checks the staged outbox row. The HTTP suite covers the acceptance, replay, duplicate, input validation, authentication and rejection paths. The local Maven run is pending.
+- **Verification** The existing TVL-01 test retains its original acceptance assertions and now also checks the staged outbox row. The local Maven run passed all 40 selected tests, including 12 API acceptance cases. TVL-01 now returns 201 and verifies history, ticket exhaustion and the staged outbox entry. The Core fixture controls the HTTP boundary. See `validation.md` for the test command and results.
 - **Test identifiers** `TicketValidationAcceptanceTest` (`validate_EligibleSingleJourney_RecordsAcceptanceAndExhaustsTicket`, `validate_SameKeyAndPayload_ReturnsOriginalAcceptance`, `validate_SameKeyAndChangedPayload_ReturnsConflict`, `validate_SameOccurrenceWithNewKey_ReturnsConflict`, `validate_UnknownTicket_ReturnsNotFound`, `validate_InvalidServiceDate_ReturnsBadRequest`, `validate_MissingIdempotencyKey_ReturnsBadRequest`, `validate_AnonymousRequest_ReturnsUnauthorized`, `validate_PassengerRequest_ReturnsForbidden`, `validate_ExpiredTicket_ReturnsReasonAndPreservesJourney`, `validate_CoreOccurrenceUnavailable_ReturnsServiceUnavailableAndPreservesJourney`).
 
 ### TASK-TVL-08 — Add the validator simulator
 
 - **Type** Simulator client
-- **Repository area** Simulator script and usage documentation, in the location agreed during design review
+- **Repository area** `DEV/tools/validator-simulator/`
 - **Traceability** `REQ-TVL-01`, `REQ-TVL-03`, `REQ-TVL-04`, `REQ-TVL-06` and `TVL-08`
 - **Dependencies** TASK-TVL-07 and the simulator access decision in TASK-TVL-01.
 - **Action** Provide the proposed CLI client. Take the ticket and planned-trip identifiers and service date, use the configured endpoint and authorised session, and present the returned verdict. Preserve the key for retries of the same attempt. Document one success and one refusal.
 - **Completion condition** The simulator calls the actual HTTP API and shows a readable result in both cases. An interrupted request can be retried with the same key.
+
+- **Implemented** `validate_ticket.py` submits the staff-authenticated request and reports the API verdict. The CLI prints the key before sending so the operator can reuse it after a transport error. The [usage guide](../../../../DEV/tools/validator-simulator/README.md) covers acceptance, an accepted replay and a rejection.
+- **Verification** Six CLI tests passed against an HTTP fixture in both the workspace and the Windows local run. Verification against the actual application remains part of the full-stack run.
+- **Test identifiers** `ValidatorSimulatorTest` (`test_cli_acceptedTicket_sendsContractAndDisplaysVerdict`, `test_cli_rejectedTicket_displaysApiReason`, `test_cli_lostResponse_reusesOriginalKeyWhenRetried`, `test_cli_coreUnavailable_preservesKeyForRetry`, `test_cli_redirect_doesNotFollowWithBearerToken`, `test_cli_invalidServiceDate_doesNotSendRequest`).
 
 ### TASK-TVL-09 — Verify failure handling and concurrent requests
 
@@ -137,6 +141,10 @@ The scope comes from the official assignment, the team requirements and the repo
 - **Dependencies** TASK-TVL-07.
 - **Action** Use the existing PostgreSQL test harness for the last journey, concurrent use across occurrences, duplicate requests and outbox rollback. Cover expiry boundaries with a fixed clock and exercise the Core-unavailable path. Include a regression assertion that an accepted validation is reflected in the existing My Tickets read response.
 - **Completion condition** Concurrent requests on the last journey cannot consume it twice. Rejections and transaction failures leave no accepted validation or outbox row. Test logs identify the scenarios and observed results.
+
+- **Implemented** The existing tests cover expiry, last-journey contention, duplicate and changed-payload requests and an unavailable Core. Added concurrent identical requests and a regression through My Tickets after staff validation. The rollback test now retries with the original key once the staging failure is removed.
+- **Verification** Targeted Maven execution of the updated tests is pending.
+- **Tests added or extended** `TicketValidationAcceptanceTest.validate_PassengerReadsTicketAfterAcceptance_SeesUpdatedBalanceAndState`, `TicketValidationTransactionIntegrationTest.validate_ConcurrentIdenticalRequests_ReturnsSameAcceptanceAndStagesOneEvent` and `TicketValidationTransactionIntegrationTest.validate_OutboxInsertFails_RollsBackTicketAndHistory` (now also checks retry after recovery).
 
 ### TASK-TVL-10 — Verify the full validation and occupancy flow
 

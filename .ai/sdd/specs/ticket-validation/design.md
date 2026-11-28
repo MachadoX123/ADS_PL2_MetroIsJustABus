@@ -9,7 +9,7 @@
 
 | Component | Responsibility |
 |---|---|
-| Validator simulator | A small CLI that uses a staff session for the proposed first slice. It sends the ticket UUID, planned trip UUID and service date to the Ticketing API and prints the outcome. It keeps the same idempotency key when retrying an attempt after a transport error. |
+| Validator simulator | A standard-library Python CLI in `DEV/tools/validator-simulator/` that uses a staff session for the first slice. It sends the ticket UUID, planned trip UUID and service date to the Ticketing API and prints the outcome. It keeps the same idempotency key when retrying an attempt after a transport error. |
 | Ticketing | Authorises the request, resolves the dated occurrence with Core, evaluates the ticket, and records accepted validations and their events. The existing My Tickets API reads the updated ticket. |
 | Core | Owns dated trip occurrences. A proposed endpoint delegates to the resolver from draft PR #13. The existing draft consumer updates occupancy from accepted-validation events. |
 | Outbox and RabbitMQ | Reuse the publisher and consumer from draft PR #13. The publisher delivers only committed outbox entries. Core deduplicates on the validation UUID. |

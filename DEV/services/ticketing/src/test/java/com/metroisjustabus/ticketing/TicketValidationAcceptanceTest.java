@@ -3,6 +3,7 @@ package com.metroisjustabus.ticketing;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -56,6 +57,7 @@ class TicketValidationAcceptanceTest {
     static final String TEST_JWT_SECRET = "0123456789abcdef0123456789abcdef";
 
     private static final String VALIDATIONS = "/api/v1/ticketing/validations";
+    private static final String MY_TICKETS = "/api/v1/ticketing/tickets";
     private static final UUID OPERATOR_ID = UUID.randomUUID();
     private static final UUID PASSENGER_ID = UUID.randomUUID();
     private static final String PASSENGER_TOKEN = fixtureToken(PASSENGER_ID, "passenger");
@@ -253,6 +255,29 @@ class TicketValidationAcceptanceTest {
         assertUnconsumed(ticketId);
     }
 
+    @Test
+    void validate_PassengerReadsTicketAfterAcceptance_SeesUpdatedBalanceAndState() throws Exception {
+        UUID ticketId = insertIssuedSingleJourney(PASSENGER_ID);
+
+        mockMvc.perform(get(MY_TICKETS).header(HttpHeaders.AUTHORIZATION, "Bearer " + PASSENGER_TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].ticketId").value(ticketId.toString()))
+                .andExpect(jsonPath("$[0].state").value("COMPRADO"))
+                .andExpect(jsonPath("$[0].remainingJourneys").value(1));
+
+        var accepted = mockMvc.perform(staffRequest(ticketId, PLANNED_TRIP_ID, UUID.randomUUID().toString()))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse();
+        String validatedAt = objectMapper.readTree(accepted.getContentAsByteArray()).path("validatedAt").asText();
+
+        mockMvc.perform(get(MY_TICKETS).header(HttpHeaders.AUTHORIZATION, "Bearer " + PASSENGER_TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].ticketId").value(ticketId.toString()))
+                .andExpect(jsonPath("$[0].state").value("ESGOTADO"))
+                .andExpect(jsonPath("$[0].remainingJourneys").value(0))
+                .andExpect(jsonPath("$[0].firstValidatedAt").value(validatedAt));
+    }
+
     private MockHttpServletRequestBuilder staffRequest(UUID ticketId, UUID tripId, String key) throws Exception {
         return validationRequest(ticketId, tripId, SERVICE_DATE.toString())
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffFixtureToken())
@@ -277,7 +302,10 @@ class TicketValidationAcceptanceTest {
     }
 
     private UUID insertIssuedSingleJourney() {
-        UUID passengerId = UUID.randomUUID();
+        return insertIssuedSingleJourney(UUID.randomUUID());
+    }
+
+    private UUID insertIssuedSingleJourney(UUID passengerId) {
         UUID purchaseId = jdbc.queryForObject("""
                 INSERT INTO purchases (passenger_id, ticket_type_id, idempotency_key, request_fingerprint,
                                        status, amount_snapshot, currency_snapshot, payment_operation_id)

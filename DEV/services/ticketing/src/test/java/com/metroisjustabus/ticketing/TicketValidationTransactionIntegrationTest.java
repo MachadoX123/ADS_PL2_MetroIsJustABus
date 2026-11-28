@@ -164,6 +164,13 @@ class TicketValidationTransactionIntegrationTest {
         } finally {
             jdbc.execute("ALTER TABLE validation_event_outbox DROP CONSTRAINT test_stage_failure");
         }
+
+        Result accepted = validation.validate(request, operator, key, JWT, TRACE);
+
+        assertFalse(accepted.replayed());
+        assertEquals(TicketState.ESGOTADO, storedTicket(request).getState());
+        assertEquals(1L, historyCount(request.ticketId()));
+        assertEquals(1L, eventCount(occurrence));
     }
 
     @Test
@@ -198,6 +205,33 @@ class TicketValidationTransactionIntegrationTest {
         assertEquals(1, storedTicket(first).getRemainingJourneys() + storedTicket(second).getRemainingJourneys());
         assertEquals(1L, historyCount(first.ticketId()) + historyCount(second.ticketId()));
         assertEquals(1L, eventCount(occurrence) + eventCount(otherOccurrence));
+    }
+
+    @Test
+    void validate_ConcurrentIdenticalRequests_ReturnsSameAcceptanceAndStagesOneEvent() throws Exception {
+        Request request = request(insertTicket("TEN_JOURNEYS"));
+        String key = UUID.randomUUID().toString();
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        when(core.resolve(request.plannedTripId(), DATE, JWT, TRACE)).thenAnswer(call -> {
+            barrier.await(10, TimeUnit.SECONDS);
+            return occurrence;
+        });
+
+        Result left;
+        Result right;
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> validation.validate(request, operator, key, JWT, TRACE));
+            var second = executor.submit(() -> validation.validate(request, operator, key, JWT, TRACE));
+            left = first.get(20, TimeUnit.SECONDS);
+            right = second.get(20, TimeUnit.SECONDS);
+        }
+
+        assertEquals(left.validationId(), right.validationId());
+        assertEquals(left.validatedAt(), right.validatedAt());
+        assertTrue(left.replayed() ^ right.replayed(), "One acceptance and one replay are expected");
+        assertEquals(9, storedTicket(request).getRemainingJourneys());
+        assertEquals(1L, historyCount(request.ticketId()));
+        assertEquals(1L, eventCount(occurrence));
     }
 
     private void synchronizeCore(Request first, Request second, UUID otherOccurrence) {

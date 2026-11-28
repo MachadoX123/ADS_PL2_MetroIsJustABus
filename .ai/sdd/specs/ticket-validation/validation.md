@@ -3,7 +3,7 @@
 **Branch** `14-feat-ticket-validation`  
 **Issue** #14  
 **Phase** PL7 — Part 3: Incremental implementation  
-**Status** TVL-01 initial failure observed. TASK-TVL-03 passed locally. TASK-TVL-04 Ticketing client passed locally. Core verification remains pending. The initial TASK-TVL-05 rules passed locally. TASK-TVL-06 passed locally. TASK-TVL-07 API verification is pending.  
+**Status** TVL-01 initial failure observed. TASK-TVL-03 passed locally. TASK-TVL-04 Ticketing client passed locally. Core verification remains pending. The initial TASK-TVL-05 rules passed locally. TASK-TVL-06 passed locally. TASK-TVL-07 passed the targeted local suite and TVL-01 is green.  
 **Sources** [Requirements](requirements.md), [design](design.md), [tasks](tasks.md) and [PL6 review](review.md)
 
 ## Scope and traceability
@@ -14,11 +14,11 @@ Use an issued ticket known to be eligible at the test clock instant. The scenari
 
 | Requirement / scenario | Task | Code location | Test identifier | Final result |
 |---|---|---|---|---|
-| REQ-TVL-01, REQ-TVL-03, REQ-TVL-05 / TVL-01 | TASK-TVL-02, TASK-TVL-03, TASK-TVL-05–07 | `DEV/services/ticketing/src/test/java/com/metroisjustabus/ticketing/TicketValidationAcceptanceTest.java` | `TicketValidationAcceptanceTest.validate_EligibleSingleJourney_RecordsAcceptanceAndExhaustsTicket` | Pending (initial RED recorded) |
+| REQ-TVL-01, REQ-TVL-03, REQ-TVL-05 / TVL-01 | TASK-TVL-02, TASK-TVL-03, TASK-TVL-05–07 | `DEV/services/ticketing/src/test/java/com/metroisjustabus/ticketing/TicketValidationAcceptanceTest.java` | `TicketValidationAcceptanceTest.validate_EligibleSingleJourney_RecordsAcceptanceAndExhaustsTicket` | Pass (HTTP 201, PostgreSQL and staged event) |
 | REQ-TVL-02, REQ-TVL-03, REQ-TVL-05 / TVL-02–04 | TASK-TVL-05, TASK-TVL-09 | Ticketing policy and integration tests | `TicketValidationRulesTest` for domain rules. API tests pending. | Rule tests pass (12/12). API coverage pending. |
-| REQ-TVL-02, REQ-TVL-04, REQ-TVL-08 / TVL-05–06 | TASK-TVL-03, TASK-TVL-06, TASK-TVL-07, TASK-TVL-09 | Ticketing transaction, idempotency and outbox tests | `TicketValidationTransactionIntegrationTest`, `TicketValidationAcceptanceTest` | Transaction tests pass (6/6). API coverage pending. |
+| REQ-TVL-02, REQ-TVL-04, REQ-TVL-08 / TVL-05–06 | TASK-TVL-03, TASK-TVL-06, TASK-TVL-07, TASK-TVL-09 | Ticketing transaction, idempotency and outbox tests | `TicketValidationTransactionIntegrationTest`, `TicketValidationAcceptanceTest` | Pass for the local replay and duplicate-use checks. |
 | REQ-TVL-01, REQ-TVL-02 / TVL-07 | TASK-TVL-04, TASK-TVL-09 | Core occurrence resolution and Ticketing integration tests | Pending | Not run |
-| REQ-TVL-06 / TVL-08 | TASK-TVL-08, TASK-TVL-10 | Validator simulator against the HTTP API | Pending | Not run |
+| REQ-TVL-06 / TVL-08 | TASK-TVL-08, TASK-TVL-10 | `DEV/tools/validator-simulator/` | `ValidatorSimulatorTest` | HTTP fixture tests pass (6/6 on Windows and in the workspace). Real-stack acceptance and rejection pending. |
 | REQ-TVL-07 / TVL-09 | TASK-TVL-04, TASK-TVL-07, TASK-TVL-09 | Ticketing integration test with occurrence resolution unavailable | Pending | Not run |
 | REQ-TVL-01, REQ-TVL-04, REQ-TVL-08 / TVL-10–11 | TASK-TVL-10, TASK-TVL-11 | Docker Compose with the validation API, Ticketing outbox, RabbitMQ and Core occupancy | Pending | Not run |
 | REQ-TVL-03, REQ-TVL-04, REQ-TVL-08 / Persistence supporting TVL-01, TVL-05 and TVL-06 | TASK-TVL-03 | `V5__create_ticket_validations.sql`, `TicketValidation.java`, `TicketValidationRepository.java` | `TicketCatalogueSeedMigrationTest.migration_ExistingV3Database_AddsValidationHistoryWithoutChangingIssuedTickets`, `TicketingRepositoryIntegrationTest.validation_AcceptedHistory_RetainsIdentityAndReplayFields`, `TicketingRepositoryIntegrationTest.validation_SameTicketAndOccurrence_RejectsSecondHistoryEntry`, `TicketingRepositoryIntegrationTest.validation_SameOperatorAndKey_RejectsHistoryForDifferentOccurrence` | Pass (targeted suite, 15/15) |
@@ -86,9 +86,25 @@ The TVL-01 identifier matches the test source and TASK-TVL-02. Add the other ide
 ### TASK-TVL-07 — Validation API
 
 - **Command** `mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=TicketValidationAcceptanceTest,TicketValidationTransactionIntegrationTest,TicketValidationRulesTest,TicketingAuthorizationIntegrationTest" test`
-- **Result** Not run here. Java 21 parsed the five changed Java files. The shell could not invoke Maven (exit 127). The original TVL-01 RED result remains recorded above until the post-implementation run is available.
+- **Result (2026-11-28, 15:42 UTC)** `BUILD SUCCESS`. Maven reported 40 tests passed with zero failures, errors or skips in 38.254 s. `TicketValidationAcceptanceTest` passed 12, `TicketValidationTransactionIntegrationTest` passed 6, `TicketValidationRulesTest` passed 12 and `TicketingAuthorizationIntegrationTest` passed 10.
+- **TVL-01 RED to GREEN** The original HTTP 403 failure is retained above. The rerun passed the same HTTP 201 assertion and confirmed exactly one accepted history row, zero remaining journeys, state `ESGOTADO`, and the outbox entry with the matching validation and occurrence IDs.
 - **Traceability** TVL-01 retains the initial assertions and checks acceptance, history, exhaustion and the staged outbox entry using PostgreSQL. Further tests check request validation, staff and passenger permissions, unknown tickets, accepted replay, conflicts, expiry and Core occurrence unavailability. The Core HTTP fixture controls identity and occurrence responses. The full-stack event delivery and occupancy checks remain pending.
 - **Test identifiers** `TicketValidationAcceptanceTest` (`validate_EligibleSingleJourney_RecordsAcceptanceAndExhaustsTicket`, `validate_SameKeyAndPayload_ReturnsOriginalAcceptance`, `validate_SameKeyAndChangedPayload_ReturnsConflict`, `validate_SameOccurrenceWithNewKey_ReturnsConflict`, `validate_UnknownTicket_ReturnsNotFound`, `validate_InvalidServiceDate_ReturnsBadRequest`, `validate_MissingIdempotencyKey_ReturnsBadRequest`, `validate_AnonymousRequest_ReturnsUnauthorized`, `validate_PassengerRequest_ReturnsForbidden`, `validate_ExpiredTicket_ReturnsReasonAndPreservesJourney`, `validate_CoreOccurrenceUnavailable_ReturnsServiceUnavailableAndPreservesJourney`).
+
+### TASK-TVL-08 — Validator simulator
+
+- **Command** `python3 -m unittest discover -s DEV/tools/validator-simulator -v`
+- **Result (2026-11-28)** Six tests passed (3.320 s, `OK`). The tests launch the CLI against a local HTTP server and cover accepted and rejected results, the departure date in the request, transport interruption and same-key retry, a service error, redirect handling and locally rejected dates.
+- **Windows local verification (2026-11-28, 15:50 UTC)** `py -3 -m unittest discover -s DEV/tools/validator-simulator -v` reported six tests, `OK` (8.486 s).
+- **Real-stack result** Pending. Use the instructions in `DEV/tools/validator-simulator/README.md` once the Core occurrence endpoint is available. The fixture verifies the CLI contract and does not establish real Core or RabbitMQ integration.
+- **Test identifiers** `ValidatorSimulatorTest` (`test_cli_acceptedTicket_sendsContractAndDisplaysVerdict`, `test_cli_rejectedTicket_displaysApiReason`, `test_cli_lostResponse_reusesOriginalKeyWhenRetried`, `test_cli_coreUnavailable_preservesKeyForRetry`, `test_cli_redirect_doesNotFollowWithBearerToken`, `test_cli_invalidServiceDate_doesNotSendRequest`).
+
+### TASK-TVL-09 — Failure handling, concurrency and My Tickets
+
+- **Command** `mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=TicketValidationAcceptanceTest,TicketValidationTransactionIntegrationTest,TicketValidationRulesTest,PassengerTicketsIntegrationTest" test`
+- **Result** Not run here. Java 21 parsed both updated test files. The shell could not invoke Maven (exit 127). The previously recorded TASK-TVL-07 results do not include these assertions.
+- **Traceability** A synchronized replay checks one validation ID, one journey charge and one outbox row (TVL-05). The staging failure test checks that the same key succeeds after a rollback. The My Tickets test checks the existing passenger read API before and after accepted staff validation (RF-024, TVL-01). The targeted suite also exercises the existing expiry, unavailable-Core and concurrent last-journey tests. The Core HTTP responses remain controlled in these tests.
+- **Tests added or extended** `TicketValidationAcceptanceTest.validate_PassengerReadsTicketAfterAcceptance_SeesUpdatedBalanceAndState`, `TicketValidationTransactionIntegrationTest.validate_ConcurrentIdenticalRequests_ReturnsSameAcceptanceAndStagesOneEvent` and `TicketValidationTransactionIntegrationTest.validate_OutboxInsertFails_RollsBackTicketAndHistory` (now also checks retry after recovery).
 
 ## AI assistance and human decisions
 
