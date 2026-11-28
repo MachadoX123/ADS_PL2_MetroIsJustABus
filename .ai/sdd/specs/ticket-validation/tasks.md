@@ -3,7 +3,7 @@
 **Branch** `14-feat-ticket-validation`  
 **Issue** #14  
 **SDLC phase** PL6 — Part 4: Task decomposition  
-**Status** PL7 implementation and local Ticketing verification recorded. The TVL-10 integration run passed; remaining scenario evidence, Core verification and PR checks are documented as pending.\
+**Status** PL7 baseline verification recorded. The TVL-10 integration run passed; the subsequent validity follow-up passed backend regression and static analysis, with browser regression and updated PR checks pending.\
 **Baseline** [Requirements](requirements.md) and [technical design](design.md)
 
 ## 1. Task dependencies
@@ -90,9 +90,11 @@ The scope comes from the official assignment, the team requirements and the repo
 - **Action** Use the existing ticket state and balance fields. Implement journey consumption, daily-pass activation and rejection of ineligible tickets. Add the reviewed validity rules using a clock that can be fixed in tests. Preserve the original activation and expiry on later accepted uses.
 - **Completion condition** Tests demonstrate the correct remaining count and state, daily-pass expiry 24 hours after first acceptance, retention of the original pass window, and explicit reasons for expired, cancelled and exhausted tickets. Once the open validity policies are agreed, add their boundary cases.
 
-- **Implemented for the initial slice** The domain logic consumes the issued balance, activates the 24-hour pass, preserves an existing validity window and rejects terminal states and elapsed expiry dates. It uses the instant supplied by the caller. TASK-TVL-06 reads that instant once from its clock and reuses it for history. The maximum journey validity and first activation of monthly passes remain open.
-- **Verification** The targeted local Maven run passed all 12 unit cases. The unresolved validity rules remain outside this result. See `validation.md`.
+- **Implemented for the initial slice** The domain logic consumes the issued balance, activates the 24-hour pass, preserves an existing validity window and rejects terminal states and elapsed expiry dates. It uses the instant supplied by the caller. TASK-TVL-06 reads that instant once from its clock and reuses it for history. The maximum journey validity and first activation of monthly passes were open at that checkpoint.
+- **Verification** The targeted local Maven run passed all 12 unit cases. The later validity follow-up remains outside this result. See `validation.md`.
 - **Test identifiers** `TicketValidationRulesTest` (`apply_SingleJourney_ConsumesJourneyAndExhaustsTicket`, `apply_TenJourneyTicket_ConsumesOnePerUseAndKeepsFirstUse`, `apply_LegacyJourneyTicket_UsesItsIssuedJourneyBalance`, `apply_DailyPass_ActivatesFor24HoursAndKeepsOriginalWindow`, `apply_DailyPassAtExpiry_RejectsWithoutChangingWindow`, `apply_JourneyTicketWithStoredExpiry_RejectsAtDeadlineWithoutConsumption`, `apply_TerminalState_RejectsWithReasonAndPreservesTicket`, `apply_ZeroBalance_RejectsWithoutConsumingAnotherJourney`, `apply_MonthlyPassWithWindow_UsesStoredDates`, `apply_UnactivatedMonthlyPass_RequiresAgreedValidityPolicy`).
+
+- **Validity follow-up (RV-02/RV-03)** Implemented provisional 365-day journey validity from issuance (including existing tickets with null expiry), 30-day monthly activation, and read-time effective expiry/state. Preserved the daily rule, stored deadlines and terminal states. Extended `TicketValidationRulesTest`, `TicketValidationAcceptanceTest`, `PassengerTicketsIntegrationTest` and the existing Ticket Purchase browser test. Backend verification passed; browser regression and team approval remain pending. See the follow-up in `validation.md`.
 
 ### TASK-TVL-06 — Implement atomic acceptance and idempotency
 
@@ -146,6 +148,8 @@ The scope comes from the official assignment, the team requirements and the repo
 - **Verification** The targeted local Maven suite passed all 46 tests, including the new concurrent replay and My Tickets cases. See `validation.md`. The real-stack validation is recorded in TASK-TVL-10.
 - **Tests added or extended** `TicketValidationAcceptanceTest.validate_PassengerReadsTicketAfterAcceptance_SeesUpdatedBalanceAndState`, `TicketValidationTransactionIntegrationTest.validate_ConcurrentIdenticalRequests_ReturnsSameAcceptanceAndStagesOneEvent` and `TicketValidationTransactionIntegrationTest.validate_OutboxInsertFails_RollsBackTicketAndHistory` (now also checks retry after recovery).
 
+- **Validity follow-up** Added boundary, rejection without history/outbox, monthly acceptance and replay, and read-only My Tickets coverage. The existing browser regression now distinguishes journey deadlines from unactivated passes. Backend cases passed; browser execution remains pending.
+
 ### TASK-TVL-10 — Verify the full validation and occupancy flow
 
 - **Type** End-to-end and system validation
@@ -167,6 +171,8 @@ The scope comes from the official assignment, the team requirements and the repo
 - **Completion condition** Every scenario maps to a test and an observed result or an explicit pending entry. Relevant PR checks and any limitations are documented for review.
 
 - **Evidence** The scenario matrix identifies the verified layers and pending cases. Full Ticketing Maven verification passed all 201 tests with zero failures, errors or skips. Checkstyle and PMD passed after the behaviour-preserving `CheckResultSet` correction to the outbox writer. Frontend lint, all 54 Vitest tests, the production build and all six CLI fixture tests passed. Core Maven verification and actual branch PR checks remain pending; the full post-midnight scenario and remaining outline assertions are documented as partial. See [validation.md](validation.md#task-tvl-11--regressions-and-pr-checks).
+
+- **Follow-up verification** The earlier branch checks were reported green by the user. After the validity increment and fixture correction, Ticketing Maven verify passed all 211 tests with zero failures, errors or skips. Checkstyle and PMD passed. The existing Ticket Purchase browser regression and updated PR checks remain pending. The TVL-10 result remains evidence of its original integration baseline.
 
 ## 3. Deferred or out of scope
 

@@ -3,7 +3,7 @@
 **Branch** `14-feat-ticket-validation`  
 **Issue** #14  
 **Phase** PL7 — Parts 4 and 5: System verification and evidence\
-**Status** The TVL-01 RED-to-GREEN result, targeted Ticketing tests and Windows Compose pass are recorded below. Full Ticketing Maven verification, static analysis, frontend regression checks and the simulator suite passed. Core Maven verification and PR checks remain pending.\
+**Status** The TVL-01 RED-to-GREEN result, targeted Ticketing tests and Windows Compose pass are recorded below. Full Ticketing Maven verification, static analysis, frontend regression checks and the simulator suite passed on the earlier baseline. The user reported green GitHub checks before the validity follow-up. The validity follow-up passed local Ticketing Maven verification and static analysis; the browser regression, updated PR checks and Core Maven verification remain pending.\
 **Sources** [Requirements](requirements.md), [design](design.md), [tasks](tasks.md) and [PL6 review](review.md)
 
 ## Scope and traceability
@@ -72,7 +72,7 @@ Use an issued ticket known to be eligible at the test clock instant. The scenari
 
 - **Command** `mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=TicketValidationRulesTest" test`
 - **Result (2026-11-28, 15:24 UTC)** `BUILD SUCCESS`. Maven compiled the sources and `TicketValidationRulesTest` passed all 12 cases with zero failures, errors or skips (6.865 s total). This run verifies the initial domain rules.
-- **Traceability** Unit cases support TVL-01 through TVL-04. They cover the initial and subsequent uses of a daily pass, the inclusive rejection boundary at expiry, journey consumption using the issued balance, and rejection without state changes. The first monthly activation rule and the maximum age of journey tickets remain undecided. The acceptance API was subsequently verified in TASK-TVL-07.
+- **Traceability** Unit cases support TVL-01 through TVL-04. They cover the initial and subsequent uses of a daily pass, the inclusive rejection boundary at expiry, journey consumption using the issued balance, and rejection without state changes. At that checkpoint, the first monthly activation rule and the maximum age of journey tickets were undecided. The acceptance API was subsequently verified in TASK-TVL-07.
 - **Test identifiers** `TicketValidationRulesTest` (`apply_SingleJourney_ConsumesJourneyAndExhaustsTicket`, `apply_TenJourneyTicket_ConsumesOnePerUseAndKeepsFirstUse`, `apply_LegacyJourneyTicket_UsesItsIssuedJourneyBalance`, `apply_DailyPass_ActivatesFor24HoursAndKeepsOriginalWindow`, `apply_DailyPassAtExpiry_RejectsWithoutChangingWindow`, `apply_JourneyTicketWithStoredExpiry_RejectsAtDeadlineWithoutConsumption`, `apply_TerminalState_RejectsWithReasonAndPreservesTicket`, `apply_ZeroBalance_RejectsWithoutConsumingAnotherJourney`, `apply_MonthlyPassWithWindow_UsesStoredDates`, `apply_UnactivatedMonthlyPass_RequiresAgreedValidityPolicy`).
 
 ### TASK-TVL-06 — Atomic acceptance and idempotency
@@ -180,6 +180,20 @@ The local Ticketing results were obtained at checkpoint `05ef8f5` with the PMD c
 
 The workspace frontend run used Node 24.22.3 and dependencies from a local checkout with a byte-identical lockfile. Vitest emitted React Router migration warnings. The PL7 record links the existing CI definitions in [ci.yml](../../../../.github/workflows/ci.yml) and [cd-dev.yml](../../../../.github/workflows/cd-dev.yml). Record the exact commit, passing or skipped jobs and run URL when a real check is available.
 
+### Validity follow-up — RV-02/RV-03 (TASK-TVL-05/09/11)
+
+The earlier results above are historical baseline evidence. The subsequent increment proposes a 365-day fixed maximum validity from issuance for journey tickets without stored expiry and 30-day fixed monthly validity from first acceptance. My Tickets now projects the effective deadline and state without changing stored rows. Existing daily activation, stored deadlines and terminal states are preserved. No Core, outbox, event or migration changes are included. The team still needs to confirm the durations and read-time state choice.
+
+| Scope | Test identifier | Observed result |
+|---|---|---|
+| RF-026 / REQ-TVL-05 | `TicketValidationRulesTest.apply_JourneyWithoutStoredExpiry_RejectsAtIssuanceDeadline`, `apply_UnactivatedMonthlyPass_ActivatesFor30DaysAndPreservesWindow`, `apply_UnknownPass_StillRequiresConfiguredValidityPolicy` | **Pass.** All 15 cases in `TicketValidationRulesTest` passed, including the listed boundary, window and unknown-policy checks. |
+| REQ-TVL-02/03/05/08 | `TicketValidationAcceptanceTest.validate_ElapsedJourneyWithoutStoredExpiry_RejectsWithoutHistoryOrEvent`, `validate_MonthlyPass_ActivatesAndStagesOneEvent` | **Pass.** All 15 cases in `TicketValidationAcceptanceTest` passed, including the listed rejection, balance, outbox, acceptance and replay checks. |
+| RF-024/025/026 | `PassengerTicketsIntegrationTest.elapsedJourneyWithoutStoredExpiry_ProjectsExpiryWithoutChangingDatabase`, `elapsedStoredWindow_ProjectsExpiryButPreservesTerminalStates`, `previouslyValidatedTicket_ReturnsPersistedStateAndActualValidity` | **Pass.** All 19 cases in `PassengerTicketsIntegrationTest` passed after correcting the exhausted-ticket fixture to use a positive catalogue journey limit and zero remaining journeys. |
+| Ticket Purchase browser regression | `DEV/frontend/e2e/ticket-purchase.spec.ts` | Pending execution. A journey ticket now displays a deadline; unactivated passes still show no expiry. |
+
+- **Commands** From the repository root with Docker Desktop running: `mvn -f DEV/services/ticketing/pom.xml -B verify` and `mvn -f DEV/services/ticketing/pom.xml -B checkstyle:check pmd:check`. Rebuild the local stack and rerun the existing Ticket Purchase Playwright suite with `npm run test:e2e -- e2e/ticket-purchase.spec.ts` from `DEV/frontend`. Inspect the updated PR checks. Do not treat the earlier 201-test result as a result of this increment.
+- **Observed results (2026-11-28)** The initial Maven run executed 211 tests with zero assertion failures and one fixture error (`ck_ticket_types_journey_limit_positive`). After correcting the fixture, Maven `verify` reported 211 tests, zero failures, errors or skips and `BUILD SUCCESS` at 17:29:59 UTC. Flyway V1–V5 applied successfully. The separate Checkstyle and PMD 7.17.0 command reported zero Checkstyle violations and `BUILD SUCCESS` at 17:30:23 UTC. `git diff --check` reported only LF/CRLF conversion warnings. The browser regression and checks of the updated PR head remain pending.
+
 ## AI assistance and human decisions
 
 - **Tool and representative instruction** GPT-6 / Codex derived the TVL-01 integration test from the PL6 scenario. The test uses real Ticketing HTTP handling and PostgreSQL. A local HTTP fixture provides Core identity and occurrence responses.
@@ -188,5 +202,5 @@ The workspace frontend run used Node 24.22.3 and dependencies from a local check
 
 ## Limitations and reflection
 
-- **Remaining work** Verify the Core Maven suite on the integration baseline and record the actual PR checks. The full post-midnight repeat scenario, the missing outline assertions and outbox absence under Core failure remain pending, as does the live Core outage check. The validity and calendar decisions in the PL6 review remain open. The Core occurrence endpoint patch and remaining PR #13 runtime code must be integrated before the full flow is available on a shared deployment.
+- **Remaining work** Verify the Core Maven suite on the integration baseline and record the actual PR checks. The full post-midnight repeat scenario, the missing outline assertions and outbox absence under Core failure remain pending, as does the live Core outage check. The validity defaults implemented in the follow-up still need team approval; its backend regression suite and static analysis passed, while the browser regression and new PR checks are pending. The calendar decision in the PL6 review remains open. The Core occurrence endpoint patch and remaining PR #13 runtime code must be integrated before the full flow is available on a shared deployment.
 - **Reflection** The controlled Core fixture made the HTTP acceptance and PostgreSQL transition easy to diagnose. The isolated stack added evidence that an event staged by a real validation reached the occupancy consumer, survived a broker outage and was counted once after republication. The user ran the trial on Docker Desktop and supplied the console output. The isolated project made deliberate broker downtime and volume cleanup repeatable.

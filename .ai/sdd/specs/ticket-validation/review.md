@@ -20,6 +20,10 @@ This review uses the official project statement, pp. 7–8, the [team requiremen
 | RV-06 — The full-trip scenario has an observable outcome but its direct rule is absent from the feature requirement sources. | AI, traceability review | **Accept** the direct RF-036 mapping. | RF-036 explicitly says full trips still accept validations. Link it to REQ-TVL-01 and TVL-11 during the next spec update. Verify that acceptance and occupancy remain correct without adding any capacity management responsibility to Ticketing. |
 | RV-07 — The first-slice baseline can fail at the missing route before reaching the future history-table assertions. | AI, tasks and test-first review | **Accept** one executable baseline and progressive assertions. | TASK-TVL-02 should run an observable API contract test with the existing harness. Add real history and outbox checks as migrations become available. PL7 evidence should distinguish an observed behaviour failure from an unavailable database, a compilation error or a disconnected fixture. |
 
+### PL7 follow-up to RV-02 and RV-03
+
+A minimal Ticketing increment implements provisional defaults of 365 fixed days from issuance for journey tickets without a stored expiry and 30 fixed days from first acceptance for monthly passes. My Tickets derives `EXPIRADO` on read for elapsed `COMPRADO`/`ATIVO` tickets and returns the effective deadline. Stored expiry and terminal states retain precedence. These are implementation proposals, not approved team decisions; the original PL6 findings remain historical. The new regression results must be recorded after execution. RV-01 and RV-04 remain open and no Core or outbox changes are included.
+
 ## 2. Traceability matrix
 
 Statement passages are paraphrased. Team requirements supply the more specific rules and constraints.

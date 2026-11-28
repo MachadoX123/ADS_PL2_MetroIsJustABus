@@ -77,13 +77,15 @@ Reuse the issued ticket's state, journey balance, `first_validated_at`, `expires
 
 | Ticket family | Proposed acceptance update |
 |---|---|
-| Single journey and 10 journeys | Consume exactly one journey. Start tracking first use on the first acceptance. Set the state to `ATIVO` while journeys remain or `ESGOTADO` at zero. The proposed maximum validity window is anchored to issuance. For tickets already issued with no expiry, derive the deadline from their creation time and the agreed policy. |
+| Single journey and 10 journeys | Consume exactly one journey. Start tracking first use on the first acceptance. Set the state to `ATIVO` while journeys remain or `ESGOTADO` at zero. For journey tickets without a stored expiry, derive the deadline from `created_at` plus 365 days (provisional, including already issued tickets). An existing stored deadline takes precedence. |
 | Daily pass | On first acceptance, set `first_validated_at`, set expiry 24 hours later and change the state to `ATIVO`. Subsequent accepted uses preserve these timestamps. |
-| Monthly pass | Activate on first acceptance and preserve the resulting timestamps on subsequent uses. The exact monthly calculation and time zone are pending review. |
+| Monthly pass | Activate on first acceptance and preserve the resulting timestamps on subsequent uses. Provisionally use a fixed duration of 30 days (720 hours) from first acceptance, not a calendar month. Preserve any already stored expiry. |
 
-Refuse invalid use even if an elapsed ticket's persisted state has not yet been marked `EXPIRADO`. Define the existing My Tickets view of expired tickets during design review. Cancelled and exhausted tickets remain ineligible. Capacity has no effect on the verdict.
+Refuse invalid use even if an elapsed ticket's persisted state has not yet been marked `EXPIRADO`. My Tickets derives the effective state and expiry at read time using the same expiry rule and existing UTC clock; `COMPRADO` and `ATIVO` become `EXPIRADO` at the deadline. Persisted `CANCELADO`, `ESGOTADO` and `EXPIRADO` take precedence. No database write or scheduled job is needed. Cancelled and exhausted tickets remain ineligible. Capacity has no effect on the verdict.
 
-**Initial implementation boundary (TASK-TVL-05).** The validation rules take one instant from the caller so the upcoming acceptance service can use the same clock reading for ticket changes and accepted history. A journey-limited ticket uses the balance persisted at issuance, including older catalogue entries, and honours any stored expiry. Tickets without a stored expiry still need the team's maximum validity decision before release. An already activated pass honours its stored window. A first monthly activation is unavailable until its validity calculation is agreed. The rules leave the persisted state unchanged on rejection. The view of expired tickets remains a review item.
+**Historical initial implementation boundary (TASK-TVL-05).** The validation rules take one instant from the caller so the upcoming acceptance service can use the same clock reading for ticket changes and accepted history. A journey-limited ticket uses the balance persisted at issuance, including older catalogue entries, and honours any stored expiry. Tickets without a stored expiry still need the team's maximum validity decision before release. An already activated pass honours its stored window. A first monthly activation is unavailable until its validity calculation is agreed. The rules leave the persisted state unchanged on rejection. The view of expired tickets was a review item at this checkpoint.
+
+**Validity follow-up (TASK-TVL-05/09/11).** The provisional durations above are centralized in `Ticket` and `TicketValidationRules`. The derived journey deadline applies to both new and existing tickets with no stored expiry, without rewriting rows or modifying issuance. Changing that provisional duration later changes the derived deadline for such tickets; persisted deadlines, including activated passes, are not recalculated. The existing API response fields and frontend state labels are reused. Only the Ticketing policy and read projection change; acceptance history, outbox, Core and event contracts are unchanged. Team confirmation and execution of the new regression tests remain pending.
 
 ### Accepted validation history
 
@@ -133,7 +135,8 @@ sequenceDiagram
 | Decision | Proposal or question |
 |---|---|
 | Access model | Reuse the existing staff role for the simulator's first slice. Confirm whether a separate validator identity is expected. |
-| Limited-journey validity | Count from issuance. Agree the maximum validity duration before freezing the policy. |
-| Monthly validity | Agree whether the pass lasts one calendar month or a fixed duration and, for a calendar rule, which time zone applies. |
+| Limited-journey validity | 365 fixed days from issuance for journey tickets without a stored expiry, provisionally implemented; confirm with the team. |
+| Monthly validity | 30 fixed days from first acceptance, provisionally implemented; confirm with the team. |
+| Expired state in My Tickets | Derive from the effective deadline at read time; preserve terminal states and avoid writes. Team review pending. |
 | Core endpoint ownership | Keep occurrence resolution in Core and align where the small REST endpoint lands with PR #13. The acceptance transaction depends on the draft's outbox. |
 | Retry response | Confirm the proposed `201` for the original acceptance, `200` on replay and `409` on reuse with a different payload. |

@@ -145,7 +145,12 @@ test.describe('TASK-TKP-15 — Ticket Purchase full-stack acceptance', () => {
     await expect(card).toContainText(fare.name);
     await expect(card).toContainText('Purchased');
     await expect(card).toContainText('First validation: Not yet set');
-    await expect(card).toContainText('Expires: Not yet set');
+    if (fare.journeyLimit === null) {
+      await expect(card).toContainText('Expires: Not yet set');
+    } else {
+      await expect(card).toContainText('Expires:');
+      await expect(card).not.toContainText('Expires: Not yet set');
+    }
     await expect(page.getByTestId('passenger-ticket')).toHaveCount(1);
 
     const persisted = await ticketsFor(request, passenger);
@@ -155,7 +160,12 @@ test.describe('TASK-TKP-15 — Ticket Purchase full-stack acceptance', () => {
     expect(persisted[0].state).toBe('COMPRADO');
     expect(persisted[0].remainingJourneys).toBe(fare.journeyLimit);
     expect(persisted[0].firstValidatedAt).toBeNull();
-    expect(persisted[0].expiresAt).toBeNull();
+    if (fare.journeyLimit === null) {
+      expect(persisted[0].expiresAt).toBeNull();
+    } else {
+      expect(persisted[0].expiresAt).not.toBeNull();
+      expect(Date.parse(persisted[0].expiresAt!)).toBeGreaterThan(Date.now());
+    }
 
     const revokedToken = passenger.token;
     await page.getByTestId('logout-button').click();

@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.Map;
 import java.util.UUID;
@@ -245,6 +246,41 @@ class TicketValidationAcceptanceTest {
     }
 
     @Test
+    void validate_ElapsedJourneyWithoutStoredExpiry_RejectsWithoutHistoryOrEvent() throws Exception {
+        UUID ticketId = insertIssuedSingleJourney();
+        jdbc.update("UPDATE tickets SET created_at = ? WHERE id = ?",
+                Timestamp.from(Instant.now().minus(366, ChronoUnit.DAYS)), ticketId);
+        Long eventsBefore = jdbc.queryForObject("SELECT COUNT(*) FROM validation_event_outbox", Long.class);
+
+        mockMvc.perform(staffRequest(ticketId, PLANNED_TRIP_ID, UUID.randomUUID().toString()))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("TICKET_EXPIRED"));
+
+        assertUnconsumed(ticketId);
+        assertEquals(eventsBefore, jdbc.queryForObject("SELECT COUNT(*) FROM validation_event_outbox", Long.class));
+    }
+
+    @Test
+    void validate_MonthlyPass_ActivatesAndStagesOneEvent() throws Exception {
+        UUID ticketId = insertIssuedTicket(UUID.randomUUID(), "MONTHLY_PASS");
+        String key = UUID.randomUUID().toString();
+        var accepted = mockMvc.perform(staffRequest(ticketId, PLANNED_TRIP_ID, key))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        var body = objectMapper.readTree(accepted.getContentAsByteArray());
+        Instant validatedAt = Instant.parse(body.path("validatedAt").asText());
+        UUID validationId = UUID.fromString(body.path("validationId").asText());
+        mockMvc.perform(staffRequest(ticketId, PLANNED_TRIP_ID, key)).andExpect(status().isOk());
+
+        var ticket = jdbc.queryForMap("SELECT state, first_validated_at, expires_at FROM tickets WHERE id = ?", ticketId);
+        assertEquals("ATIVO", ticket.get("state"));
+        assertEquals(Timestamp.from(validatedAt), ticket.get("first_validated_at"));
+        assertEquals(Timestamp.from(validatedAt.plus(30, ChronoUnit.DAYS)), ticket.get("expires_at"));
+        assertEquals(1L, historyCount(ticketId));
+        assertEquals(OCCURRENCE_ID, jdbc.queryForObject(
+                "SELECT occurrence_id FROM validation_event_outbox WHERE id = ?", UUID.class, validationId));
+    }
+
+    @Test
     void validate_CoreOccurrenceUnavailable_ReturnsServiceUnavailableAndPreservesJourney() throws Exception {
         UUID ticketId = insertIssuedSingleJourney();
 
@@ -306,16 +342,21 @@ class TicketValidationAcceptanceTest {
     }
 
     private UUID insertIssuedSingleJourney(UUID passengerId) {
+        return insertIssuedTicket(passengerId, "SINGLE_JOURNEY");
+    }
+
+    private UUID insertIssuedTicket(UUID passengerId, String typeCode) {
         UUID purchaseId = jdbc.queryForObject("""
                 INSERT INTO purchases (passenger_id, ticket_type_id, idempotency_key, request_fingerprint,
                                        status, amount_snapshot, currency_snapshot, payment_operation_id)
                 SELECT ?, id, ?, ?, 'COMPLETED', price_amount, currency_code, ?
-                FROM ticket_types WHERE code = 'SINGLE_JOURNEY' AND is_available
+                FROM ticket_types WHERE code = ? AND is_available
                 RETURNING id
-                """, UUID.class, passengerId, UUID.randomUUID().toString(), "0".repeat(64), UUID.randomUUID());
+                """, UUID.class, passengerId, UUID.randomUUID().toString(), "0".repeat(64), UUID.randomUUID(), typeCode);
         UUID ticketId = jdbc.queryForObject("""
                 INSERT INTO tickets (purchase_id, ticket_type_id, passenger_id, state, remaining_journeys)
-                SELECT id, ticket_type_id, passenger_id, 'COMPRADO', 1 FROM purchases WHERE id = ?
+                SELECT p.id, p.ticket_type_id, p.passenger_id, 'COMPRADO', tt.journey_limit
+                FROM purchases p JOIN ticket_types tt ON tt.id = p.ticket_type_id WHERE p.id = ?
                 RETURNING id
                 """, UUID.class, purchaseId);
         assertNotNull(ticketId);

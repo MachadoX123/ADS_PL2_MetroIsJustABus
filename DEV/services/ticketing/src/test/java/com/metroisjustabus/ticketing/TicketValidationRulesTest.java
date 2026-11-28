@@ -22,6 +22,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 class TicketValidationRulesTest {
 
     private static final Instant FIRST_USE = Instant.parse("2026-11-28T15:00:00Z");
+    private static final Instant ISSUED_AT = FIRST_USE.minus(1, ChronoUnit.DAYS);
     private static final Instant DAILY_EXPIRY = FIRST_USE.plus(24, ChronoUnit.HOURS);
     private static final String FIRST_VALIDATION = "FIRST_ACCEPTED_VALIDATION";
 
@@ -144,8 +145,25 @@ class TicketValidationRulesTest {
     }
 
     @Test
-    void apply_UnactivatedMonthlyPass_RequiresAgreedValidityPolicy() {
+    void apply_UnactivatedMonthlyPass_ActivatesFor30DaysAndPreservesWindow() {
         Ticket pass = ticket("MONTHLY_PASS", null, FIRST_VALIDATION);
+        Instant expiry = FIRST_USE.plus(30, ChronoUnit.DAYS);
+
+        rules.apply(pass, FIRST_USE);
+        assertEquals(TicketState.ATIVO, pass.getState());
+        assertEquals(FIRST_USE, pass.getFirstValidatedAt());
+        assertEquals(expiry, pass.getExpiresAt());
+        assertNull(pass.getRemainingJourneys());
+
+        rules.apply(pass, expiry.minusNanos(1));
+        assertRejected(pass, expiry, "TICKET_EXPIRED");
+        assertEquals(FIRST_USE, pass.getFirstValidatedAt());
+        assertEquals(expiry, pass.getExpiresAt());
+    }
+
+    @Test
+    void apply_UnknownPass_StillRequiresConfiguredValidityPolicy() {
+        Ticket pass = ticket("UNKNOWN_PASS", null, FIRST_VALIDATION);
 
         var error = assertThrows(TicketingApiException.class, () -> rules.apply(pass, FIRST_USE));
 
@@ -156,6 +174,26 @@ class TicketValidationRulesTest {
         assertNull(pass.getExpiresAt());
     }
 
+    @ParameterizedTest
+    @CsvSource({"SINGLE_JOURNEY, 1", "TEN_JOURNEYS, 10"})
+    void apply_JourneyWithoutStoredExpiry_RejectsAtIssuanceDeadline(String code, int journeys) {
+        Ticket ticket = ticket(code, journeys, "PER_JOURNEY");
+        Instant expiry = ISSUED_AT.plus(365, ChronoUnit.DAYS);
+
+        assertEquals(expiry, ticket.effectiveExpiry());
+        assertEquals(TicketState.COMPRADO, ticket.effectiveState(expiry.minusNanos(1)));
+        assertEquals(TicketState.EXPIRADO, ticket.effectiveState(expiry));
+        assertRejected(ticket, expiry, "TICKET_EXPIRED");
+        assertEquals(journeys, ticket.getRemainingJourneys());
+        assertEquals(TicketState.COMPRADO, ticket.getState());
+        assertNull(ticket.getFirstValidatedAt());
+        assertNull(ticket.getExpiresAt());
+
+        rules.apply(ticket, expiry.minusNanos(1));
+        assertEquals(journeys - 1, ticket.getRemainingJourneys());
+        assertEquals(expiry, ticket.effectiveExpiry());
+    }
+
     private void assertRejected(Ticket ticket, Instant at, String code) {
         var error = assertThrows(TicketingApiException.class, () -> rules.apply(ticket, at));
         assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, error.status());
@@ -164,6 +202,8 @@ class TicketValidationRulesTest {
 
     private static Ticket ticket(String code, Integer journeys, String policy) {
         TicketType type = new TicketType(code, code, BigDecimal.ONE, "EUR", journeys, policy, true);
-        return new Ticket(null, type, UUID.randomUUID(), journeys);
+        Ticket ticket = new Ticket(null, type, UUID.randomUUID(), journeys);
+        ReflectionTestUtils.setField(ticket, "createdAt", ISSUED_AT);
+        return ticket;
     }
 }

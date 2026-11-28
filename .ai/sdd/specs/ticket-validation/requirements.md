@@ -27,7 +27,7 @@ The assignment's *Technical Description* requires validation at the point of use
 | REQ-TVL-02 | Reject expired, cancelled or exhausted tickets, tickets outside the applicable validity window, tickets with no journeys remaining where a limit applies, and repeat use of the same ticket on the same occurrence. | RF-028 |
 | REQ-TVL-03 | Record every accepted validation with a stable validation ID, the ticket, the dated occurrence, the validation instant and the outcome. Return a reason for rejected validations using the project's API error convention where applicable. | RF-029, RF-055 |
 | REQ-TVL-04 | Require an `Idempotency-Key` for validation writes. Repeating a request must leave the original record and ticket update intact. A different key must not allow a second accepted validation for the same ticket and occurrence. | RF-028, RF-030, RNF-007 |
-| REQ-TVL-05 | On acceptance, consume one journey for a limited-journey ticket and mark it exhausted once no journeys remain. Start a pass's validity on its first accepted validation and retain that window on later use. | RF-018, RF-025, RF-026, RF-031 |
+| REQ-TVL-05 | On acceptance, consume one journey for a limited-journey ticket and mark it exhausted once no journeys remain. Start a pass's validity on its first accepted validation and retain that window on later use. Enforce the maximum validity of journey tickets and expose the effective state and deadline in My Tickets. | RF-018, RF-024, RF-025, RF-026, RF-031 |
 | REQ-TVL-06 | Provide a simulator that invokes the validation API and displays acceptance or the rejection reason. | RF-032 |
 | REQ-TVL-07 | If Core is unavailable when Ticketing needs to resolve the occurrence, reject the request without recording an accepted validation, consuming a journey or activating a pass. | RNF-005, AS-17 |
 | REQ-TVL-08 | Stage the accepted-validation event in the same transaction as the validation record and ticket update. Use the Core occurrence UUID and the accepted validation ID so that Core can count it once. | RF-034, RF-035, RNF-007, RNF-008 |
@@ -36,7 +36,7 @@ The assignment's *Technical Description* requires validation at the point of use
 
 - Draft PR #13 identifies a dated occurrence by planned trip and service date. The service date is the date of the planned departure, including for validations after midnight. The proposed Core endpoint would expose the draft's existing occurrence resolver to Ticketing. The route and access contract are design decisions still to review.
 - Draft PR #13 already defines `ValidationEventOutbox.stageAcceptedValidation(validationId, occurrenceId, correlationId)`. The validation flow should reuse it. An accepted validation changes the ticket and stages the event atomically. Core applies the event asynchronously.
-- Confirm the maximum validity duration for journey-limited tickets and how the monthly validity window is calculated. RF-026 specifies the general policy. The exact time calculation belongs in the design once agreed.
+- Confirm the validity durations provisionally implemented for RF-026: 365 days from issuance for journey tickets without a stored expiry and 30 days from first accepted validation for monthly passes. My Tickets projects `EXPIRADO` at read time without persisting a state transition. See design §3; the team has not yet approved these choices.
 - Specify the validator's authentication and authorisation, the validation request and response formats, and the behaviour when the same key is reused with a different payload in the design review.
 
 ## 5. Acceptance scenarios
