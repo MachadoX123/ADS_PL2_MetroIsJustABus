@@ -36,3 +36,9 @@ A migração V4 do Ticketing acrescenta `validation_event_outbox`. A operação 
 O Core declara a fila quorum `core.occupancy.validation-accepted`, o exchange de mensagens mortas `core.occupancy.dlx` e a fila durável `core.occupancy.validation-accepted.dlq`. A fila de consumo usa dead-lettering pelo menos uma vez com `reject-publish`. O consumidor confirma apenas depois de `TripOccupancyService.recordAcceptedValidation` terminar, inclusive com uma repetição sem escrita. Ocorrências desconhecidas, versões inválidas ou conflitos seguem imediatamente para a DLQ. Falhas transitórias têm três tentativas, separadas por 500 ms e 1 s. A recuperação manual publica novamente com os IDs originais e só confirma a mensagem da DLQ após confirmação da nova publicação.
 
 O Compose ativa cada integração com as credenciais RabbitMQ já configuradas. Os testes que não exercitam eventos mantêm os componentes de mensageria desativados. A validação de uso dos bilhetes ligará a sua própria transação à outbox. O Core reutiliza a persistência do RF-034.
+
+## RF-036 — Estado de ocupação
+
+O `TripOccupancyService.getOccupancyStatus(occurrenceId)` lê a capacidade atual da viagem planeada e conta as validações aceites da ocorrência na mesma consulta PostgreSQL. O resultado interno `TripOccupancyStatus` inclui o UUID da ocorrência, a capacidade e a ocupação. O método `full()` aplica `capacity > 0 && occupancy >= capacity`.
+
+A consulta `getOccupancy` usa a mesma leitura. Um ID desconhecido devolve `TRIP_OCCURRENCE_NOT_FOUND`. O estado é calculado na leitura e usa o esquema atual. O consumidor do RF-035 grava validações independentemente da sinalização. A publicação de um contrato externo de consulta fica para o RF-037.

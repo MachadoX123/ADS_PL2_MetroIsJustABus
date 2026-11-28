@@ -72,6 +72,23 @@ Como sistema, quero que o Core atualize a ocupação após receber uma validaç�
 
 O transporte será validado com fixtures. A aceitação real de bilhetes chamará a outbox quando os requisitos de validação estiverem implementados.
 
-## Incrementos seguintes
+## RF-036 — Ocorrência cheia
 
-O RF-036 usará a contagem e a capacidade estabelecidas nos incrementos anteriores. Os contextos de visibilidade ao passageiro serão acordados na especificação do RF-037.
+Como sistema, quero determinar se uma ocorrência atingiu a capacidade configurada, para disponibilizar essa sinalização sem condicionar o registo de validações aceites.
+
+- **FULL-01** — Uma ocorrência está cheia quando a capacidade atual da viagem planeada é positiva e a ocupação é igual ou superior à capacidade. O valor zero representa capacidade por configurar.
+- **FULL-02** — A sinalização é calculada na leitura por ocorrência. As alterações de capacidade passam a refletir-se na leitura seguinte.
+- **FULL-03** — As validações aceites distintas continuam a aumentar a ocupação acima do limite. Reentregas continuam a contar uma só vez.
+
+| ID | Given | When | Then |
+| --- | --- | --- | --- |
+| FULL-S1 | Capacidade 2 | A ocupação passa de 1 para 2 e depois 3 | A sinalização passa de falso para verdadeiro no limite e mantém-se acima dele. |
+| FULL-S2 | Uma viagem com capacidade por configurar | A ocorrência recebe uma validação aceite | O estado indica capacidade 0, ocupação 1 e sinalização falsa. |
+| FULL-S3 | Uma ocorrência cheia | O staff aumenta a capacidade acima da ocupação e depois reduz a capacidade abaixo da ocupação | A sinalização desaparece e volta na leitura seguinte a cada alteração. |
+| FULL-S4 | A mesma viagem em duas datas | Uma das ocorrências atinge a capacidade | Só essa ocorrência fica cheia. |
+| FULL-S5 | Um ID de ocorrência desconhecido | É consultado o estado de ocupação | O Core devolve `TRIP_OCCURRENCE_NOT_FOUND`. |
+| FULL-S6 | Capacidade 1 | Chegam duas validações aceites distintas e a primeira é repetida via RabbitMQ | A primeira sinaliza cheio. A segunda aumenta a ocupação para 2 e a repetição preserva esse total. |
+
+## Incremento seguinte
+
+Os contextos de visibilidade ao staff e ao passageiro serão acordados na especificação do RF-037.

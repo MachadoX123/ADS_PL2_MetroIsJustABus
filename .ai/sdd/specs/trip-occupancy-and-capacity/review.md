@@ -26,3 +26,12 @@
 | Consistência | Confirmação de publicação e transação do consumidor são independentes. Reenvios usam o mesmo ID. |
 | Recuperação | O worker preserva pendentes. O consumidor distingue falhas transitórias e permanentes e usa a DLQ após esgotar as tentativas. |
 | Limite da entrega | A integração real do fluxo de uso de bilhetes continua dependente dos requisitos de validação. Os testes usam fixtures e serviços reais de infraestrutura. |
+
+## Revisão PL6 — RF-036
+
+| Verificação | Resultado |
+| --- | --- |
+| Regra de capacidade | O limiar inclui a igualdade. Zero mantém a semântica de capacidade por configurar do RF-033. |
+| Unidade da sinalização | Capacidade da viagem planeada e contagem da ocorrência diária. Datas diferentes mantêm contagens próprias. |
+| Alterações e reentregas | O cálculo usa a capacidade atual. A escrita de uma validação distinta prossegue acima do limite e uma reentrega mantém a contagem. |
+| Fronteira de consulta | Disponibilizar a leitura interna no Core. O staff e o passageiro terão os pontos de consulta definidos no RF-037. |
