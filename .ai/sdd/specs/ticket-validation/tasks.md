@@ -65,6 +65,8 @@ The scope comes from the official assignment, the team requirements and the repo
 - **Dependencies** TASK-TVL-02. Reserve V4 for the outbox from draft PR #13 and confirm the next available version against the integration baseline.
 - **Action** Add the migration and persistence mapping for accepted validation IDs, ticket IDs, external occurrence UUIDs, instants, outcomes and the data used for idempotency. Apply unique constraints for ticket plus occurrence and operator plus key. Preserve the existing purchase and catalogue data.
 - **Completion condition** PostgreSQL migrates both a clean database and a previously migrated Ticket Purchase database. Persistence tests demonstrate that duplicate combinations are rejected and the existing catalogue and issued tickets remain usable.
+- **Implemented** `V5__create_ticket_validations.sql`, `TicketValidation` and `TicketValidationRepository`. V4 remains assigned to the outbox in draft PR #13. The targeted tests use disposable PostgreSQL instances. Shared or persistent deployment must apply V4 before V5.
+- **Prepared tests** `TicketCatalogueSeedMigrationTest.migration_ExistingV3Database_AddsValidationHistoryWithoutChangingIssuedTickets`, `TicketingRepositoryIntegrationTest.validation_AcceptedHistory_RetainsIdentityAndReplayFields`, `TicketingRepositoryIntegrationTest.validation_SameTicketAndOccurrence_RejectsSecondHistoryEntry`, and `TicketingRepositoryIntegrationTest.validation_SameOperatorAndKey_RejectsHistoryForDifferentOccurrence`. The local targeted run passed all 15 tests. See `validation.md` for the migration and PostgreSQL constraint evidence.
 
 ### TASK-TVL-04 — Resolve a dated occurrence through Core
 

@@ -20,6 +20,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class TicketCatalogueSeedMigrationTest {
 
+    private static final String CATALOGUE_VERSION = "3";
+
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
             .withDatabaseName("ticketing_db")
@@ -44,7 +46,7 @@ class TicketCatalogueSeedMigrationTest {
 
     @Test
     void migration_FreshDatabase_SeedsFourAvailableDemoTypesWithoutPurchases() {
-        assertEquals(3, migrations("latest").migrate().migrationsExecuted);
+        assertEquals(3, migrations(CATALOGUE_VERSION).migrate().migrationsExecuted);
 
         assertEquals(List.of(
                 Map.of("code", "DAILY_24H", "name", "Demo - Daily Pass (24h)",
@@ -112,7 +114,7 @@ class TicketCatalogueSeedMigrationTest {
         List<Map<String, Object>> beforePurchases = jdbc.queryForList("SELECT * FROM purchases");
         List<Map<String, Object>> beforeTickets = jdbc.queryForList("SELECT * FROM tickets");
 
-        assertEquals(1, migrations("latest").migrate().migrationsExecuted);
+        assertEquals(1, migrations(CATALOGUE_VERSION).migrate().migrationsExecuted);
 
         assertEquals(beforeTypes, jdbc.queryForList("""
                 SELECT * FROM ticket_types WHERE code IN ('SINGLE_JOURNEY', 'DEMO_SINGLE_1')
@@ -127,17 +129,45 @@ class TicketCatalogueSeedMigrationTest {
 
     @Test
     void migration_Rerun_DoesNotDuplicateTypesOrResetEditedPrice() {
-        migrations("latest").migrate();
+        migrations(CATALOGUE_VERSION).migrate();
         jdbc.update("""
                 UPDATE ticket_types SET price_amount = ?, is_available = FALSE
                  WHERE code = 'MONTHLY_PASS'
                 """, new BigDecimal("12.34"));
         List<Map<String, Object>> before = jdbc.queryForList("SELECT * FROM ticket_types ORDER BY code");
 
-        assertEquals(0, migrations("latest").migrate().migrationsExecuted);
+        assertEquals(0, migrations(CATALOGUE_VERSION).migrate().migrationsExecuted);
 
         assertEquals(before, jdbc.queryForList("SELECT * FROM ticket_types ORDER BY code"));
         assertEquals(4L, count("ticket_types"));
+    }
+
+    @Test
+    void migration_ExistingV3Database_AddsValidationHistoryWithoutChangingIssuedTickets() {
+        migrations(CATALOGUE_VERSION).migrate();
+        UUID passengerId = UUID.randomUUID();
+        UUID purchaseId = jdbc.queryForObject("""
+                INSERT INTO purchases (passenger_id, ticket_type_id, idempotency_key, request_fingerprint,
+                                       status, amount_snapshot, currency_snapshot, payment_operation_id)
+                SELECT ?, id, 'validation-upgrade', ?, 'COMPLETED', price_amount, currency_code, ?
+                FROM ticket_types WHERE code = 'SINGLE_JOURNEY'
+                RETURNING id
+                """, UUID.class, passengerId, "a".repeat(64), UUID.randomUUID());
+        jdbc.update("""
+                INSERT INTO tickets (purchase_id, ticket_type_id, passenger_id, remaining_journeys)
+                SELECT id, ticket_type_id, passenger_id, 1 FROM purchases WHERE id = ?
+                """, purchaseId);
+
+        List<Map<String, Object>> catalogueBefore = jdbc.queryForList("SELECT * FROM ticket_types ORDER BY code");
+        List<Map<String, Object>> purchasesBefore = jdbc.queryForList("SELECT * FROM purchases");
+        List<Map<String, Object>> ticketsBefore = jdbc.queryForList("SELECT * FROM tickets");
+
+        migrations("latest").migrate();
+
+        assertEquals(0L, count("ticket_validations"));
+        assertEquals(catalogueBefore, jdbc.queryForList("SELECT * FROM ticket_types ORDER BY code"));
+        assertEquals(purchasesBefore, jdbc.queryForList("SELECT * FROM purchases"));
+        assertEquals(ticketsBefore, jdbc.queryForList("SELECT * FROM tickets"));
     }
 
     private DriverManagerDataSource dataSource(String url) {

@@ -2,8 +2,8 @@
 
 **Branch** `14-feat-ticket-validation`  
 **Issue** #14  
-**Phase** PL7 — Part 2: Test-first baseline  
-**Status** TVL-01 initial failure observed. The post-implementation run is pending.  
+**Phase** PL7 — Part 3: Incremental implementation  
+**Status** TVL-01 initial failure observed. TASK-TVL-03 persistence passed local verification.  
 **Sources** [Requirements](requirements.md), [design](design.md), [tasks](tasks.md) and [PL6 review](review.md)
 
 ## Scope and traceability
@@ -21,6 +21,7 @@ Use an issued ticket known to be eligible at the test clock instant. The scenari
 | REQ-TVL-06 / TVL-08 | TASK-TVL-08, TASK-TVL-10 | Validator simulator against the HTTP API | Pending | Not run |
 | REQ-TVL-07 / TVL-09 | TASK-TVL-04, TASK-TVL-07, TASK-TVL-09 | Ticketing integration test with occurrence resolution unavailable | Pending | Not run |
 | REQ-TVL-01, REQ-TVL-04, REQ-TVL-08 / TVL-10–11 | TASK-TVL-10, TASK-TVL-11 | Docker Compose with the validation API, Ticketing outbox, RabbitMQ and Core occupancy | Pending | Not run |
+| REQ-TVL-03, REQ-TVL-04, REQ-TVL-08 / Persistence supporting TVL-01, TVL-05 and TVL-06 | TASK-TVL-03 | `V5__create_ticket_validations.sql`, `TicketValidation.java`, `TicketValidationRepository.java` | `TicketCatalogueSeedMigrationTest.migration_ExistingV3Database_AddsValidationHistoryWithoutChangingIssuedTickets`, `TicketingRepositoryIntegrationTest.validation_AcceptedHistory_RetainsIdentityAndReplayFields`, `TicketingRepositoryIntegrationTest.validation_SameTicketAndOccurrence_RejectsSecondHistoryEntry`, `TicketingRepositoryIntegrationTest.validation_SameOperatorAndKey_RejectsHistoryForDifferentOccurrence` | Pass (targeted suite, 15/15) |
 
 The TVL-01 identifier matches the test source and TASK-TVL-02. Add the other identifiers as their tests are written.
 
@@ -48,11 +49,19 @@ The TVL-01 identifier matches the test source and TASK-TVL-02. Add the other ide
 - **Final commands** Rerun the same targeted command after implementing TVL-01, then run `mvn -f DEV/services/ticketing/pom.xml -B verify`. Record the exact full-stack command during TASK-TVL-10 when its test exists.
   **Result** Not run. The full-stack result needs a real API validation and an observed occupancy increment. Record broker outage and recovery evidence separately if that review recommendation is adopted.
 
+
+### TASK-TVL-03 — Persistence verification
+
+- **Command** `mvn -f DEV/services/ticketing/pom.xml -B "-Dtest=TicketCatalogueSeedMigrationTest,TicketingRepositoryIntegrationTest" test`
+- **Result (2026-11-28, 15:05 UTC)** `BUILD SUCCESS`. The targeted run passed 15 tests, with zero failures, errors or skips. `TicketCatalogueSeedMigrationTest` passed 4 and `TicketingRepositoryIntegrationTest` passed 11.
+- **Observed evidence** Flyway reached V5 on a clean disposable PostgreSQL database and upgraded a separate V3 schema to V5. The upgrade test checks that catalogue, purchase and issued ticket rows remain unchanged. The duplicate tests triggered SQLSTATE `23505` for both `uq_ticket_validations_ticket_occurrence` and `uq_ticket_validations_operator_key`, as asserted. The suite covers persistence. TVL-01 and the integration with the V4 outbox are still pending.
+- **Migration sequencing** The reviewed main has Ticketing migrations through V3. Draft PR #13 supplies V4 for the outbox. Applying V5 first is suitable only for disposable persistence tests. Before upgrading a persistent database, integrate V4 and migrate in order. The V3 catalogue tests are pinned to their own migration. A separate test verifies that the upgrade from V3 preserves existing catalogue, purchase and ticket rows.
+
 ## AI assistance and human decisions
 
 - **Tool and representative instruction** GPT-6 / Codex derived the TVL-01 integration test from the PL6 scenario. The test uses real Ticketing HTTP handling and PostgreSQL. A local HTTP fixture provides Core identity and occurrence responses.
 - **Human decisions** The user supplied the local Maven result for TASK-TVL-02. The test provisionally follows the staff JWT, service date, create response and URI shape proposed in `design.md`. Team approval of those choices is pending. The fixture starts from an issued and eligible ticket, without encoding a numeric journey validity period.
-- **Artifact refinements** Linked the acceptance test identifier to the scenario and task, and recorded the local RED result. The history assertion targets the proposed `ticket_validations` schema after the API response has been checked. Flyway will supply that schema during implementation.
+- **Artifact refinements** Linked the acceptance test identifier to the scenario and task, and recorded the local RED result. The history assertion targets the proposed `ticket_validations` schema after the API response has been checked. TASK-TVL-03 introduces that schema through Flyway V5.
 
 ## Limitations and reflection
 
