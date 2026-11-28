@@ -89,6 +89,20 @@ Como sistema, quero determinar se uma ocorrência atingiu a capacidade configura
 | FULL-S5 | Um ID de ocorrência desconhecido | É consultado o estado de ocupação | O Core devolve `TRIP_OCCURRENCE_NOT_FOUND`. |
 | FULL-S6 | Capacidade 1 | Chegam duas validações aceites distintas e a primeira é repetida via RabbitMQ | A primeira sinaliza cheio. A segunda aumenta a ocupação para 2 e a repetição preserva esse total. |
 
-## Incremento seguinte
+## RF-037 — Consulta da capacidade e ocupação
 
-Os contextos de visibilidade ao staff e ao passageiro serão acordados na especificação do RF-037.
+Como passageiro, quero conhecer os lugares disponíveis para uma data de serviço nos horários. Como staff, quero também conhecer a contagem exata de validações aceites para acompanhar a ocupação.
+
+- **VIS-01** — Na consulta pública, visitantes e passageiros veem a capacidade, os lugares disponíveis e a sinalização de cheio para hoje e datas futuras. O staff vê também a contagem exata, incluindo nas datas passadas.
+- **VIS-02** — A data inicial é hoje em `Europe/Lisbon`. A consulta aplica-se às viagens dos horários ativos já existentes no ecrã de horários de uma linha ativa.
+- **VIS-03** — Uma ocorrência existente sem validações tem ocupação zero. Quando a ocorrência ainda não existe para a data, a interface indica ocupação indisponível e mantém a capacidade configurada. A consulta não cria ocorrências.
+- **VIS-04** — A página lê ao abrir, ao mudar a data ou ao pedir atualização. A alteração de capacidade refresca a leitura e as falhas da ocupação deixam os horários utilizáveis.
+
+| ID | Given | When | Then |
+| --- | --- | --- | --- |
+| VIS-S1 | Ocorrência pública de capacidade 1 e ocupação 2 | Um visitante consulta a data de hoje ou futura | Vê capacidade 1, zero lugares disponíveis e estado cheio. A resposta pública não inclui a ocupação exata. |
+| VIS-S2 | Ocorrência em data passada | Um staff consulta essa data | Vê a capacidade e a ocupação exata. A consulta pública rejeita a data passada e a rota de staff exige o papel staff. |
+| VIS-S3 | Uma viagem sem ocorrência, outra com zero validações e outra com capacidade por configurar | É consultada a data | A ausência de ocorrência é distinta de zero. Capacidade, lugares ou estado indisponíveis são sinalizados e nenhuma ocorrência é escrita. |
+| VIS-S4 | Datas próximas da meia-noite em Lisboa ou dados fora do âmbito | A API recebe a data, a linha ou horários ativos e inativos | Usa a data local para a janela pública, rejeita a entrada inválida e inclui só viagens de linhas e horários ativos. |
+| VIS-S5 | O ecrã já mostra horários | Muda-se a data ou o papel, atualiza-se manualmente ou falha a consulta de ocupação | A informação corresponde à data e ao perfil atuais e os horários continuam disponíveis. |
+| VIS-S6 | Compose descartável com uma ocorrência e capacidade 1 | Chega uma validação aceite pelo RabbitMQ e o utilizador atualiza | A vista pública apresenta zero lugares e cheio. O staff consulta também a contagem e a edição de capacidade do RF-033 atualiza o estado apresentado. |

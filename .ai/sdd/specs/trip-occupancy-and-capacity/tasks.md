@@ -12,7 +12,9 @@
 | CAP-T8 | PL7, Ticketing e Core | RF-035, EVT-S1 a EVT-S5 | CAP-T7 | Observar a falha inicial e validar outbox, consumidor, RabbitMQ, PostgreSQL e recuperação. |
 | CAP-T9 | PL6, especificação | RF-036, FULL-S1 a FULL-S6 | CAP-T8 publicado | Fixar a regra de cheio, os efeitos das alterações de capacidade e a baseline do Core. |
 | CAP-T10 | PL7, Core | RF-036, FULL-S1 a FULL-S6 | CAP-T9 | Observar a falha inicial. Validar a leitura por ocorrência em PostgreSQL e a receção acima da capacidade com RabbitMQ. |
-| CAP-T11 | Próximo incremento | RF-037 | CAP-T10 | Especificar e validar os contextos de consulta na mesma branch. Ligar o produtor real ao RF-035 quando a validação de bilhetes estiver disponível. |
+| CAP-T11 | PL6, especificação | RF-037, VIS-S1 a VIS-S6 | CAP-T10 publicado | Acordar a visibilidade pública e de staff e confirmar a baseline das áreas afetadas. |
+| CAP-T12 | PL7, Core | VIS-S1 a VIS-S4 | CAP-T11 | Observar a falha inicial e validar API, PostgreSQL e permissões. |
+| CAP-T13 | PL7, frontend e sistema | VIS-S5 e VIS-S6 | CAP-T12 | Validar o ecrã com lint, Vitest, build e Playwright no Compose isolado. |
 
 Antes de cada commit, executar as verificações aplicáveis e `git diff --cached --check`. Registar em `validation.md` o comando e os identificadores dos testes observados.
 

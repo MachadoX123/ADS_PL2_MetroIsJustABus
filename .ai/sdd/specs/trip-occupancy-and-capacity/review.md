@@ -35,3 +35,12 @@
 | Unidade da sinalização | Capacidade da viagem planeada e contagem da ocorrência diária. Datas diferentes mantêm contagens próprias. |
 | Alterações e reentregas | O cálculo usa a capacidade atual. A escrita de uma validação distinta prossegue acima do limite e uma reentrega mantém a contagem. |
 | Fronteira de consulta | Disponibilizar a leitura interna no Core. O staff e o passageiro terão os pontos de consulta definidos no RF-037. |
+
+## Revisão PL6 — RF-037
+
+| Verificação | Resultado |
+| --- | --- |
+| Âmbito | Reutilizar o ecrã de horários, com as viagens visíveis das linhas e horários ativos. |
+| Visibilidade | Visitantes e passageiros consultam hoje e datas futuras. A API limita o acesso à contagem exata e às datas passadas ao staff. |
+| Dados indisponíveis | Uma data sem ocorrência não implica ocupação zero. A leitura não cria dados. |
+| Atualização | A obtenção dos dados ocorre ao abrir, selecionar data ou atualizar manualmente. A edição de capacidade invalida a leitura. |

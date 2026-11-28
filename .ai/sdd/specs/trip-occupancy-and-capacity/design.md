@@ -42,3 +42,10 @@ O Compose ativa cada integração com as credenciais RabbitMQ já configuradas. 
 O `TripOccupancyService.getOccupancyStatus(occurrenceId)` lê a capacidade atual da viagem planeada e conta as validações aceites da ocorrência na mesma consulta PostgreSQL. O resultado interno `TripOccupancyStatus` inclui o UUID da ocorrência, a capacidade e a ocupação. O método `full()` aplica `capacity > 0 && occupancy >= capacity`.
 
 A consulta `getOccupancy` usa a mesma leitura. Um ID desconhecido devolve `TRIP_OCCURRENCE_NOT_FOUND`. O estado é calculado na leitura e usa o esquema atual. O consumidor do RF-035 grava validações independentemente da sinalização. A publicação de um contrato externo de consulta fica para o RF-037.
+
+## RF-037 — Leitura por data e perfil
+
+- Rota pública `GET /api/v1/lines/{lineId}/trip-occupancy?serviceDate=YYYY-MM-DD`. Rota de staff `GET /api/v1/lines/{lineId}/staff/trip-occupancy?serviceDate=YYYY-MM-DD`, protegida por papel antes do matcher público.
+- Ambas devolvem `serviceDate` e `trips`. Cada viagem inclui `plannedTripId`, `capacity`, `availableSeats` e `full`. A vista de staff acrescenta `occupancy`. Os valores indisponíveis usam `null`. A resposta aplica `Cache-Control: no-store`.
+- A consulta agrupa viagens ativas por linha e lê ocorrências pela data, reutilizando a regra de cheio do RF-036. Quando há dados suficientes, os lugares são limitados a um mínimo de zero. A consulta nunca materializa ocorrências.
+- O cliente usa um seletor de data no ecrã existente, com hoje em Lisboa por defeito. TanStack Query separa as leituras por linha, data e audiência. A edição de capacidade invalida também a leitura e o botão de atualização permite observar a ocupação após o processamento de um evento.
