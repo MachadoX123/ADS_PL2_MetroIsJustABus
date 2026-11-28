@@ -2,6 +2,8 @@ import React from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useSchedulesByLineIdWithDetails } from './useSchedulesApi';
 import type { Schedule } from '../../types/network';
+import { OperationalStateBadge } from '../disruption/OperationalStateBadge';
+import { ActiveDisruptionsBanner } from '../disruption/ActiveDisruptionsBanner';
 
 interface LineSchedulesProps {
   lineId?: string;
@@ -76,6 +78,8 @@ export function LineSchedules({ lineId, lineName }: LineSchedulesProps) {
           </Link>
         </nav>
 
+        <ActiveDisruptionsBanner />
+
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
           <div className="p-6">
             <h1 className="text-3xl font-bold text-gray-900 mb-2">
@@ -102,7 +106,12 @@ function ScheduleCard({ schedule }: { schedule: Schedule }) {
     <div className="p-6 bg-gray-50 rounded-xl border border-gray-100">
       <div className="flex items-center justify-between mb-4">
         <div className="flex-1">
-          <h2 className="text-xl font-bold text-gray-900">{schedule.name}</h2>
+          <div className="flex items-center gap-3">
+            <h2 className="text-xl font-bold text-gray-900">{schedule.name}</h2>
+            {schedule.operationalState && schedule.operationalState !== 'NORMAL' && (
+              <OperationalStateBadge state={schedule.operationalState} />
+            )}
+          </div>
           <div className="flex items-center gap-4 mt-2">
             <span className="px-3 py-1 bg-blue-100 text-blue-800 text-sm rounded-full">
               {schedule.dayOfWeek}
@@ -141,9 +150,14 @@ function PlannedTripCard({ trip }: { trip: any }) {
     <div className="p-4 bg-white rounded-lg border border-gray-200">
       <div className="flex items-center justify-between">
         <div className="flex-1">
-          <h4 className="font-semibold text-gray-900">
-            Trip #{trip.tripNumber} ({trip.direction})
-          </h4>
+          <div className="flex items-center gap-3">
+            <h4 className="font-semibold text-gray-900">
+              Trip #{trip.tripNumber} ({trip.direction})
+            </h4>
+            {trip.operationalState && trip.operationalState !== 'NORMAL' && (
+              <OperationalStateBadge state={trip.operationalState} />
+            )}
+          </div>
           <p className="text-sm text-gray-500">
             Capacity: {trip.capacity} passengers
           </p>
@@ -167,6 +181,9 @@ function PlannedTripCard({ trip }: { trip: any }) {
                 <span className="w-2 h-2 bg-blue-600 rounded-full"></span>
                 <span className="text-gray-600">{occurrence.stopName}</span>
                 <span className="text-gray-900 font-medium">{occurrence.expectedTime}</span>
+                {occurrence.operationalState && occurrence.operationalState !== 'NORMAL' && (
+                  <OperationalStateBadge state={occurrence.operationalState} />
+                )}
               </div>
             ))}
             {trip.dailyOccurrences.length > 5 && (
