@@ -7,7 +7,13 @@ import type {
   ScheduleSummary,
   DayOfWeek,
   OperationalCondition,
-  ApiErrorResponse,
+  TripOccupancyResponse,
+} from '../../types/network';
+import {
+  ApiErrorResponseSchema,
+  PlannedTripCapacityResponseSchema,
+  PublicTripOccupancyResponseSchema,
+  StaffTripOccupancyResponseSchema,
 } from '../../types/network';
 
 export class NetworkApiError extends Error {
@@ -23,13 +29,14 @@ export class NetworkApiError extends Error {
 }
 
 // Line API functions
-async function fetchLines<T>(endpoint: string): Promise<T> {
+async function fetchLines<T>(endpoint: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  headers.set('Content-Type', 'application/json');
+  headers.set('Accept', 'application/json');
   const response = await fetch(`/api/v1/lines${endpoint}`, {
     method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
+    ...init,
+    headers,
   });
 
   const data = await response.json().catch(() => null);
@@ -71,6 +78,25 @@ export async function getLineByIdSummary(id: string): Promise<LineSummary> {
 
 export async function searchLinesByName(name: string): Promise<LineSummary[]> {
   return fetchLines<LineSummary[]>(`/search?name=${encodeURIComponent(name)}`);
+}
+
+export async function getTripOccupancy(
+  lineId: string,
+  serviceDate: string,
+  staffToken: string | null,
+  signal: AbortSignal,
+): Promise<TripOccupancyResponse> {
+  const audience = staffToken ? '/staff' : '';
+  const payload = await fetchLines<unknown>(
+    `/${lineId}${audience}/trip-occupancy?${new URLSearchParams({ serviceDate })}`,
+    { signal, headers: staffToken ? { Authorization: `Bearer ${staffToken}` } : undefined },
+  );
+  const schema = staffToken ? StaffTripOccupancyResponseSchema : PublicTripOccupancyResponseSchema;
+  const parsed = schema.safeParse(payload);
+  if (!parsed.success || parsed.data.serviceDate !== serviceDate) {
+    throw new NetworkApiError('INVALID_RESPONSE', 'The server returned invalid occupancy data.', 200);
+  }
+  return parsed.data;
 }
 
 // Stop API functions
@@ -207,6 +233,3 @@ export async function getSchedulesByCondition(
     `/by-condition?dayOfWeek=${dayOfWeek}&operationalCondition=${operationalCondition}`
   );
 }
-
-// Re-export types
-import { ApiErrorResponseSchema, PlannedTripCapacityResponseSchema } from '../../types/network';

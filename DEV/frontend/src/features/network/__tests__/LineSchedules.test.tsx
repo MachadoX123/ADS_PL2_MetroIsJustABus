@@ -1,6 +1,6 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '../../auth/useAuthStore';
@@ -12,6 +12,29 @@ const tripId = '880e8400-e29b-41d4-a716-446655440000';
 const schedulesPath = `/api/v1/lines/${lineId}/schedules`;
 const updatePath = `${schedulesPath}/${scheduleId}/planned-trips/${tripId}/capacity`;
 const timestamp = '2026-11-27T00:00:00Z';
+const today = '2026-07-11';
+const tomorrow = '2026-07-12';
+const yesterday = '2026-07-10';
+const occupancyPath = `/api/v1/lines/${lineId}/trip-occupancy`;
+const staffOccupancyPath = `/api/v1/lines/${lineId}/staff/trip-occupancy`;
+
+function dateFromUrl(url: string) {
+  return new URL(url, 'http://example.test').searchParams.get('serviceDate');
+}
+
+function occupancyResponse(url: string, capacity: number | null, count: number | null, staff = false) {
+  const availableSeats = capacity !== null && count !== null ? Math.max(0, capacity - count) : null;
+  return jsonResponse({
+    serviceDate: dateFromUrl(url),
+    trips: [{
+      plannedTripId: tripId,
+      capacity,
+      availableSeats,
+      full: availableSeats === null ? null : availableSeats === 0,
+      ...(staff ? { occupancy: count } : {}),
+    }],
+  });
+}
 
 function schedules(capacity: number) {
   return [{
@@ -68,12 +91,16 @@ describe('Planned trip capacity (RF-033)', () => {
       if (init.method === 'PUT') {
         return new Promise<Response>((resolve) => { completeUpdate = resolve; });
       }
+      if (url.startsWith(staffOccupancyPath)) {
+        return Promise.resolve(occupancyResponse(url, capacity || null, 1, true));
+      }
       return Promise.resolve(jsonResponse(schedules(capacity)));
     });
     vi.stubGlobal('fetch', fetchMock);
     renderSchedule();
 
     const input = await screen.findByRole('spinbutton', { name: 'Total capacity' });
+    expect(await screen.findByText('Accepted validations: 1')).toBeInTheDocument();
     fireEvent.change(input, { target: { value: '48' } });
     const submit = screen.getByRole('button', { name: 'Save capacity' });
     fireEvent.click(submit);
@@ -89,6 +116,8 @@ describe('Planned trip capacity (RF-033)', () => {
     completeUpdate?.(jsonResponse({ plannedTripId: tripId, capacity }));
     expect(await screen.findByRole('status')).toHaveTextContent('Capacity saved.');
     expect(screen.getByText('Capacity: 48 passengers')).toBeInTheDocument();
+    expect(screen.getByText('Available seats: 47')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([url]) => url.startsWith(staffOccupancyPath))).toHaveLength(2);
     expect(fetchMock.mock.calls.filter(([url]) => url === `${schedulesPath}/full`)).toHaveLength(2);
   });
 
@@ -97,7 +126,9 @@ describe('Planned trip capacity (RF-033)', () => {
     const fetchMock = vi.fn((url: string, init: RequestInit) => Promise.resolve(
       init.method === 'PUT'
         ? jsonResponse({ error: { code: 'FORBIDDEN', message: 'Staff permission is required' } }, 403)
-        : jsonResponse(schedules(32)),
+        : url.startsWith(staffOccupancyPath)
+          ? occupancyResponse(url, 32, 0, true)
+          : jsonResponse(schedules(32)),
     ));
     vi.stubGlobal('fetch', fetchMock);
     renderSchedule();
@@ -116,11 +147,112 @@ describe('Planned trip capacity (RF-033)', () => {
 
   it.each(['visitor', 'passenger'] as const)('render_nonStaff_hidesCapacityEditor (%s)', async (role) => {
     if (role === 'passenger') signIn(role);
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(schedules(32))));
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(
+      url.startsWith(occupancyPath) ? occupancyResponse(url, 32, null) : jsonResponse(schedules(32)),
+    )));
     renderSchedule();
 
     expect(await screen.findByText('Capacity: 32 passengers')).toBeInTheDocument();
     expect(screen.queryByRole('spinbutton', { name: 'Total capacity' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save capacity' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Trip occupancy consultation (RF-037)', () => {
+  beforeEach(() => {
+    useAuthStore.getState().logout();
+    localStorage.clear();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-07-10T23:30:00Z'));
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('readOccupancy_publicChangesDateAndRefreshes_showsOnlyAvailability', async () => {
+    let count = 0;
+    const fetchMock = vi.fn((url: string, _init: RequestInit) => Promise.resolve(
+      url.startsWith(occupancyPath)
+        ? occupancyResponse(url, 1, dateFromUrl(url) === today ? count : null, true)
+        : jsonResponse(schedules(1)),
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+    renderSchedule();
+
+    const input = await screen.findByLabelText('Service date');
+    expect(input).toHaveValue(today);
+    expect(input).toHaveAttribute('min', today);
+    expect(await screen.findByText('Available seats: 1')).toBeInTheDocument();
+    expect(screen.queryByText(/Accepted validations/)).not.toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: yesterday } });
+    expect(input).toHaveValue(today);
+    fireEvent.change(input, { target: { value: tomorrow } });
+    expect(await screen.findByText('Occupancy unavailable for this date.')).toBeInTheDocument();
+    expect(screen.getByText('Capacity: 1 passenger')).toBeInTheDocument();
+    expect(screen.queryByText('Available seats: 1')).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: today } });
+    expect(await screen.findByText('Available seats: 1')).toBeInTheDocument();
+    const refresh = await screen.findByRole('button', { name: 'Refresh occupancy' });
+
+    count = 2;
+    fireEvent.click(refresh);
+    expect(await screen.findByText('Full')).toBeInTheDocument();
+    expect(screen.getByText('Available seats: 0')).toBeInTheDocument();
+    expect(screen.queryByText(/Accepted validations/)).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([url]) => dateFromUrl(url) === yesterday)).toHaveLength(0);
+    expect(fetchMock.mock.calls.every(([, init]) => !new Headers(init.headers).has('Authorization'))).toBe(true);
+  });
+
+  it('readOccupancy_staffSignsOutOnPastDate_resetsToPublicDateAndHidesExactCount', async () => {
+    signIn('staff');
+    const fetchMock = vi.fn((url: string, _init: RequestInit) => {
+      if (url.startsWith(staffOccupancyPath)) {
+        return Promise.resolve(occupancyResponse(url, null, dateFromUrl(url) === yesterday ? 3 : 0, true));
+      }
+      return Promise.resolve(url.startsWith(occupancyPath)
+        ? occupancyResponse(url, null, null)
+        : jsonResponse(schedules(0)));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderSchedule();
+
+    const input = await screen.findByLabelText('Service date');
+    expect(await screen.findByText('Accepted validations: 0')).toBeInTheDocument();
+    expect(screen.getByText('Capacity not configured')).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: yesterday } });
+    expect(await screen.findByText('Accepted validations: 3')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url, init]) => url.startsWith(staffOccupancyPath)
+      && dateFromUrl(url) === yesterday && new Headers(init.headers).get('Authorization') === 'Bearer mock-token'))
+      .toBe(true);
+
+    act(() => useAuthStore.getState().logout());
+    expect(input).toHaveValue(today);
+    expect(screen.queryByText(/Accepted validations/)).not.toBeInTheDocument();
+    expect(await screen.findByText('Occupancy unavailable for this date.')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => url.startsWith(occupancyPath) && dateFromUrl(url) === today))
+      .toBe(true);
+  });
+
+  it('readOccupancy_failedRequest_keepsSchedulesVisibleAndAllowsRetry', async () => {
+    let failed = true;
+    vi.stubGlobal('fetch', vi.fn((url: string) => {
+      if (url.startsWith(occupancyPath)) {
+        return Promise.resolve(failed ? jsonResponse({}, 503) : occupancyResponse(url, 10, 4));
+      }
+      return Promise.resolve(jsonResponse(schedules(10)));
+    }));
+    renderSchedule();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Occupancy could not be loaded');
+    expect(screen.getByRole('heading', { name: 'Trip #RF033 (OUTBOUND)' })).toBeInTheDocument();
+    expect(screen.getByText('Capacity: 10 passengers')).toBeInTheDocument();
+    failed = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh occupancy' }));
+    expect(await screen.findByText('Available seats: 6')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

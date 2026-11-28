@@ -4,16 +4,19 @@ import {
   getSchedulesByLineIdWithDetails,
   getScheduleById,
   getSchedulesByCondition,
+  getTripOccupancy,
   NetworkApiError,
   updatePlannedTripCapacity,
   type UpdatePlannedTripCapacity,
 } from './networkApi';
-import type { Schedule, ScheduleSummary, DayOfWeek, OperationalCondition } from '../../types/network';
+import type { Schedule, ScheduleSummary, DayOfWeek, OperationalCondition, TripOccupancyResponse } from '../../types/network';
 
 // Query keys
 export const schedulesQueryKeys = {
   byLineId: (lineId: string) => ['schedules', lineId] as const,
   byLineIdWithDetails: (lineId: string) => ['schedules', lineId, 'withDetails'] as const,
+  tripOccupancy: (lineId: string, date: string, staffId: string | null) =>
+    ['schedules', lineId, 'tripOccupancy', date, staffId ? ['staff', staffId] : ['public']] as const,
   byId: (lineId: string, scheduleId: string) => ['schedules', lineId, scheduleId] as const,
   byCondition: (lineId: string, dayOfWeek: DayOfWeek, condition: OperationalCondition) => 
     ['schedules', lineId, 'condition', dayOfWeek, condition] as const,
@@ -32,6 +35,18 @@ export function useSchedulesByLineIdWithDetails(lineId: string | undefined) {
     queryKey: schedulesQueryKeys.byLineIdWithDetails(lineId || ''),
     queryFn: () => getSchedulesByLineIdWithDetails(lineId || ''),
     enabled: !!lineId,
+  });
+}
+
+export function useTripOccupancy(
+  lineId: string,
+  serviceDate: string,
+  staff: { id: string; token: string } | null,
+) {
+  return useQuery<TripOccupancyResponse, NetworkApiError>({
+    queryKey: schedulesQueryKeys.tripOccupancy(lineId, serviceDate, staff?.id ?? null),
+    queryFn: ({ signal }) => getTripOccupancy(lineId, serviceDate, staff?.token ?? null, signal),
+    enabled: Boolean(lineId),
   });
 }
 

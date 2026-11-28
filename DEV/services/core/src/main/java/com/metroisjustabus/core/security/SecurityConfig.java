@@ -1,6 +1,7 @@
 package com.metroisjustabus.core.security;
 
 import com.metroisjustabus.core.controller.PlannedTripCapacityController;
+import com.metroisjustabus.core.controller.TripOccupancyQueryController;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,6 +15,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
@@ -38,8 +40,9 @@ public class SecurityConfig {
         HttpSecurity http,
         JwtAuthenticationFilter jwtAuthenticationFilter
     ) throws Exception {
-        RequestMatcher capacityUpdate = new AntPathRequestMatcher(
-                PlannedTripCapacityController.PATH, HttpMethod.PUT.name());
+        RequestMatcher staffOperations = new OrRequestMatcher(
+                new AntPathRequestMatcher(PlannedTripCapacityController.PATH, HttpMethod.PUT.name()),
+                new AntPathRequestMatcher(TripOccupancyQueryController.STAFF_PATH));
         http
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -53,11 +56,11 @@ public class SecurityConfig {
                 response.setContentType("application/json");
                 response.setCharacterEncoding("UTF-8");
                 response.getWriter().write("{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"Staff permission is required\"}}");
-            }, capacityUpdate))
+            }, staffOperations))
             .authorizeHttpRequests(auth -> auth
                 // Allow unauthenticated registration and login (REQ-ACC-01, RF-057, TASK-AUTH-03)
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
-                .requestMatchers(capacityUpdate).hasRole("STAFF")
+                .requestMatchers(staffOperations).hasRole("STAFF")
                 // Allow unauthenticated public endpoints (RF-001, RF-002, RF-004, RF-005, RF-006, RF-012, AS-19)
                 .requestMatchers("/api/v1/core/health", "/api/v1/core/health/**", "/api/v1/lines/**", "/api/v1/stops/**", "/api/v1/schedules/**").permitAll()
                 // All other requests require valid JWT authentication (e.g. POST /api/v1/auth/logout)

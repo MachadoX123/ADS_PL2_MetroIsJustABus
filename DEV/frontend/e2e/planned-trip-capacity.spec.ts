@@ -30,7 +30,7 @@ test('editCapacity_staffAndPassengerOnRealStack_enforcesRoleAndPersistsAfterRelo
   await signIn(page, email, password);
   await expect(page.getByTestId('user-role-badge')).toHaveText('staff');
   const card = tripCard(page);
-  await expect(card.getByText('Capacity: 0 passengers')).toBeVisible();
+  await expect(card.getByText('Capacity not configured')).toBeVisible();
   await card.getByRole('spinbutton', { name: 'Total capacity' }).fill('48');
   await card.getByRole('button', { name: 'Save capacity' }).click();
   await expect(card.getByRole('status')).toHaveText('Capacity saved.');

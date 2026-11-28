@@ -59,3 +59,15 @@ Antes de cada commit, executar as verificações aplicáveis e `git diff --cache
 - FULL-S4 — `getOccupancyStatus_sameTripOnDifferentDates_reportsFullIndependently`
 - FULL-S5 — `getOccupancyStatus_unknownOccurrence_returnsNotFound`
 - FULL-S6 — `consume_whenOccurrenceBecomesFull_recordsFurtherDistinctValidations`
+
+### CAP-T12 — Testes da API RF-037
+
+- VIS-S1 — `readPublic_currentOrFutureFullOccurrence_returnsOnlyAvailability`
+- VIS-S2 — `readStaff_pastDate_returnsExactCountAndRequiresStaffRole`
+- VIS-S3 — `readStaff_missingOccurrenceOrCapacity_distinguishesUnavailableFromZeroWithoutWrites`
+- VIS-S4 — `readPublic_invalidDateOrId_returnsValidationError`, `readPublic_missingOrInactiveLine_returnsNotFoundAndInactiveSchedulesAreExcluded`
+
+### CAP-T13 — Testes da interface e do sistema RF-037
+
+- VIS-S5 — `readOccupancy_publicChangesDateAndRefreshes_showsOnlyAvailability`, `readOccupancy_staffSignsOutOnPastDate_resetsToPublicDateAndHidesExactCount`, `readOccupancy_failedRequest_keepsSchedulesVisibleAndAllowsRetry`
+- VIS-S6 — `saveCapacity_staffSubmitsCapacity_preventsDuplicateAndRefreshesSchedule`, `consultOccupancy_eventAndCapacityEditOnRealStack_refreshesPublicAvailabilityAndStaffCount`

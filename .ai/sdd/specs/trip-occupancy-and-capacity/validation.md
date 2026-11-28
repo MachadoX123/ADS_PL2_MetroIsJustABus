@@ -2,7 +2,7 @@
 
 ## Âmbito
 
-Incrementos RF-033 a RF-036. As evidências seguintes são registadas por tarefa e cenário, com os comandos executados e os resultados observados.
+Incrementos RF-033 a RF-037. As evidências seguintes são registadas por tarefa e cenário, com os comandos executados e os resultados observados.
 
 | Cenário | Tarefa | Identificador do teste | Resultado |
 | --- | --- | --- | --- |
@@ -41,6 +41,16 @@ Incrementos RF-033 a RF-036. As evidências seguintes são registadas por tarefa
 | FULL-S4 | CAP-T10 | `getOccupancyStatus_sameTripOnDifferentDates_reportsFullIndependently` | Passou em PostgreSQL |
 | FULL-S5 | CAP-T10 | `getOccupancyStatus_unknownOccurrence_returnsNotFound` | Passou em PostgreSQL |
 | FULL-S6 | CAP-T10 | `consume_whenOccurrenceBecomesFull_recordsFurtherDistinctValidations` | Passou em RabbitMQ e PostgreSQL |
+| VIS-S1 | CAP-T12 | `readPublic_currentOrFutureFullOccurrence_returnsOnlyAvailability` | Passou com PostgreSQL e JWT |
+| VIS-S2 | CAP-T12 | `readStaff_pastDate_returnsExactCountAndRequiresStaffRole` | Passou com PostgreSQL e JWT |
+| VIS-S3 | CAP-T12 | `readStaff_missingOccurrenceOrCapacity_distinguishesUnavailableFromZeroWithoutWrites` | Passou com PostgreSQL |
+| VIS-S4 | CAP-T12 | `readPublic_invalidDateOrId_returnsValidationError` | Passou com o relógio fixado perto da meia-noite em Lisboa |
+| VIS-S4 | CAP-T12 | `readPublic_missingOrInactiveLine_returnsNotFoundAndInactiveSchedulesAreExcluded` | Passou com PostgreSQL |
+| VIS-S5 | CAP-T13 | `readOccupancy_publicChangesDateAndRefreshes_showsOnlyAvailability` | Passou em Vitest |
+| VIS-S5 | CAP-T13 | `readOccupancy_staffSignsOutOnPastDate_resetsToPublicDateAndHidesExactCount` | Passou em Vitest |
+| VIS-S5 | CAP-T13 | `readOccupancy_failedRequest_keepsSchedulesVisibleAndAllowsRetry` | Passou em Vitest |
+| VIS-S6 | CAP-T13 | `saveCapacity_staffSubmitsCapacity_preventsDuplicateAndRefreshesSchedule` | Passou em Vitest |
+| VIS-S6 | CAP-T13 | `consultOccupancy_eventAndCapacityEditOnRealStack_refreshesPublicAvailabilityAndStaffCount` | Passou em Chromium com Compose |
 
 ## Evidência de execução
 
@@ -77,3 +87,13 @@ docker compose -p mjb-rf035-repro -f docker-compose.yml -f tests/integration/rf0
 - **Baseline PL6** — `mvn -o -B -ntp -Dmaven.repo.local=/tmp/mjb-setup.gu1XHU/m2/repository verify` com Java 21 e Testcontainers. Os 162 testes do Core passaram antes do commit documental.
 - **Teste inicial** — `mvn -o -B -ntp -Dmaven.repo.local=/tmp/mjb-setup.gu1XHU/m2/repository '-Dtest=TripOccupancyIntegrationTest#getOccupancyStatus_atConfiguredLimit_reportsFull' test`. O cenário com capacidade e ocupação iguais a 1 chegou à leitura ainda por implementar e falhou com `UnsupportedOperationException`.
 - **Verificação PL7** — O mesmo comando de `verify` passou com 169 testes, sem falhas, erros ou skips. Em PostgreSQL 16, a sinalização acompanhou aumentos e reduções de capacidade sem alterar a ocupação. Em RabbitMQ 4, a capacidade 1 sinalizou cheio na primeira validação e a ocupação final chegou a 2 após a repetição da primeira e a receção de uma segunda validação distinta.
+
+### RF-037 — Consulta por data e perfil
+
+- **Publicação e baseline** — O push avançou a branch remota de `6578d10` para `74cf8cb` antes das alterações RF-037. A baseline passou com 169 testes do Core, 58 Vitest, lint e build.
+- **Teste inicial** — `mvn -o -B -ntp -Dmaven.repo.local=/tmp/mjb-setup.gu1XHU/m2/repository '-Dtest=TripOccupancyQueryIntegrationTest#readPublic_currentOrFutureFullOccurrence_returnsOnlyAvailability' test` na cópia anterior à implementação. O teste esperou HTTP 200 e recebeu HTTP 404.
+- **Verificação PL7** — `mvn -o -B -ntp -Dmaven.repo.local=/tmp/mjb-setup.gu1XHU/m2/repository verify` em Java 21 passou com 174 testes, incluindo cinco verificações da API com PostgreSQL 16 e JWT. No frontend, `npm run lint`, `npm run test:unit` (61 testes) e `npm run build` passaram com Node 20.
+- **Regressão Chromium** — `npm run test:e2e -- --workers=2` passou com 23 cenários e três cenários opt-in omitidos. O cenário dedicado do RF-033 passou separadamente, com capacidade 48 confirmada em PostgreSQL.
+- **RF-037 no Compose** — `bash tests/integration/rf037-occupancy-on-schedules.sh mjb-rf037-final /tmp/mjb-rf037.J243lM/compose.isolated.yml` passou em Chromium. A fixture escreveu um evento na outbox. Após o consumo em RabbitMQ e a atualização manual, o ecrã passou de um lugar disponível para cheio. O staff consultou a contagem histórica e gravou capacidade 3. O passageiro viu dois lugares disponíveis. O PostgreSQL confirmou capacidade 3, uma validação para a ocorrência atual e `published_at` preenchido no Ticketing. A integração da aceitação real de bilhetes com a outbox mantém-se pendente.
+
+O teste dedicado usa o [script de integração](../../../../tests/integration/rf037-occupancy-on-schedules.sh) e um projeto Compose com volumes novos. O script usa as dependências instaladas com `npm ci` em `DEV/frontend` ou no caminho indicado por `RF037_FRONTEND_DIR`.

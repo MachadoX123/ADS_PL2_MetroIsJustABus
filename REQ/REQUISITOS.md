@@ -108,7 +108,7 @@ O MetroIsJustABus gere uma rede urbana de autocarros (linhas, paragens, horário
 | RF-034 | A ocupação de uma ocorrência diária é o nº de validações aceites e só aumenta. | Sistema | M | AS-11 | "Passenger activity, including ticket validations, may affect the occupancy information associated with a trip." (*Technical Description*) | **Em curso** (`12-feat-trip-occupancy-and-capacity`, núcleo validado localmente) |
 | RF-035 | A ocupação é atualizada a partir de eventos de validação (consistência eventual). | Sistema | M | AS-11 | idem | **Em curso** (`12-feat-trip-occupancy-and-capacity`, transporte validado com fixtures, ligação à validação real pendente) |
 | RF-036 | Quando a ocupação atinge a capacidade, a viagem é sinalizada como cheia, sem bloquear validações. | Sistema | M | AS-11 | idem | **Em curso** (`12-feat-trip-occupancy-and-capacity`, sinalização no Core validada localmente) |
-| RF-037 | A capacidade/ocupação deve estar disponível ao staff e, quando apropriado, ao passageiro. | Staff, Passageiro | M | AS-24 | "Capacity information should be available to operational staff and, where appropriate, to passengers." (*Technical Description*) | Pendente |
+| RF-037 | A capacidade/ocupação deve estar disponível ao staff e, quando apropriado, ao passageiro. | Staff, Passageiro | M | AS-24 | "Capacity information should be available to operational staff and, where appropriate, to passengers." (*Technical Description*) | **Em curso** (`12-feat-trip-occupancy-and-capacity`, consulta por data e perfil validada localmente) |
 
 ### 1.8 Subscrições e notificações
 

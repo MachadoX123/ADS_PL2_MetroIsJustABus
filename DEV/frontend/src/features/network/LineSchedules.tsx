@@ -4,9 +4,22 @@ import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
-import { PlannedTripCapacityValueSchema, type DailyOccurrence, type PlannedTrip, type Schedule } from '../../types/network';
+import {
+  PlannedTripCapacityValueSchema,
+  type DailyOccurrence,
+  type PlannedTrip,
+  type Schedule,
+  type TripOccupancySummary,
+} from '../../types/network';
 import { useAuthStore } from '../auth/useAuthStore';
-import { useSchedulesByLineIdWithDetails, useUpdatePlannedTripCapacity } from './useSchedulesApi';
+import { useSchedulesByLineIdWithDetails, useTripOccupancy, useUpdatePlannedTripCapacity } from './useSchedulesApi';
+
+const lisbonDateFormat = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Lisbon',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
 
 interface LineSchedulesProps {
   lineId?: string;
@@ -17,9 +30,17 @@ export function LineSchedules({ lineId, lineName }: LineSchedulesProps) {
   const { lineId: routeLineId } = useParams<{ lineId?: string }>();
   const actualLineId = lineId || routeLineId || '';
   const { data: schedules, isLoading, isError, error } = useSchedulesByLineIdWithDetails(actualLineId);
-  const staffToken = useAuthStore((state) => (
-    state.isAuthenticated && state.user?.role === 'staff' ? state.token : null
-  ));
+  const staffUser = useAuthStore((state) => state.isAuthenticated && state.user?.role === 'staff' ? state.user : null);
+  const token = useAuthStore((state) => state.token);
+  const staff = staffUser && token ? { id: staffUser.id, token } : null;
+  const [selectedDate, setSelectedDate] = useState('');
+  const dateFieldId = useId();
+  const today = lisbonDateFormat.format(new Date());
+  const serviceDate = selectedDate && (staff || selectedDate >= today) ? selectedDate : today;
+  const occupancy = useTripOccupancy(actualLineId, serviceDate, staff);
+  const tripOccupancy = new Map(
+    (occupancy.isError ? [] : occupancy.data?.trips ?? []).map((summary) => [summary.plannedTripId, summary]),
+  );
 
   if (isLoading) {
     return (
@@ -89,13 +110,45 @@ export function LineSchedules({ lineId, lineName }: LineSchedulesProps) {
             <h1 className="text-3xl font-bold text-gray-900 mb-2">
               Schedules for {lineName || `this line`}
             </h1>
-            <p className="text-gray-600 mb-8">
-              View all schedules and planned trips for this line.
-            </p>
+            <div className="my-6 flex flex-wrap items-end gap-3">
+              <div>
+                <Label htmlFor={dateFieldId}>Service date</Label>
+                <Input
+                  id={dateFieldId}
+                  className="mt-1"
+                  type="date"
+                  value={serviceDate}
+                  min={staff ? '0001-01-01' : today}
+                  max="9999-12-31"
+                  onChange={(event) => {
+                    if (event.currentTarget.validity.valid) setSelectedDate(event.currentTarget.value);
+                  }}
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={occupancy.isFetching}
+                onClick={() => void occupancy.refetch()}
+              >
+                {occupancy.isFetching ? 'Refreshing occupancy…' : 'Refresh occupancy'}
+              </Button>
+            </div>
+            {occupancy.isError && (
+              <Alert variant="destructive" className="mb-6">
+                <AlertDescription>Occupancy could not be loaded. Use Refresh occupancy to try again.</AlertDescription>
+              </Alert>
+            )}
 
             <div className="space-y-6">
               {schedules.map((schedule) => (
-                <ScheduleCard key={schedule.id} schedule={schedule} staffToken={staffToken} />
+                <ScheduleCard
+                  key={schedule.id}
+                  schedule={schedule}
+                  staffToken={staff?.token ?? null}
+                  tripOccupancy={tripOccupancy}
+                  showUnavailable={!occupancy.isFetching && !occupancy.isError}
+                />
               ))}
             </div>
           </div>
@@ -105,7 +158,12 @@ export function LineSchedules({ lineId, lineName }: LineSchedulesProps) {
   );
 }
 
-function ScheduleCard({ schedule, staffToken }: { schedule: Schedule; staffToken: string | null }) {
+function ScheduleCard({ schedule, staffToken, tripOccupancy, showUnavailable }: {
+  schedule: Schedule;
+  staffToken: string | null;
+  tripOccupancy: Map<string, TripOccupancySummary>;
+  showUnavailable: boolean;
+}) {
   return (
     <div className="p-6 bg-gray-50 rounded-xl border border-gray-100">
       <div className="flex items-center justify-between mb-4">
@@ -133,7 +191,14 @@ function ScheduleCard({ schedule, staffToken }: { schedule: Schedule; staffToken
         {schedule.plannedTrips && schedule.plannedTrips.length > 0 ? (
           <div className="space-y-3">
             {schedule.plannedTrips.map((trip) => (
-              <PlannedTripCard key={trip.id} trip={trip} lineId={schedule.lineId} staffToken={staffToken} />
+              <PlannedTripCard
+                key={trip.id}
+                trip={trip}
+                lineId={schedule.lineId}
+                staffToken={staffToken}
+                summary={tripOccupancy.get(trip.id)}
+                showUnavailable={showUnavailable}
+              />
             ))}
           </div>
         ) : (
@@ -144,7 +209,17 @@ function ScheduleCard({ schedule, staffToken }: { schedule: Schedule; staffToken
   );
 }
 
-function PlannedTripCard({ trip, lineId, staffToken }: { trip: PlannedTrip; lineId: string; staffToken: string | null }) {
+function PlannedTripCard({ trip, lineId, staffToken, summary, showUnavailable }: {
+  trip: PlannedTrip;
+  lineId: string;
+  staffToken: string | null;
+  summary?: TripOccupancySummary;
+  showUnavailable: boolean;
+}) {
+  const capacity = summary ? summary.capacity : trip.capacity;
+  const exactOccupancy = staffToken ? summary?.occupancy : null;
+  const availableSeats = summary?.availableSeats;
+
   return (
     <article className="p-4 bg-white rounded-lg border border-gray-200">
       <div className="flex items-center justify-between">
@@ -153,8 +228,18 @@ function PlannedTripCard({ trip, lineId, staffToken }: { trip: PlannedTrip; line
             Trip #{trip.tripNumber} ({trip.direction})
           </h4>
           <p className="text-sm text-gray-500">
-            Capacity: {trip.capacity} passengers
+            {capacity ? `Capacity: ${capacity} ${capacity === 1 ? 'passenger' : 'passengers'}` : 'Capacity not configured'}
           </p>
+          {exactOccupancy != null && (
+            <p className="text-sm text-gray-600">Accepted validations: {exactOccupancy}</p>
+          )}
+          {availableSeats != null && (
+            <p className="text-sm text-gray-600">Available seats: {availableSeats}</p>
+          )}
+          {summary?.full && <p className="text-sm font-semibold text-red-700">Full</p>}
+          {showUnavailable && exactOccupancy == null && availableSeats == null && (
+            <p className="text-sm text-gray-500">Occupancy unavailable for this date.</p>
+          )}
         </div>
         
         {trip.dailyOccurrences && trip.dailyOccurrences.length > 0 && (
