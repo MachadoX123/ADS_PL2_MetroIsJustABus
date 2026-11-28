@@ -1,0 +1,146 @@
+# Implementation & Validation Tasks: Ticket Validation
+
+**Branch** `14-feat-ticket-validation`  
+**Issue** #14  
+**SDLC phase** PL6 — Part 4: Task decomposition  
+**Status** Proposed for review. PL7 work and test runs are pending.  
+**Baseline** [Requirements](requirements.md) and [technical design](design.md)
+
+## 1. Task dependencies
+
+```mermaid
+flowchart TD
+    T01["01 Review decisions"]
+    T02["02 Prepare failing test"]
+    T03["03 Add validation history"]
+    T04["04 Resolve Core occurrence"]
+    T05["05 Implement ticket rules"]
+    T06["06 Implement acceptance transaction"]
+    T07["07 Expose validation API"]
+    T08["08 Add validator simulator"]
+    T09["09 Test failures and concurrency"]
+    T10["10 Verify full Compose flow"]
+    T11["11 Record evidence and CI"]
+
+    T01 --> T02
+    T01 --> T04 & T05 & T08
+    T02 --> T03 & T05
+    T03 & T05 --> T06
+    T04 & T06 --> T07
+    T07 --> T08 & T09
+    T08 & T09 --> T10
+    T10 --> T11
+```
+
+The initial PL7 slice is **TVL-01**. A validator submits an eligible single-journey ticket and receives an acceptance. PostgreSQL holds one validation and the ticket is exhausted. Once the outbox is wired in, the same case checks that the transaction stages one event. Capture the first executable test run before implementing validation behaviour. A compile or environment failure is evidence of a setup problem. If the test already passes, investigate its coverage and record what was observed.
+
+The scope comes from the official assignment, the team requirements and the repository steering. Draft PR #13 provides the Core occurrence model and accepted-validation outbox. Verify the integration baseline before running the full stack and preserve the draft's migration numbering. The independent Ticketing tests can use a test double at the Core HTTP boundary. Results from those tests cover Ticketing behaviour. The real Core and RabbitMQ path is verified in TASK-TVL-10.
+
+## 2. Detailed tasks
+
+### TASK-TVL-01 — Review the implementation decisions
+
+- **Type** Specification review
+- **Repository area** `.ai/sdd/specs/ticket-validation/`
+- **Traceability** `REQ-TVL-02`, `REQ-TVL-04`–`REQ-TVL-08` and `TVL-03`–`TVL-10`
+- **Dependencies** Reviewed PL6 requirements and design drafts, plus the contract from draft PR #13.
+- **Action** Confirm the access model, key replay semantics, maximum journey-ticket validity, monthly calculation, service date handling and ownership of the Core endpoint. Record decisions in the spec as they are agreed. Start the initial slice using agreed rules and keep unresolved decisions attached to the tasks they affect.
+- **Completion condition** Each decision has a documented outcome or an explicit open question and affected task. The expected outcome for TVL-01 is testable.
+
+### TASK-TVL-02 — Establish the PL7 test-first baseline
+
+- **Type** Test-first API and persistence
+- **Repository area** `DEV/services/ticketing/src/test/` and `.ai/sdd/specs/ticket-validation/validation.md`
+- **Traceability** `REQ-TVL-01`, `REQ-TVL-03`, `REQ-TVL-05` and `TVL-01`
+- **Dependencies** TASK-TVL-01 for the first-slice contract.
+- **Action** Reuse Ticketing's JUnit 5, Spring Boot and PostgreSQL Testcontainers setup. Create an eligible issued ticket and a controlled dated occurrence response. Assert the API verdict, one accepted history row and exhaustion after use, as the implementation becomes available. Run an executable acceptance test against the existing baseline first and record its command and result.
+- **Completion condition** `validation.md` contains the first run and its actual output. Any missing behaviour is distinguishable from an environment failure. Actual implemented test identifiers follow `Method_Scenario_ExpectedResult` and are synchronised across the test source, this file and `validation.md` during PL7.
+- **Prepared test** `TicketValidationAcceptanceTest.validate_EligibleSingleJourney_RecordsAcceptanceAndExhaustsTicket`. Local RED recorded on 2026-11-28. Expected `201`, received `403`. Maven reported one assertion failure and zero errors. See `validation.md` for the command and evidence. The post-implementation run remains pending.
+
+### TASK-TVL-03 — Persist accepted validation history
+
+- **Type** Backend database and persistence
+- **Repository area** `DEV/services/ticketing/src/main/resources/db/migration/` and the Ticketing validation package
+- **Traceability** `REQ-TVL-03`, `REQ-TVL-04`, `REQ-TVL-08` and `TVL-01`, `TVL-05`, `TVL-06`
+- **Dependencies** TASK-TVL-02. Reserve V4 for the outbox from draft PR #13 and confirm the next available version against the integration baseline.
+- **Action** Add the migration and persistence mapping for accepted validation IDs, ticket IDs, external occurrence UUIDs, instants, outcomes and the data used for idempotency. Apply unique constraints for ticket plus occurrence and operator plus key. Preserve the existing purchase and catalogue data.
+- **Completion condition** PostgreSQL migrates both a clean database and a previously migrated Ticket Purchase database. Persistence tests demonstrate that duplicate combinations are rejected and the existing catalogue and issued tickets remain usable.
+
+### TASK-TVL-04 — Resolve a dated occurrence through Core
+
+- **Type** Backend service integration
+- **Repository area** `DEV/services/core/` and the Ticketing Core HTTP client
+- **Traceability** `REQ-TVL-01`, `REQ-TVL-07`, `REQ-TVL-08` and `TVL-07`, `TVL-09`, `TVL-10`
+- **Dependencies** TASK-TVL-01 for the endpoint and access contract. The Core implementation uses the occurrence resolver and migration in draft PR #13.
+- **Action** Expose the agreed internal Core operation over the existing service network and delegate to the existing resolver. On the Ticketing side, call it using the planned-trip UUID and explicit departure service date. Propagate correlation IDs and map an unknown trip and Core unavailability to the documented API outcomes.
+- **Completion condition** Given the same trip and service date, repeated calls return the same occurrence UUID. A trip across midnight keeps its departure date. The tests cover an unknown trip, denied access and an unavailable Core.
+
+### TASK-TVL-05 — Implement the ticket validation rules
+
+- **Type** Backend domain and unit tests
+- **Repository area** Ticketing ticket and validation packages and their tests
+- **Traceability** `REQ-TVL-02`, `REQ-TVL-05` and `TVL-01`–`TVL-04`
+- **Dependencies** TASK-TVL-02 for the first executable baseline. The monthly and maximum validity cases require the relevant TASK-TVL-01 decisions.
+- **Action** Use the existing ticket state and balance fields. Implement journey consumption, daily-pass activation and rejection of ineligible tickets. Add the reviewed validity rules using a clock that can be fixed in tests. Preserve the original activation and expiry on later accepted uses.
+- **Completion condition** Tests demonstrate the correct remaining count and state, daily-pass expiry 24 hours after first acceptance, retention of the original pass window, and explicit reasons for expired, cancelled and exhausted tickets. Once the open validity policies are agreed, add their boundary cases.
+
+### TASK-TVL-06 — Implement atomic acceptance and idempotency
+
+- **Type** Backend transaction and messaging integration
+- **Repository area** Ticketing validation service, persistence and validation outbox packages
+- **Traceability** `REQ-TVL-02`–`REQ-TVL-05`, `REQ-TVL-08` and `TVL-01`, `TVL-05`, `TVL-06`
+- **Dependencies** TASK-TVL-03 and TASK-TVL-05. Real event staging uses the outbox supplied by draft PR #13.
+- **Action** Process a resolved occurrence under a database transaction that serialises mutations on the same ticket. Recheck the idempotency key and prior use before accepting. Persist the accepted validation, update the ticket and stage the existing outbox event in the transaction. Handle a winning concurrent request by reading its committed result after ending the losing transaction.
+- **Completion condition** A successful attempt produces one history row, one ticket update and one staged event with matching identifiers. Replaying an accepted request produces no further writes. A distinct attempt on the same ticket and occurrence is rejected. A staging failure rolls back the accepted write and ticket update.
+
+### TASK-TVL-07 — Expose the validation API
+
+- **Type** Backend API and security
+- **Repository area** Ticketing validation API and security configuration
+- **Traceability** `REQ-TVL-01`–`REQ-TVL-05`, `REQ-TVL-07`, `REQ-TVL-08` and `TVL-01`, `TVL-04`–`TVL-07`, `TVL-09`
+- **Dependencies** TASK-TVL-04 and TASK-TVL-06.
+- **Action** Add validated DTOs and wire the endpoint into the existing authentication and error handling. Use the reviewed authorisation and idempotency contracts. Return the stored result for an accepted replay and a project-format error for rejected requests. Keep the validator's role and rejection reason consistent with both the Core response and the simulator.
+- **Completion condition** Authenticated API calls cover acceptance, replay, an unknown ticket, invalid requests, business rejections, conflicting keys and unavailable Core. Missing authentication and unauthorised roles receive the corresponding API errors. TVL-01 passes against real PostgreSQL.
+
+### TASK-TVL-08 — Add the validator simulator
+
+- **Type** Simulator client
+- **Repository area** Simulator script and usage documentation, in the location agreed during design review
+- **Traceability** `REQ-TVL-01`, `REQ-TVL-03`, `REQ-TVL-04`, `REQ-TVL-06` and `TVL-08`
+- **Dependencies** TASK-TVL-07 and the simulator access decision in TASK-TVL-01.
+- **Action** Provide the proposed CLI client. Take the ticket and planned-trip identifiers and service date, use the configured endpoint and authorised session, and present the returned verdict. Preserve the key for retries of the same attempt. Document one success and one refusal.
+- **Completion condition** The simulator calls the actual HTTP API and shows a readable result in both cases. An interrupted request can be retried with the same key.
+
+### TASK-TVL-09 — Verify failure handling and concurrent requests
+
+- **Type** Backend integration and regression tests
+- **Repository area** `DEV/services/ticketing/src/test/`, `DEV/services/core/src/test/` and `.ai/sdd/specs/ticket-validation/validation.md`
+- **Traceability** `REQ-TVL-02`–`REQ-TVL-05`, `REQ-TVL-07`, `REQ-TVL-08` and `TVL-02`–`TVL-07`, `TVL-09`
+- **Dependencies** TASK-TVL-07.
+- **Action** Use the existing PostgreSQL test harness for the last journey, concurrent use across occurrences, duplicate requests and outbox rollback. Cover expiry boundaries with a fixed clock and exercise the Core-unavailable path. Include a regression assertion that an accepted validation is reflected in the existing My Tickets read response.
+- **Completion condition** Concurrent requests on the last journey cannot consume it twice. Rejections and transaction failures leave no accepted validation or outbox row. Test logs identify the scenarios and observed results.
+
+### TASK-TVL-10 — Verify the full validation and occupancy flow
+
+- **Type** End-to-end and system validation
+- **Repository area** Existing end-to-end suites, Docker Compose and `.ai/sdd/specs/ticket-validation/validation.md`
+- **Traceability** `REQ-TVL-01`, `REQ-TVL-03`–`REQ-TVL-06`, `REQ-TVL-08` and `TVL-01`, `TVL-08`, `TVL-10`, `TVL-11`
+- **Dependencies** TASK-TVL-08, TASK-TVL-09 and the real PR #13 publisher and consumer on the integration baseline.
+- **Action** Start the stack with existing Compose conventions, make a real validation request and observe the ticket in My Tickets and occupancy through the Core API. Retry the request and exercise event redelivery. Validate a different eligible ticket when the trip is full. Capture the relevant local throughput evidence against the repository target of about 20 validations per second.
+- **Completion condition** Occupancy rises by exactly one for an accepted validation despite retry and redelivery. A valid ticket is accepted on a full trip and occupancy increases again. Record the exact commands, observed results and any scenario still pending. The occupancy evidence starts at the validation API.
+
+### TASK-TVL-11 — Record PL7 evidence and verify PR checks
+
+- **Type** CI and delivery evidence
+- **Repository area** Existing CI checks and `.ai/sdd/specs/ticket-validation/`
+- **Traceability** `REQ-TVL-01`–`REQ-TVL-08` and `TVL-01`–`TVL-11`
+- **Dependencies** TASK-TVL-10.
+- **Action** Reconcile test names and evidence with the scenario matrix. Run the relevant backend and existing frontend regression checks using the repository's commands. Record the PR checks and any missing integration evidence. Update the spec when implementation decisions change and use the repository's branch-tagged commit format.
+- **Completion condition** Every scenario maps to a test and an observed result or an explicit pending entry. Relevant PR checks and any limitations are documented for review.
+
+## 3. Deferred or out of scope
+
+- Payments, purchase recovery, catalogue administration, refunds and ticket transfers.
+- Occupancy calculations, public occupancy screens and capacity management, which belong to the separate PR #13 scope. This feature supplies the accepted validation event and verifies the integrated flow.
+- A production hardware validator and a new passenger UI. The simulator uses the API and the existing My Tickets view reflects the result.
+- Archiving refused attempts under the initial design. The validator receives the reason for each refusal.
