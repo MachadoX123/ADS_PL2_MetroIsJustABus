@@ -97,6 +97,9 @@ public class DisruptionService {
             throw new DisruptionAlreadyResolvedException("Cannot update a resolved disruption");
         }
 
+        // Validate that only fields matching the current scopeType are modified (RF-008)
+        validateUpdateScopeFields(disruption.getScopeType(), dto);
+
         if (dto.message() != null && !dto.message().isBlank()) {
             disruption.setMessage(dto.message());
         }
@@ -287,6 +290,50 @@ public class DisruptionService {
             case DELAY -> OperationalState.DELAYED;
             case OTHER -> OperationalState.NORMAL;
         };
+    }
+
+    /**
+     * Validates that an update only modifies fields allowed for the disruption's current scope (RF-008).
+     * Throws IllegalArgumentException (mapped to 400) if a scope-incompatible field is set.
+     */
+    private void validateUpdateScopeFields(DisruptionScope scopeType, UpdateDisruptionRequestDto dto) {
+        switch (scopeType) {
+            case LINE -> {
+                if (dto.stopIds() != null) {
+                    throw new IllegalArgumentException("stopIds cannot be updated on a LINE-scope disruption");
+                }
+                if (dto.plannedTripId() != null) {
+                    throw new IllegalArgumentException("plannedTripId cannot be updated on a LINE-scope disruption");
+                }
+            }
+            case STOPS -> {
+                if (dto.lineId() != null) {
+                    throw new IllegalArgumentException("lineId cannot be updated on a STOPS-scope disruption");
+                }
+                if (dto.plannedTripId() != null) {
+                    throw new IllegalArgumentException("plannedTripId cannot be updated on a STOPS-scope disruption");
+                }
+            }
+            case TRIPS -> {
+                if (dto.lineId() != null) {
+                    throw new IllegalArgumentException("lineId cannot be updated on a TRIPS-scope disruption");
+                }
+                if (dto.stopIds() != null) {
+                    throw new IllegalArgumentException("stopIds cannot be updated on a TRIPS-scope disruption");
+                }
+            }
+            case PERIOD -> {
+                if (dto.lineId() != null) {
+                    throw new IllegalArgumentException("lineId cannot be updated on a PERIOD-scope disruption");
+                }
+                if (dto.stopIds() != null) {
+                    throw new IllegalArgumentException("stopIds cannot be updated on a PERIOD-scope disruption");
+                }
+                if (dto.plannedTripId() != null) {
+                    throw new IllegalArgumentException("plannedTripId cannot be updated on a PERIOD-scope disruption");
+                }
+            }
+        }
     }
 
     /**

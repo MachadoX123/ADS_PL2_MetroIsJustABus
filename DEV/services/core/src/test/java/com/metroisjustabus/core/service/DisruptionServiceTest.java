@@ -194,6 +194,91 @@ class DisruptionServiceTest {
     }
 
     @Test
+    @DisplayName("updateDisruption_stopsScopeWithLineId_throwsIllegalArgument")
+    void updateDisruption_stopsScopeWithLineId_throwsIllegalArgument() {
+        UUID id = UUID.randomUUID();
+        Disruption d = new Disruption();
+        d.setId(id);
+        d.setStatus(DisruptionStatus.ACTIVE);
+        d.setType(DisruptionType.CANCELLATION);
+        d.setMessage("test");
+        d.setScopeType(DisruptionScope.STOPS);
+        d.setStopIds(List.of(UUID.randomUUID()));
+        d.setCreatedBy(staffUser());
+
+        when(disruptionRepository.findById(id)).thenReturn(Optional.of(d));
+
+        assertThatThrownBy(() -> disruptionService.updateDisruption(id,
+                new UpdateDisruptionRequestDto(null, null, UUID.randomUUID(), null, null, null)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("lineId cannot be updated on a STOPS-scope disruption");
+    }
+
+    @Test
+    @DisplayName("updateDisruption_lineScopeWithStopIds_throwsIllegalArgument")
+    void updateDisruption_lineScopeWithStopIds_throwsIllegalArgument() {
+        UUID id = UUID.randomUUID();
+        Disruption d = new Disruption();
+        d.setId(id);
+        d.setStatus(DisruptionStatus.ACTIVE);
+        d.setType(DisruptionType.DELAY);
+        d.setMessage("test");
+        d.setScopeType(DisruptionScope.LINE);
+        d.setCreatedBy(staffUser());
+
+        when(disruptionRepository.findById(id)).thenReturn(Optional.of(d));
+
+        assertThatThrownBy(() -> disruptionService.updateDisruption(id,
+                new UpdateDisruptionRequestDto(null, List.of(UUID.randomUUID()), null, null, null, null)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("stopIds cannot be updated on a LINE-scope disruption");
+    }
+
+    @Test
+    @DisplayName("updateDisruption_periodScopeWithPlannedTripId_throwsIllegalArgument")
+    void updateDisruption_periodScopeWithPlannedTripId_throwsIllegalArgument() {
+        UUID id = UUID.randomUUID();
+        Disruption d = new Disruption();
+        d.setId(id);
+        d.setStatus(DisruptionStatus.ACTIVE);
+        d.setType(DisruptionType.OTHER);
+        d.setMessage("test");
+        d.setScopeType(DisruptionScope.PERIOD);
+        d.setCreatedBy(staffUser());
+
+        when(disruptionRepository.findById(id)).thenReturn(Optional.of(d));
+
+        assertThatThrownBy(() -> disruptionService.updateDisruption(id,
+                new UpdateDisruptionRequestDto(null, null, null, UUID.randomUUID(), null, null)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("plannedTripId cannot be updated on a PERIOD-scope disruption");
+    }
+
+    @Test
+    @DisplayName("updateDisruption_stopsScopeWithStopIds_succeeds")
+    void updateDisruption_stopsScopeWithStopIds_succeeds() {
+        UUID id = UUID.randomUUID();
+        UUID newStopId = UUID.randomUUID();
+        Disruption d = new Disruption();
+        d.setId(id);
+        d.setStatus(DisruptionStatus.ACTIVE);
+        d.setType(DisruptionType.CANCELLATION);
+        d.setMessage("old");
+        d.setScopeType(DisruptionScope.STOPS);
+        d.setStopIds(List.of(UUID.randomUUID()));
+        d.setCreatedBy(staffUser());
+
+        when(disruptionRepository.findById(id)).thenReturn(Optional.of(d));
+        when(disruptionRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        var result = disruptionService.updateDisruption(id,
+                new UpdateDisruptionRequestDto("new msg", List.of(newStopId), null, null, null, null));
+
+        assertThat(result.message()).isEqualTo("new msg");
+        assertThat(result.stopIds()).containsExactly(newStopId);
+    }
+
+    @Test
     @DisplayName("computeStateFromDisruptions_cancellationOverridesDelay_returnsCancelled")
     void computeStateFromDisruptions_cancellationOverridesDelay_returnsCancelled() {
         Disruption delay = new Disruption();

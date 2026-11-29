@@ -204,6 +204,53 @@ test.describe('disruption-management: API Security (RF-007, RF-009)', () => {
     expect(Array.isArray(body)).toBe(true);
   });
 
+  test('createStopsDisruption_andQueryByStopId_jsonbQueriesWorkOnPostgres', async ({ request }) => {
+    // Validates native JSONB queries (@>, to_jsonb, jsonb_array_elements_text) on real PostgreSQL
+    const loginResp = await request.post('/api/v1/auth/login', {
+      data: { email: STAFF_EMAIL, password: STAFF_PASSWORD },
+    });
+    const { token } = await loginResp.json();
+
+    // Get a real stop ID
+    const stopsResp = await request.get('/api/v1/stops');
+    const stops = await stopsResp.json();
+    const targetStop = stops[0];
+    expect(targetStop).toBeDefined();
+
+    // Create a STOPS-scope disruption
+    const createResp = await request.post('/api/v1/disruptions', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: {
+        type: 'DIVERSION',
+        message: `E2E JSONB stops test ${runId}`,
+        scopeType: 'STOPS',
+        stopIds: [targetStop.id],
+      },
+    });
+    expect(createResp.status()).toBe(201);
+    const created = await createResp.json();
+    expect(created.scopeType).toBe('STOPS');
+    expect(created.stopNames).toContain(targetStop.name);
+
+    // Query the stop — its operationalState should reflect the STOPS disruption (RF-011)
+    const stopResp = await request.get(`/api/v1/stops/${targetStop.id}`);
+    expect(stopResp.status()).toBe(200);
+    const stopBody = await stopResp.json();
+    expect(stopBody.operationalState).toBe('DIVERTED');
+
+    // List ACTIVE disruptions — the STOPS one should appear with stopNames resolved
+    const listResp = await request.get('/api/v1/disruptions?status=ACTIVE');
+    const activeList = await listResp.json();
+    const found = activeList.find((d: { id: string }) => d.id === created.id);
+    expect(found).toBeDefined();
+    expect(found.stopNames).toContain(targetStop.name);
+
+    // Clean up: resolve it
+    await request.post(`/api/v1/disruptions/${created.id}/resolve`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  });
+
   test('createDisruption_invalidType_returns400', async ({ request }) => {
     // Invalid disruption type rejected
     const loginResp = await request.post('/api/v1/auth/login', {
