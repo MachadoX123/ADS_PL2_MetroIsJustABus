@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const lineId = '660e8400-e29b-41d4-a716-446655440000';
 const scheduleId = '770e8400-e29b-41d4-a716-446655440000';
-const tripId = '880e8400-e29b-41d4-a716-446655440037';
+const tripId = 'b80e8400-e29b-41d4-a716-446655440037';
 const schedulePath = `/lines/${lineId}/schedules/${scheduleId}`;
 
 async function signIn(page: Page, email: string, password: string) {

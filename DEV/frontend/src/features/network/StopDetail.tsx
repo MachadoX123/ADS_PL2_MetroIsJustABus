@@ -3,6 +3,8 @@ import { useParams, useLocation, Link } from 'react-router-dom';
 import { useStopById, useLineIdsByStopId } from './useStopsApi';
 import { useAllLines } from './useLinesApi';
 import type { Stop } from '../../types/network';
+import { OperationalStateBadge } from '../disruption/OperationalStateBadge';
+import { ActiveDisruptionsBanner } from '../disruption/ActiveDisruptionsBanner';
 
 interface StopLocationState {
   fromLineId?: string;
@@ -79,6 +81,8 @@ export function StopDetail() {
           </Link>
         </nav>
 
+        <ActiveDisruptionsBanner />
+
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
           <div className="p-6">
             <StopHeader stop={stop} />
@@ -94,7 +98,12 @@ export function StopDetail() {
 function StopHeader({ stop }: { stop: Stop }) {
   return (
     <div className="mb-8">
-      <h1 className="text-3xl font-bold text-gray-900 mb-4">{stop.name}</h1>
+      <div className="flex items-center gap-3 mb-2">
+        <h1 className="text-3xl font-bold text-gray-900">{stop.name}</h1>
+        {stop.operationalState && stop.operationalState !== 'NORMAL' && (
+          <OperationalStateBadge state={stop.operationalState} />
+        )}
+      </div>
       {stop.description && (
         <p className="text-gray-600 text-lg">{stop.description}</p>
       )}

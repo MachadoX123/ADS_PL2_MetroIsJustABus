@@ -2,13 +2,15 @@ package com.metroisjustabus.core.dto;
 
 import com.metroisjustabus.core.domain.DayOfWeek;
 import com.metroisjustabus.core.domain.OperationalCondition;
+import com.metroisjustabus.core.domain.OperationalState;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
 /**
  * DTO for Schedule entity responses.
- * Aligned with design.md API contracts.
+ * Includes operationalState computed from active disruptions (RF-011).
  */
 public record ScheduleDto(
     UUID id,
@@ -19,16 +21,25 @@ public record ScheduleDto(
     OperationalCondition operationalCondition,
     boolean isActive,
     List<PlannedTripDto> plannedTrips,
+    OperationalState operationalState,
     Instant createdAt,
     Instant updatedAt
 ) {
     public static ScheduleDto fromEntity(com.metroisjustabus.core.domain.Schedule schedule) {
-        List<PlannedTripDto> plannedTrips = schedule.getPlannedTrips() != null
+        return fromEntity(schedule, OperationalState.NORMAL, false);
+    }
+
+    public static ScheduleDto fromEntity(com.metroisjustabus.core.domain.Schedule schedule, OperationalState operationalState) {
+        return fromEntity(schedule, operationalState, true);
+    }
+
+    public static ScheduleDto fromEntity(com.metroisjustabus.core.domain.Schedule schedule, OperationalState operationalState, boolean includeTrips) {
+        List<PlannedTripDto> plannedTrips = (includeTrips && schedule.getPlannedTrips() != null)
             ? schedule.getPlannedTrips().stream()
                 .map(PlannedTripDto::fromEntity)
                 .toList()
             : List.of();
-        
+
         return new ScheduleDto(
             schedule.getId(),
             schedule.getLine().getId(),
@@ -38,12 +49,17 @@ public record ScheduleDto(
             schedule.getOperationalCondition(),
             schedule.isActive(),
             plannedTrips,
+            operationalState,
             schedule.getCreatedAt(),
             schedule.getUpdatedAt()
         );
     }
 
     public static ScheduleDto summaryFromEntity(com.metroisjustabus.core.domain.Schedule schedule) {
+        return summaryFromEntity(schedule, OperationalState.NORMAL);
+    }
+
+    public static ScheduleDto summaryFromEntity(com.metroisjustabus.core.domain.Schedule schedule, OperationalState operationalState) {
         return new ScheduleDto(
             schedule.getId(),
             schedule.getLine().getId(),
@@ -52,7 +68,8 @@ public record ScheduleDto(
             schedule.getDayOfWeek(),
             schedule.getOperationalCondition(),
             schedule.isActive(),
-            List.of(), // Exclude plannedTrips for summary
+            List.of(),
+            operationalState,
             schedule.getCreatedAt(),
             schedule.getUpdatedAt()
         );

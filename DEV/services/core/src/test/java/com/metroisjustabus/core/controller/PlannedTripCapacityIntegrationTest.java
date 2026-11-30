@@ -1,14 +1,7 @@
 package com.metroisjustabus.core.controller;
 
-import com.metroisjustabus.core.domain.DayOfWeek;
-import com.metroisjustabus.core.domain.Direction;
-import com.metroisjustabus.core.domain.Line;
-import com.metroisjustabus.core.domain.LineRepository;
-import com.metroisjustabus.core.domain.OperationalCondition;
 import com.metroisjustabus.core.domain.PlannedTrip;
 import com.metroisjustabus.core.domain.PlannedTripRepository;
-import com.metroisjustabus.core.domain.Schedule;
-import com.metroisjustabus.core.domain.ScheduleRepository;
 import com.metroisjustabus.core.domain.User;
 import com.metroisjustabus.core.domain.UserRepository;
 import com.metroisjustabus.core.security.JwtTokenProvider;
@@ -25,10 +18,15 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -38,9 +36,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles("test")
+@Testcontainers
 @Transactional
 class PlannedTripCapacityIntegrationTest {
+
+    @Container
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
+
+    @DynamicPropertySource
+    static void postgresProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", POSTGRES::getUsername);
+        registry.add("spring.datasource.password", POSTGRES::getPassword);
+    }
 
     @Autowired
     private MockMvc mockMvc;
@@ -49,10 +57,7 @@ class PlannedTripCapacityIntegrationTest {
     private EntityManager entityManager;
 
     @Autowired
-    private LineRepository lines;
-
-    @Autowired
-    private ScheduleRepository schedules;
+    private JdbcTemplate jdbc;
 
     @Autowired
     private PlannedTripRepository trips;
@@ -63,17 +68,23 @@ class PlannedTripCapacityIntegrationTest {
     @Autowired
     private JwtTokenProvider tokens;
 
-    private Line line;
-    private Schedule schedule;
-    private PlannedTrip trip;
+    private UUID lineId;
+    private UUID scheduleId;
+    private UUID tripId;
     private String staffToken;
 
     @BeforeEach
     void createFixtures() {
-        line = lines.save(new Line("Capacity test line", "Capacity test"));
-        schedule = schedules.save(new Schedule(line, "Capacity test schedule", DayOfWeek.MONDAY,
-                OperationalCondition.NORMAL));
-        trip = trips.saveAndFlush(new PlannedTrip(schedule, "CAP-001", 0, Direction.OUTBOUND));
+        lineId = jdbc.queryForObject("INSERT INTO lines (name) VALUES ('Capacity test line') RETURNING id",
+                UUID.class);
+        scheduleId = jdbc.queryForObject("""
+                INSERT INTO schedules (line_id, name, day_of_week, operational_condition)
+                VALUES (?, 'Capacity test schedule', 'MONDAY', 'NORMAL') RETURNING id
+                """, UUID.class, lineId);
+        tripId = jdbc.queryForObject("""
+                INSERT INTO planned_trips (schedule_id, trip_number, updated_at)
+                VALUES (?, 'CAP-001', TIMESTAMPTZ '2000-01-01 00:00:00+00') RETURNING id
+                """, UUID.class, scheduleId);
         staffToken = tokenFor("staff");
     }
 
@@ -81,32 +92,33 @@ class PlannedTripCapacityIntegrationTest {
     void updateCapacity_staffSetsInitialCapacity_persistsAndAppearsInPublicSchedule() throws Exception {
         mockMvc.perform(update(path(), "{\"capacity\":48}", staffToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.plannedTripId").value(trip.getId().toString()))
+                .andExpect(jsonPath("$.plannedTripId").value(tripId.toString()))
                 .andExpect(jsonPath("$.capacity").value(48));
 
         assertThat(reloadTrip().getCapacity()).isEqualTo(48);
-        mockMvc.perform(get("/api/v1/lines/{lineId}/schedules/{scheduleId}", line.getId(), schedule.getId()))
+        mockMvc.perform(get("/api/v1/lines/{lineId}/schedules/{scheduleId}", lineId, scheduleId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.plannedTrips[0].capacity").value(48));
     }
 
     @Test
     void updateCapacity_inactiveScheduleAndRepeatedValue_updatesOnce() throws Exception {
-        schedule.setActive(false);
-        schedules.saveAndFlush(schedule);
-        Instant originalUpdate = trip.getUpdatedAt();
+        jdbc.update("UPDATE schedules SET is_active = false WHERE id = ?", scheduleId);
+        Instant originalUpdate = reloadTrip().getUpdatedAt();
 
         mockMvc.perform(update(path(), "{\"capacity\":60}", staffToken))
                 .andExpect(status().isOk());
         PlannedTrip changedTrip = reloadTrip();
         Instant changedAt = changedTrip.getUpdatedAt();
         assertThat(changedAt).isAfter(originalUpdate);
+        String updatedTuple = tripTuple();
 
         mockMvc.perform(update(path(), "{\"capacity\":60}", staffToken))
                 .andExpect(status().isOk());
         PlannedTrip repeatedTrip = reloadTrip();
         assertThat(repeatedTrip.getCapacity()).isEqualTo(60);
         assertThat(repeatedTrip.getUpdatedAt()).isEqualTo(changedAt);
+        assertThat(tripTuple()).isEqualTo(updatedTuple);
     }
 
     @Test
@@ -136,7 +148,7 @@ class PlannedTripCapacityIntegrationTest {
 
     @Test
     void updateCapacity_invalidUuid_returnsBadRequestWithoutWriting() throws Exception {
-        mockMvc.perform(update(path(line.getId(), schedule.getId(), "invalid"), "{\"capacity\":48}", staffToken))
+        mockMvc.perform(update(path(lineId, scheduleId, "invalid"), "{\"capacity\":48}", staffToken))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
 
@@ -146,13 +158,13 @@ class PlannedTripCapacityIntegrationTest {
     @Test
     void updateCapacity_wrongLineScheduleOrTrip_returnsNotFoundWithoutWriting() throws Exception {
         String body = "{\"capacity\":48}";
-        mockMvc.perform(update(path(UUID.randomUUID(), schedule.getId(), trip.getId()), body, staffToken))
+        mockMvc.perform(update(path(UUID.randomUUID(), scheduleId, tripId), body, staffToken))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("PLANNED_TRIP_NOT_FOUND"));
-        mockMvc.perform(update(path(line.getId(), UUID.randomUUID(), trip.getId()), body, staffToken))
+        mockMvc.perform(update(path(lineId, UUID.randomUUID(), tripId), body, staffToken))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("PLANNED_TRIP_NOT_FOUND"));
-        mockMvc.perform(update(path(line.getId(), schedule.getId(), UUID.randomUUID()), body, staffToken))
+        mockMvc.perform(update(path(lineId, scheduleId, UUID.randomUUID()), body, staffToken))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("PLANNED_TRIP_NOT_FOUND"));
 
@@ -173,11 +185,15 @@ class PlannedTripCapacityIntegrationTest {
 
     private PlannedTrip reloadTrip() {
         entityManager.clear();
-        return trips.findById(trip.getId()).orElseThrow();
+        return trips.findById(tripId).orElseThrow();
+    }
+
+    private String tripTuple() {
+        return jdbc.queryForObject("SELECT ctid::text FROM planned_trips WHERE id = ?", String.class, tripId);
     }
 
     private String path() {
-        return path(line.getId(), schedule.getId(), trip.getId());
+        return path(lineId, scheduleId, tripId);
     }
 
     private String path(UUID lineId, UUID scheduleId, Object tripId) {

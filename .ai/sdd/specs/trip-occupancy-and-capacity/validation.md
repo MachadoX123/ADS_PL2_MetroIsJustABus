@@ -21,8 +21,8 @@ Incrementos RF-033 a RF-037. As evidências seguintes são registadas por tarefa
 | OCC-S3 | CAP-T6 | `recordAcceptedValidation_replayOrConflictingOccurrence_preservesBothCounts` | Passou em PostgreSQL |
 | OCC-S4 | CAP-T6 | `resolveOrRecordOrRead_unknownIds_rejectsWithoutCreatingRecords` | Passou em PostgreSQL |
 | OCC-S5 | CAP-T6 | `resolveAndRecord_concurrentRequests_deduplicatesOccurrencesAndValidations` | Passou em PostgreSQL |
-| OCC-S6 | CAP-T6 | `migration_freshPostgres_appliesV13AndValidatesHistory` | Passou em PostgreSQL |
-| OCC-S6 | CAP-T6 | `migration_upgradeFromV12_preservesCapacityAndPlannedStopTimes` | Passou em PostgreSQL |
+| OCC-S6 | CAP-T6 | `migration_freshPostgres_appliesV16AndValidatesHistory` | Passou em PostgreSQL |
+| OCC-S6 | CAP-T6 | `migration_upgradeFromV15_preservesCapacityAndPlannedStopTimes` | Passou em PostgreSQL |
 | OCC-S7 | CAP-T6 | `getOccupancy_capacityChangeOrParentDeletion_preservesRecordedValidation` | Passou em PostgreSQL |
 | EVT-S1, EVT-S3 | CAP-T8 | `consume_distinctValidationsAndDuplicate_countsEachValidationOnce` | Passou |
 | EVT-S2 | CAP-T8 | `stageAcceptedValidation_callerRollsBackOrIsMissingTransaction_preservesAtomicity` | Passou |
@@ -97,3 +97,9 @@ docker compose -p mjb-rf035-repro -f docker-compose.yml -f tests/integration/rf0
 - **RF-037 no Compose** — `bash tests/integration/rf037-occupancy-on-schedules.sh mjb-rf037-final /tmp/mjb-rf037.J243lM/compose.isolated.yml` passou em Chromium. A fixture escreveu um evento na outbox. Após o consumo em RabbitMQ e a atualização manual, o ecrã passou de um lugar disponível para cheio. O staff consultou a contagem histórica e gravou capacidade 3. O passageiro viu dois lugares disponíveis. O PostgreSQL confirmou capacidade 3, uma validação para a ocorrência atual e `published_at` preenchido no Ticketing. A integração da aceitação real de bilhetes com a outbox mantém-se pendente.
 
 O teste dedicado usa o [script de integração](../../../../tests/integration/rf037-occupancy-on-schedules.sh) e um projeto Compose com volumes novos. O script usa as dependências instaladas com `npm ci` em `DEV/frontend` ou no caminho indicado por `RF037_FRONTEND_DIR`.
+
+### Integração com as disrupções da main
+
+- O merge de `800b91a` preservou o aviso de disrupções e os estados operacionais no ecrã de horários. `readOccupancy_activeDisruption_displaysOperationalStateAndAvailability` cobre a apresentação conjunta com a disponibilidade.
+- As disrupções ocupam as versões V13 a V15 do Flyway do Core. A migração de ocupação passou a V16. O teste de atualização parte de V15 e verifica a preservação da capacidade e dos tempos de passagem. Os IDs das fixtures do Compose foram atualizados para evitar colisões com os dados iniciais de V15.
+- Antes do commit do merge, `mvn verify` passou com 195 testes do Core e 160 do Ticketing. No Core, o teste de edição de capacidade passou em PostgreSQL, onde a consulta do horário usa também as disrupções armazenadas em JSONB. O frontend passou lint, 88 testes Vitest e build.

@@ -31,11 +31,11 @@ export RF037_YESTERDAY RF037_TODAY RF037_TOMORROW
 
 query core_db -v today="$RF037_TODAY" -v yesterday="$RF037_YESTERDAY" <<'SQL'
 INSERT INTO planned_trips (id, schedule_id, trip_number, capacity, direction)
-VALUES ('880e8400-e29b-41d4-a716-446655440037', '770e8400-e29b-41d4-a716-446655440000',
+VALUES ('b80e8400-e29b-41d4-a716-446655440037', '770e8400-e29b-41d4-a716-446655440000',
         'RF037-OCCUPANCY', 1, 'OUTBOUND');
 INSERT INTO trip_occurrences (id, planned_trip_id, service_date)
-VALUES ('990e8400-e29b-41d4-a716-446655440037', '880e8400-e29b-41d4-a716-446655440037', :'today'),
-       ('990e8400-e29b-41d4-a716-446655440038', '880e8400-e29b-41d4-a716-446655440037', :'yesterday');
+VALUES ('990e8400-e29b-41d4-a716-446655440037', 'b80e8400-e29b-41d4-a716-446655440037', :'today'),
+       ('990e8400-e29b-41d4-a716-446655440038', 'b80e8400-e29b-41d4-a716-446655440037', :'yesterday');
 INSERT INTO trip_occupancy_validations (id, occurrence_id)
 VALUES ('aa0e8400-e29b-41d4-a716-446655440038', '990e8400-e29b-41d4-a716-446655440038'),
        ('aa0e8400-e29b-41d4-a716-446655440039', '990e8400-e29b-41d4-a716-446655440038');

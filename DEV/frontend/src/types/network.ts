@@ -23,6 +23,7 @@ export const StopSummarySchema = z.object({
   latitude: z.number(),
   longitude: z.number(),
   description: z.string().nullable().optional(),
+  operationalState: z.enum(['NORMAL', 'DELAYED', 'CANCELLED', 'DIVERTED']).default('NORMAL'),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -48,6 +49,7 @@ export const LineSummarySchema = z.object({
   name: z.string(),
   description: z.string().nullable().optional(),
   isActive: z.boolean(),
+  operationalState: z.enum(['NORMAL', 'DELAYED', 'CANCELLED', 'DIVERTED']).default('NORMAL'),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -60,11 +62,13 @@ export const LineSchema = z.object({
 export type Line = z.infer<typeof LineSchema>;
 
 // Daily Occurrence schema (RF-006: Schedule -> Planned Trip -> Daily Occurrence)
+// Includes operationalState computed from active disruptions (RF-013)
 export const DailyOccurrenceSchema = z.object({
   stopId: z.string().uuid(),
   stopName: z.string(),
   expectedTime: z.string(), // HH:mm:ss format
   sequenceNumber: z.number().int().nonnegative(),
+  operationalState: z.enum(['NORMAL', 'DELAYED', 'CANCELLED', 'DIVERTED']).default('NORMAL'),
 });
 export type DailyOccurrence = z.infer<typeof DailyOccurrenceSchema>;
 
@@ -83,6 +87,7 @@ export type PlannedTripSummary = z.infer<typeof PlannedTripSummarySchema>;
 export const PlannedTripSchema = z.object({
   ...PlannedTripSummarySchema.shape,
   dailyOccurrences: z.array(DailyOccurrenceSchema),
+  operationalState: z.enum(['NORMAL', 'DELAYED', 'CANCELLED', 'DIVERTED']).default('NORMAL'),
 });
 export type PlannedTrip = z.infer<typeof PlannedTripSchema>;
 
@@ -126,6 +131,7 @@ export const ScheduleSummarySchema = z.object({
   dayOfWeek: DayOfWeekSchema,
   operationalCondition: OperationalConditionSchema,
   isActive: z.boolean(),
+  operationalState: z.enum(['NORMAL', 'DELAYED', 'CANCELLED', 'DIVERTED']).default('NORMAL'),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

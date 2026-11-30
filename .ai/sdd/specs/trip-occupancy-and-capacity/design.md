@@ -21,7 +21,7 @@ O esquema contém `planned_trips.capacity INTEGER NOT NULL DEFAULT 0`. O increme
 
 O Core representa cada ocorrência em `trip_occurrences`, com UUID próprio e chave única sobre `(planned_trip_id, service_date)`. A data é a data local de início planeado. O chamador escolhe a data e a viagem, incluindo as exceções de calendário. Uma validação associa-se ao UUID da ocorrência mesmo quando chega depois da meia-noite.
 
-A migração V13 acrescenta `trip_occurrences` e `trip_occupancy_validations`. Cada registo de ocupação tem como chave primária o UUID da validação aceite, com um índice por ocorrência. As chaves estrangeiras impedem eliminação em cascata. A tabela existente `daily_occurrences` e o respetivo contrato de consulta continuam a representar tempos de passagem planeados por paragem. A migração é aditiva e preserva os dados existentes.
+A migração V16 acrescenta `trip_occurrences` e `trip_occupancy_validations`. Cada registo de ocupação tem como chave primária o UUID da validação aceite, com um índice por ocorrência. As chaves estrangeiras impedem eliminação em cascata. A tabela existente `daily_occurrences` e o respetivo contrato de consulta continuam a representar tempos de passagem planeados por paragem. A migração é aditiva e preserva os dados existentes.
 
 O serviço interno resolve ou cria a ocorrência com uma inserção idempotente. A operação de registo usa a unicidade do ID da validação em PostgreSQL. Uma repetição na mesma ocorrência devolve sucesso sem outra escrita. Um conflito de identidade é rejeitado. A consulta conta os registos aceites por ocorrência e distingue zero de uma ocorrência desconhecida.
 

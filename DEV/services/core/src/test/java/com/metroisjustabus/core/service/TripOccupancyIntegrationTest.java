@@ -150,16 +150,16 @@ class TripOccupancyIntegrationTest {
     }
 
     @Test
-    void migration_freshPostgres_appliesV13AndValidatesHistory() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("13");
+    void migration_freshPostgres_appliesV16AndValidatesHistory() {
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("16");
         flyway.validate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
     }
 
     @Test
-    void migration_upgradeFromV12_preservesCapacityAndPlannedStopTimes() {
+    void migration_upgradeFromV15_preservesCapacityAndPlannedStopTimes() {
         Flyway.configure().dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
-                .defaultSchema(MIGRATED_SCHEMA).target("12").load().migrate();
+                .defaultSchema(MIGRATED_SCHEMA).target("15").load().migrate();
         String url = POSTGRES.getJdbcUrl();
         JdbcTemplate legacy = new JdbcTemplate(new DriverManagerDataSource(
                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + MIGRATED_SCHEMA,
@@ -174,7 +174,7 @@ class TripOccupancyIntegrationTest {
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .defaultSchema(MIGRATED_SCHEMA).load();
         assertThat(latest.migrate().migrationsExecuted).isEqualTo(1);
-        assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("13");
+        assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("16");
         assertThat(legacy.queryForObject("SELECT capacity FROM planned_trips WHERE id = ?", Integer.class, tripId))
                 .isEqualTo(48);
         assertThat(legacy.queryForObject("""

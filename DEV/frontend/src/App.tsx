@@ -15,6 +15,10 @@ import { LineDetail } from './features/network/LineDetail';
 import { StopsList } from './features/network/StopsList';
 import { StopDetail } from './features/network/StopDetail';
 import { LineSchedules } from './features/network/LineSchedules';
+import { ProtectedRoute } from './components/ProtectedRoute';
+import { DisruptionsList } from './features/disruption/DisruptionsList';
+import { DisruptionForm } from './features/disruption/DisruptionForm';
+import { DisruptionDetail } from './features/disruption/DisruptionDetail';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -72,6 +76,11 @@ export function App() {
               <Route path="/lines/:lineId/schedules/:scheduleId" element={<LineSchedules />} />
               <Route path="/stops" element={<StopsList />} />
               <Route path="/stops/:stopId" element={<StopDetail />} />
+              <Route element={<ProtectedRoute />}>
+                <Route path="/staff/disruptions" element={<DisruptionsList />} />
+                <Route path="/staff/disruptions/new" element={<DisruptionForm />} />
+                <Route path="/staff/disruptions/:id" element={<DisruptionDetail />} />
+              </Route>
             </Routes>
           </main>
         </div>

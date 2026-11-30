@@ -17,6 +17,7 @@ const tomorrow = '2026-07-12';
 const yesterday = '2026-07-10';
 const occupancyPath = `/api/v1/lines/${lineId}/trip-occupancy`;
 const staffOccupancyPath = `/api/v1/lines/${lineId}/staff/trip-occupancy`;
+const activeDisruptionsPath = '/api/v1/disruptions?status=ACTIVE';
 
 function dateFromUrl(url: string) {
   return new URL(url, 'http://example.test').searchParams.get('serviceDate');
@@ -36,19 +37,23 @@ function occupancyResponse(url: string, capacity: number | null, count: number |
   });
 }
 
-function schedules(capacity: number) {
+function schedules(capacity: number, operationalState = 'NORMAL') {
   return [{
     id: scheduleId, lineId, lineName: 'Red Line', name: 'Morning', dayOfWeek: 'MONDAY',
-    operationalCondition: 'NORMAL', isActive: true, createdAt: timestamp, updatedAt: timestamp,
+    operationalCondition: 'NORMAL', operationalState, isActive: true, createdAt: timestamp, updatedAt: timestamp,
     plannedTrips: [{
       id: tripId, scheduleId, tripNumber: 'RF033', capacity, direction: 'OUTBOUND', createdAt: timestamp,
-      updatedAt: timestamp, dailyOccurrences: [],
+      updatedAt: timestamp, operationalState, dailyOccurrences: [],
     }],
   }];
 }
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+}
+
+function scheduleResponse(url: string, capacity: number) {
+  return jsonResponse(url === activeDisruptionsPath ? [] : schedules(capacity));
 }
 
 function signIn(role: 'staff' | 'passenger') {
@@ -94,7 +99,7 @@ describe('Planned trip capacity (RF-033)', () => {
       if (url.startsWith(staffOccupancyPath)) {
         return Promise.resolve(occupancyResponse(url, capacity || null, 1, true));
       }
-      return Promise.resolve(jsonResponse(schedules(capacity)));
+      return Promise.resolve(scheduleResponse(url, capacity));
     });
     vi.stubGlobal('fetch', fetchMock);
     renderSchedule();
@@ -128,7 +133,7 @@ describe('Planned trip capacity (RF-033)', () => {
         ? jsonResponse({ error: { code: 'FORBIDDEN', message: 'Staff permission is required' } }, 403)
         : url.startsWith(staffOccupancyPath)
           ? occupancyResponse(url, 32, 0, true)
-          : jsonResponse(schedules(32)),
+          : scheduleResponse(url, 32),
     ));
     vi.stubGlobal('fetch', fetchMock);
     renderSchedule();
@@ -148,7 +153,7 @@ describe('Planned trip capacity (RF-033)', () => {
   it.each(['visitor', 'passenger'] as const)('render_nonStaff_hidesCapacityEditor (%s)', async (role) => {
     if (role === 'passenger') signIn(role);
     vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(
-      url.startsWith(occupancyPath) ? occupancyResponse(url, 32, null) : jsonResponse(schedules(32)),
+      url.startsWith(occupancyPath) ? occupancyResponse(url, 32, null) : scheduleResponse(url, 32),
     )));
     renderSchedule();
 
@@ -177,7 +182,7 @@ describe('Trip occupancy consultation (RF-037)', () => {
     const fetchMock = vi.fn((url: string, _init: RequestInit) => Promise.resolve(
       url.startsWith(occupancyPath)
         ? occupancyResponse(url, 1, dateFromUrl(url) === today ? count : null, true)
-        : jsonResponse(schedules(1)),
+        : scheduleResponse(url, 1),
     ));
     vi.stubGlobal('fetch', fetchMock);
     renderSchedule();
@@ -215,7 +220,7 @@ describe('Trip occupancy consultation (RF-037)', () => {
       }
       return Promise.resolve(url.startsWith(occupancyPath)
         ? occupancyResponse(url, null, null)
-        : jsonResponse(schedules(0)));
+        : scheduleResponse(url, 0));
     });
     vi.stubGlobal('fetch', fetchMock);
     renderSchedule();
@@ -243,7 +248,7 @@ describe('Trip occupancy consultation (RF-037)', () => {
       if (url.startsWith(occupancyPath)) {
         return Promise.resolve(failed ? jsonResponse({}, 503) : occupancyResponse(url, 10, 4));
       }
-      return Promise.resolve(jsonResponse(schedules(10)));
+      return Promise.resolve(scheduleResponse(url, 10));
     }));
     renderSchedule();
 
@@ -254,5 +259,27 @@ describe('Trip occupancy consultation (RF-037)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Refresh occupancy' }));
     expect(await screen.findByText('Available seats: 6')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('readOccupancy_activeDisruption_displaysOperationalStateAndAvailability', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === activeDisruptionsPath) {
+        return jsonResponse([{
+          id: '550e8400-e29b-41d4-a716-446655440000',
+          type: 'DELAY', scopeType: 'LINE', lineId, lineName: 'Red Line',
+          message: 'Delay on the Red Line', status: 'ACTIVE',
+          stopIds: null, stopNames: null, plannedTripId: null, plannedTripLabel: null,
+          startTime: null, endTime: null, resolvedAt: null, createdBy: tripId,
+          createdAt: timestamp, updatedAt: timestamp,
+        }]);
+      }
+      if (url.startsWith(occupancyPath)) return occupancyResponse(url, 10, 4);
+      return jsonResponse(schedules(10, 'DELAYED'));
+    }));
+    renderSchedule();
+
+    expect(await screen.findByTestId('active-disruptions-banner')).toHaveTextContent('Delay on the Red Line');
+    expect(screen.getAllByTestId('operational-state-badge')).toHaveLength(2);
+    expect(await screen.findByText('Available seats: 6')).toBeInTheDocument();
   });
 });

@@ -51,7 +51,7 @@ Como sistema, quero contar as validações aceites distintas de cada ocorrência
 | OCC-S3 | Uma validação já registada | O mesmo ID chega de novo para a ocorrência original, ou para outra ocorrência | O primeiro caso mantém a contagem. O segundo devolve conflito e preserva ambas as contagens. |
 | OCC-S4 | Um identificador de viagem ou de ocorrência inexistente | O Core tenta resolver, registar ou consultar | A operação falha sem criar dados para o identificador. |
 | OCC-S5 | Pedidos concorrentes para a mesma viagem e data ou com IDs de validação repetidos | Os pedidos terminam em transações independentes | Existe apenas uma ocorrência para o par e cada validação distinta conta uma vez. |
-| OCC-S6 | Uma base limpa ou uma base V12 com dados de horários | O Flyway aplica a migração RF-034 | As novas tabelas ficam disponíveis e os dados de rede anteriores são preservados. |
+| OCC-S6 | Uma base limpa ou uma base V15 com dados de horários | O Flyway aplica a migração RF-034 | As novas tabelas ficam disponíveis e os dados de rede anteriores são preservados. |
 | OCC-S7 | Uma ocorrência já tem uma validação aceite | A capacidade da viagem muda ou tenta-se eliminar o histórico em cascata | A validação continua registada e a contagem permanece igual. |
 
 ## RF-035 — Atualização por eventos de validação

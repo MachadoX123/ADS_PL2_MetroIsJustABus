@@ -18,9 +18,9 @@ query() {
 
 query core_db <<'SQL'
 INSERT INTO planned_trips (id, schedule_id, trip_number, capacity)
-VALUES ('880e8400-e29b-41d4-a716-446655440035', '770e8400-e29b-41d4-a716-446655440000', 'RF035-FIXTURE', 48);
+VALUES ('b80e8400-e29b-41d4-a716-446655440035', '770e8400-e29b-41d4-a716-446655440000', 'RF035-FIXTURE', 48);
 INSERT INTO trip_occurrences (id, planned_trip_id, service_date)
-VALUES ('990e8400-e29b-41d4-a716-446655440035', '880e8400-e29b-41d4-a716-446655440035', DATE '2026-11-30');
+VALUES ('990e8400-e29b-41d4-a716-446655440035', 'b80e8400-e29b-41d4-a716-446655440035', DATE '2026-11-30');
 SQL
 
 count() {

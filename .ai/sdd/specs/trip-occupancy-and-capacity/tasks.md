@@ -39,7 +39,7 @@ Antes de cada commit, executar as verificações aplicáveis e `git diff --cache
 - OCC-S3 — `recordAcceptedValidation_replayOrConflictingOccurrence_preservesBothCounts`
 - OCC-S4 — `resolveOrRecordOrRead_unknownIds_rejectsWithoutCreatingRecords`
 - OCC-S5 — `resolveAndRecord_concurrentRequests_deduplicatesOccurrencesAndValidations`
-- OCC-S6 — `migration_freshPostgres_appliesV13AndValidatesHistory`, `migration_upgradeFromV12_preservesCapacityAndPlannedStopTimes`
+- OCC-S6 — `migration_freshPostgres_appliesV16AndValidatesHistory`, `migration_upgradeFromV15_preservesCapacityAndPlannedStopTimes`
 - OCC-S7 — `getOccupancy_capacityChangeOrParentDeletion_preservesRecordedValidation`
 
 ### CAP-T8 — Testes do RF-035
@@ -69,5 +69,5 @@ Antes de cada commit, executar as verificações aplicáveis e `git diff --cache
 
 ### CAP-T13 — Testes da interface e do sistema RF-037
 
-- VIS-S5 — `readOccupancy_publicChangesDateAndRefreshes_showsOnlyAvailability`, `readOccupancy_staffSignsOutOnPastDate_resetsToPublicDateAndHidesExactCount`, `readOccupancy_failedRequest_keepsSchedulesVisibleAndAllowsRetry`
+- VIS-S5 — `readOccupancy_publicChangesDateAndRefreshes_showsOnlyAvailability`, `readOccupancy_staffSignsOutOnPastDate_resetsToPublicDateAndHidesExactCount`, `readOccupancy_failedRequest_keepsSchedulesVisibleAndAllowsRetry`, `readOccupancy_activeDisruption_displaysOperationalStateAndAvailability`
 - VIS-S6 — `saveCapacity_staffSubmitsCapacity_preventsDuplicateAndRefreshesSchedule`, `consultOccupancy_eventAndCapacityEditOnRealStack_refreshesPublicAvailabilityAndStaffCount`
