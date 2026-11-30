@@ -37,8 +37,18 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
+        String msg = ex.getMessage() != null ? ex.getMessage().toLowerCase() : "";
+        String code;
+        String message;
+        if (msg.contains("email") || msg.contains("idx_users_email")) {
+            code = "EMAIL_ALREADY_EXISTS";
+            message = "Unable to register with this email. If you already have an account, please try signing in.";
+        } else {
+            code = "CONFLICT";
+            message = "The request could not be completed due to a conflict.";
+        }
         ApiErrorResponse response = new ApiErrorResponse(
-            new ApiErrorResponse.ErrorDetails("EMAIL_ALREADY_EXISTS", "Unable to register with this email. If you already have an account, please try signing in.")
+            new ApiErrorResponse.ErrorDetails(code, message)
         );
         return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
     }
@@ -57,5 +67,45 @@ public class GlobalExceptionHandler {
             new ApiErrorResponse.ErrorDetails(ex.getErrorCode(), ex.getMessage())
         );
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+    }
+
+    @ExceptionHandler(DisruptionAlreadyResolvedException.class)
+    public ResponseEntity<ApiErrorResponse> handleDisruptionAlreadyResolved(DisruptionAlreadyResolvedException ex) {
+        ApiErrorResponse response = new ApiErrorResponse(
+            new ApiErrorResponse.ErrorDetails("DISRUPTION_ALREADY_RESOLVED", ex.getMessage())
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiErrorResponse> handleIllegalArgument(IllegalArgumentException ex) {
+        ApiErrorResponse response = new ApiErrorResponse(
+            new ApiErrorResponse.ErrorDetails("VALIDATION_ERROR", ex.getMessage())
+        );
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+    }
+
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<ApiErrorResponse> handleAccessDenied(org.springframework.security.access.AccessDeniedException ex) {
+        ApiErrorResponse response = new ApiErrorResponse(
+            new ApiErrorResponse.ErrorDetails("FORBIDDEN", "You do not have permission to perform this action")
+        );
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+    }
+
+    @ExceptionHandler(org.springframework.dao.DataAccessException.class)
+    public ResponseEntity<ApiErrorResponse> handleDataAccessException(org.springframework.dao.DataAccessException ex) {
+        ApiErrorResponse response = new ApiErrorResponse(
+            new ApiErrorResponse.ErrorDetails("INTERNAL_ERROR", "An unexpected error occurred. Please try again later.")
+        );
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiErrorResponse> handleGenericException(Exception ex) {
+        ApiErrorResponse response = new ApiErrorResponse(
+            new ApiErrorResponse.ErrorDetails("INTERNAL_ERROR", "An unexpected error occurred. Please try again later.")
+        );
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
     }
 }

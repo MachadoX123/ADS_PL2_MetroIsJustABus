@@ -4,6 +4,8 @@ import { useLineById } from './useLinesApi';
 import { useStopsByLineId } from './useStopsApi';
 import { useSchedulesByLineId } from './useSchedulesApi';
 import type { Line } from '../../types/network';
+import { OperationalStateBadge } from '../disruption/OperationalStateBadge';
+import { ActiveDisruptionsBanner } from '../disruption/ActiveDisruptionsBanner';
 
 export function LineDetail() {
   const { lineId: paramLineId } = useParams<{ lineId?: string }>();
@@ -60,6 +62,8 @@ export function LineDetail() {
           </Link>
         </nav>
 
+        <ActiveDisruptionsBanner />
+
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
           <div className="p-6">
             <LineHeader line={line} />
@@ -82,6 +86,9 @@ function LineHeader({ line }: { line: Line }) {
     <div className="mb-8">
       <div className="flex items-center gap-4 mb-4">
         <h1 className="text-3xl font-bold text-gray-900">{line.name}</h1>
+        {line.operationalState && line.operationalState !== 'NORMAL' && (
+          <OperationalStateBadge state={line.operationalState} />
+        )}
         {!line.isActive && (
           <span className="px-3 py-1 bg-gray-100 text-gray-600 text-sm rounded-full">
             Inactive
