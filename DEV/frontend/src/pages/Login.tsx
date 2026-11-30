@@ -9,10 +9,8 @@ export function Login() {
   const location = useLocation();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
-  const roleDefaultTarget = (role?: string) => (role === 'staff' ? '/staff' : '/dashboard');
 
   if (isAuthenticated && user) {
-    const target = roleDefaultTarget(user.role);
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4 py-12">
         <div className="max-w-md w-full bg-white p-8 rounded-xl shadow-sm border border-gray-200 text-center space-y-4">
@@ -23,10 +21,10 @@ export function Login() {
           </Alert>
           <div className="pt-2">
             <button
-              onClick={() => navigate(target)}
+              onClick={() => navigate('/dashboard')}
               className="text-sm text-blue-600 hover:underline font-medium cursor-pointer"
             >
-              {user.role === 'staff' ? 'Go to Staff Area →' : 'Go to Dashboard →'}
+              Go to Dashboard &rarr;
             </button>
           </div>
         </div>
@@ -49,8 +47,7 @@ export function Login() {
         <LoginForm
           onSuccessNavigate={() => {
             const from = (location.state as { from?: string } | null)?.from;
-            const signedInRole = useAuthStore.getState().user?.role;
-            navigate(from || roleDefaultTarget(signedInRole));
+            navigate(from || '/dashboard');
           }}
         />
 

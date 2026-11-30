@@ -15,6 +15,10 @@ test.describe('staff-rbac (RF-017, TASK-RBAC-05)', () => {
     await expect(page).toHaveURL(/\/staff$/);
     await expect(page.getByTestId('not-found-page')).toBeVisible();
     await expect(page.getByText('Page Not Found')).toBeVisible();
+
+    await page.goto('/staff/disruptions');
+    await expect(page).toHaveURL(/\/staff\/disruptions$/);
+    await expect(page.getByTestId('not-found-page')).toBeVisible();
   });
 
   test('visitStaffRoute_authenticatedPassenger_displaysNotFoundAndApiReturns403', async ({ page, request }) => {
@@ -31,8 +35,10 @@ test.describe('staff-rbac (RF-017, TASK-RBAC-05)', () => {
     // Navbar must NOT expose Staff Area to passenger
     await expect(page.getByTestId('nav-staff-link')).not.toBeVisible();
 
-    // Navigating to /staff shows generic 404 Not Found
+    // Navigating to /staff or /staff/disruptions shows generic 404 Not Found
     await page.goto('/staff');
+    await expect(page.getByTestId('not-found-page')).toBeVisible();
+    await page.goto('/staff/disruptions');
     await expect(page.getByTestId('not-found-page')).toBeVisible();
 
     // Backend API enforces 403 FORBIDDEN for passenger token
@@ -46,16 +52,22 @@ test.describe('staff-rbac (RF-017, TASK-RBAC-05)', () => {
     expect(apiRes.status()).toBe(403);
   });
 
-  test('login_seededStaffCredentials_navigatesToProtectedStaffWorkspace', async ({ page }) => {
+  test('login_seededStaffCredentials_navigatesToRoleAwareStaffDashboard', async ({ page }) => {
     await page.goto('/login');
     await page.getByLabel(/Email address/i).fill('staff@metroisjustabus.pt');
     await page.getByLabel(/^Password/i).fill('staff@metroisjustabus.pt');
     await page.getByTestId('login-submit-button').click();
 
-    await expect(page).toHaveURL(/\/staff$/, { timeout: 10000 });
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 10000 });
     await expect(page.getByTestId('staff-dashboard')).toBeVisible();
-    await expect(page.getByTestId('nav-staff-link')).toBeVisible();
+    await expect(page.getByTestId('nav-dashboard-link')).toBeVisible();
+    await expect(page.getByTestId('nav-staff-link')).not.toBeVisible();
+    await expect(page.getByTestId('staff-disruptions-link')).not.toBeVisible();
     await expect(page.getByTestId('user-role-badge')).toHaveText('staff');
-    await expect(page.getByTestId('staff-section-disruptions')).toBeVisible();
+
+    const disruptionsCard = page.getByTestId('staff-section-disruptions');
+    await expect(disruptionsCard).toBeVisible();
+    await disruptionsCard.click();
+    await expect(page).toHaveURL(/\/staff\/disruptions$/);
   });
 });

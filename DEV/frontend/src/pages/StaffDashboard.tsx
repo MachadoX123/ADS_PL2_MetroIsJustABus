@@ -1,17 +1,27 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../features/auth/useAuthStore';
 import { getStaffOverview, StaffApiError } from '../features/staff/staffApi';
 import { Alert, AlertDescription } from '../components/ui/alert';
 
-const SECTION_LABELS: Record<string, { title: string; description: string }> = {
-  'network-and-schedules': {
-    title: 'Network & Schedules',
-    description: 'Manage transit lines, stops, schedules, and planned trips.',
-  },
+interface SectionMeta {
+  title: string;
+  description: string;
+  to?: string;
+  actionLabel?: string;
+}
+
+const SECTION_LABELS: Record<string, SectionMeta> = {
   disruptions: {
     title: 'Disruptions',
     description: 'Register, update, and resolve delays, cancellations, or diversions.',
+    to: '/staff/disruptions',
+    actionLabel: 'Manage disruptions →',
+  },
+  'network-and-schedules': {
+    title: 'Network & Schedules',
+    description: 'Manage transit lines, stops, schedules, and planned trips.',
   },
   'trip-capacity': {
     title: 'Trip Capacity & Occupancy',
@@ -69,13 +79,34 @@ export function StaffDashboard() {
                 title: key,
                 description: 'Operational management module.',
               };
+
+              if (info.to) {
+                return (
+                  <Link
+                    key={key}
+                    to={info.to}
+                    className="block bg-white p-6 rounded-xl shadow-sm border border-gray-200 hover:border-blue-400 hover:shadow transition-all space-y-2"
+                    data-testid={`staff-section-${key}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-lg font-semibold text-gray-900">{info.title}</h2>
+                      <span className="text-xs font-medium text-blue-600">{info.actionLabel}</span>
+                    </div>
+                    <p className="text-sm text-gray-600">{info.description}</p>
+                  </Link>
+                );
+              }
+
               return (
                 <div
                   key={key}
-                  className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-2"
+                  className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-2 opacity-80"
                   data-testid={`staff-section-${key}`}
                 >
-                  <h2 className="text-lg font-semibold text-gray-900">{info.title}</h2>
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-lg font-semibold text-gray-900">{info.title}</h2>
+                    <span className="text-xs font-medium text-gray-400">Coming soon</span>
+                  </div>
                   <p className="text-sm text-gray-600">{info.description}</p>
                 </div>
               );

@@ -54,7 +54,9 @@ describe('login-logout (TASK-AUTH-07, TASK-AUTH-15): Navbar session state, role 
 
     expect(screen.getByTestId('user-greeting')).toHaveTextContent('Manuel Staff');
     expect(screen.getByTestId('user-role-badge')).toHaveTextContent('staff');
-    expect(screen.getByTestId('nav-staff-link')).toBeInTheDocument();
+    expect(screen.getByTestId('nav-dashboard-link')).toBeInTheDocument();
+    expect(screen.queryByTestId('nav-staff-link')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('staff-disruptions-link')).not.toBeInTheDocument();
     expect(screen.getByTestId('logout-button')).toBeInTheDocument();
     expect(screen.queryByTestId('nav-login-link')).not.toBeInTheDocument();
   });

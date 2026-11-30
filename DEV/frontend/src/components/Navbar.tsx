@@ -42,18 +42,8 @@ export function Navbar() {
                 My Tickets
               </Link>
             )}
-            {isAuthenticated && user?.role === 'staff' && (
-              <>
-                <Link to="/staff" className="hover:text-gray-900" data-testid="nav-staff-link">
-                  Staff Area
-                </Link>
-                <Link to="/staff/disruptions" className="hover:text-gray-900" data-testid="staff-disruptions-link">
-                  Disruptions
-                </Link>
-              </>
-            )}
             {isAuthenticated && (
-              <Link to="/dashboard" className="hover:text-gray-900">
+              <Link to="/dashboard" className="hover:text-gray-900" data-testid="nav-dashboard-link">
                 Dashboard
               </Link>
             )}

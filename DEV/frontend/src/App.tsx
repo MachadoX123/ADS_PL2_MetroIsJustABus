@@ -7,6 +7,7 @@ import { Navbar } from './components/Navbar';
 import { TicketCatalogue } from './pages/TicketCatalogue';
 import { TicketCheckout } from './pages/TicketCheckout';
 import { MyTickets } from './pages/MyTickets';
+import { Dashboard } from './pages/Dashboard';
 import { StaffDashboard } from './pages/StaffDashboard';
 import { NotFound } from './pages/NotFound';
 import { RequirePassenger } from './features/ticketing/components/RequirePassenger';
@@ -19,7 +20,6 @@ import { LineDetail } from './features/network/LineDetail';
 import { StopsList } from './features/network/StopsList';
 import { StopDetail } from './features/network/StopDetail';
 import { LineSchedules } from './features/network/LineSchedules';
-import { ProtectedRoute } from './components/ProtectedRoute';
 import { DisruptionsList } from './features/disruption/DisruptionsList';
 import { DisruptionForm } from './features/disruption/DisruptionForm';
 import { DisruptionDetail } from './features/disruption/DisruptionDetail';
@@ -68,21 +68,14 @@ export function App() {
                 path="/dashboard"
                 element={
                   <RequireAuth>
-                    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4">
-                      <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-200 text-center max-w-md w-full">
-                        <h1 className="text-2xl font-bold text-gray-900">Passenger Dashboard</h1>
-                        <p className="text-gray-600 mt-2">Welcome to MetroIsJustABus</p>
-                      </div>
-                    </div>
+                    <Dashboard />
                   </RequireAuth>
                 }
               />
               <Route path="/staff" element={<RequireStaff><StaffDashboard /></RequireStaff>} />
-              <Route element={<ProtectedRoute />}>
-                <Route path="/staff/disruptions" element={<DisruptionsList />} />
-                <Route path="/staff/disruptions/new" element={<DisruptionForm />} />
-                <Route path="/staff/disruptions/:id" element={<DisruptionDetail />} />
-              </Route>
+              <Route path="/staff/disruptions" element={<RequireStaff><DisruptionsList /></RequireStaff>} />
+              <Route path="/staff/disruptions/new" element={<RequireStaff><DisruptionForm /></RequireStaff>} />
+              <Route path="/staff/disruptions/:id" element={<RequireStaff><DisruptionDetail /></RequireStaff>} />
               <Route path="/staff/*" element={<RequireStaff><StaffDashboard /></RequireStaff>} />
               <Route path="/lines" element={<LinesList />} />
               <Route path="/lines/:lineId" element={<LineDetail />} />
