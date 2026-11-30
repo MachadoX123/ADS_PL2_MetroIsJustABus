@@ -1,15 +1,18 @@
 import React from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { LoginForm } from '../features/auth/LoginForm';
 import { useAuthStore } from '../features/auth/useAuthStore';
 import { Alert, AlertDescription } from '../components/ui/alert';
 
 export function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
+  const roleDefaultTarget = (role?: string) => (role === 'staff' ? '/staff' : '/dashboard');
 
   if (isAuthenticated && user) {
+    const target = roleDefaultTarget(user.role);
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4 py-12">
         <div className="max-w-md w-full bg-white p-8 rounded-xl shadow-sm border border-gray-200 text-center space-y-4">
@@ -20,10 +23,10 @@ export function Login() {
           </Alert>
           <div className="pt-2">
             <button
-              onClick={() => navigate('/dashboard')}
+              onClick={() => navigate(target)}
               className="text-sm text-blue-600 hover:underline font-medium cursor-pointer"
             >
-              Go to Dashboard &rarr;
+              {user.role === 'staff' ? 'Go to Staff Area →' : 'Go to Dashboard →'}
             </button>
           </div>
         </div>
@@ -43,7 +46,13 @@ export function Login() {
           </p>
         </div>
 
-        <LoginForm onSuccessNavigate={() => navigate('/dashboard')} />
+        <LoginForm
+          onSuccessNavigate={() => {
+            const from = (location.state as { from?: string } | null)?.from;
+            const signedInRole = useAuthStore.getState().user?.role;
+            navigate(from || roleDefaultTarget(signedInRole));
+          }}
+        />
 
         <div className="text-center text-xs text-gray-500 pt-2 space-y-1">
           <p>

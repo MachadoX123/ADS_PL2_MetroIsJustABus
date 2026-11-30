@@ -38,6 +38,7 @@ describe('login-logout (TASK-AUTH-07, TASK-AUTH-15): Navbar session state, role 
     expect(screen.getByTestId('nav-login-link')).toBeInTheDocument();
     expect(screen.getByTestId('nav-register-link')).toBeInTheDocument();
     expect(screen.queryByTestId('logout-button')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('nav-staff-link')).not.toBeInTheDocument();
   });
 
   it('render_authenticatedStaff_showsUserGreetingAndStaffRoleBadge', () => {
@@ -53,6 +54,7 @@ describe('login-logout (TASK-AUTH-07, TASK-AUTH-15): Navbar session state, role 
 
     expect(screen.getByTestId('user-greeting')).toHaveTextContent('Manuel Staff');
     expect(screen.getByTestId('user-role-badge')).toHaveTextContent('staff');
+    expect(screen.getByTestId('nav-staff-link')).toBeInTheDocument();
     expect(screen.getByTestId('logout-button')).toBeInTheDocument();
     expect(screen.queryByTestId('nav-login-link')).not.toBeInTheDocument();
   });
@@ -69,8 +71,9 @@ describe('login-logout (TASK-AUTH-07, TASK-AUTH-15): Navbar session state, role 
     renderNavbar(queryClient);
 
     expect(screen.getByTestId('user-greeting')).toHaveTextContent('Ana Passenger');
-    // Passenger role badge must NOT be displayed (RF-017, RNF-012, TASK-AUTH-15)
+    // Passenger role badge and Staff Area link must NOT be displayed (RF-017, RNF-012, TASK-AUTH-15)
     expect(screen.queryByTestId('user-role-badge')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('nav-staff-link')).not.toBeInTheDocument();
     expect(screen.getByTestId('logout-button')).toBeInTheDocument();
   });
 
