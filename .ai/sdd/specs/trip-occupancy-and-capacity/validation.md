@@ -51,6 +51,10 @@ Incrementos RF-033 a RF-037. As evidências seguintes são registadas por tarefa
 | VIS-S5 | CAP-T13 | `readOccupancy_failedRequest_keepsSchedulesVisibleAndAllowsRetry` | Passou em Vitest |
 | VIS-S6 | CAP-T13 | `saveCapacity_staffSubmitsCapacity_preventsDuplicateAndRefreshesSchedule` | Passou em Vitest |
 | VIS-S6 | CAP-T13 | `consultOccupancy_eventAndCapacityEditOnRealStack_refreshesPublicAvailabilityAndStaffCount` | Passou em Chromium com Compose |
+| OCC-S2 | CAP-T14 | `resolve_repeatedStaffRequest_returnsResolverUuidAndDepartureDate` | Passou com PostgreSQL e JWT |
+| Segurança | CAP-T14 | `resolve_anonymousRequest_rejectsBeforeCallingResolver`, `resolve_passengerRequest_rejectsBeforeCallingResolver` | Passaram com PostgreSQL |
+| Entradas | CAP-T14 | `resolve_invalidIdentityOrServiceDate_returnsBadRequest`, `resolve_unknownTrip_returnsResolverError` | Passaram com PostgreSQL e JWT |
+| EVT-S1 a EVT-S3, FULL-S6, TVL-10 | CAP-T14 | `tvl10_validation_occupancy.py` | Passou com o PR #15 no Compose |
 
 ## Evidência de execução
 
@@ -103,3 +107,12 @@ O teste dedicado usa o [script de integração](../../../../tests/integration/rf
 - O merge de `800b91a` preservou o aviso de disrupções e os estados operacionais no ecrã de horários. `readOccupancy_activeDisruption_displaysOperationalStateAndAvailability` cobre a apresentação conjunta com a disponibilidade.
 - As disrupções ocupam as versões V13 a V15 do Flyway do Core. A migração de ocupação passou a V16. O teste de atualização parte de V15 e verifica a preservação da capacidade e dos tempos de passagem. Os IDs das fixtures do Compose foram atualizados para evitar colisões com os dados iniciais de V15.
 - Antes do commit do merge, `mvn verify` passou com 195 testes do Core e 160 do Ticketing. No Core, o teste de edição de capacidade passou em PostgreSQL, onde a consulta do horário usa também as disrupções armazenadas em JSONB. O frontend passou lint, 88 testes Vitest e build.
+
+### Integração com a validação de bilhetes
+
+- **Teste inicial** — `mvn '-Dtest=TripOccurrenceControllerTest#resolve_repeatedStaffRequest_returnsResolverUuidAndDepartureDate' test` falhou antes da implementação. O Core devolveu HTTP 500 ao mapear a ausência do endpoint para o erro genérico.
+- **Verificação local** — `mvn verify` passou com 200 testes do Core e 160 do Ticketing. O frontend passou lint, 88 testes Vitest e build. Checkstyle reportou zero violações nos dois serviços. O PMD 3.21.2 reportou as mesmas nove ocorrências do Core e duas do Ticketing observadas em `main` (`800b91a`). A correção da outbox do PR #15 foi aplicada e a migração V4 tem o mesmo conteúdo nos dois PRs.
+- **Validação real em Compose** — `python3 -u tests/integration/tvl10_validation_occupancy.py` passou num worktree descartável com o endpoint do Core e o PR #15 em `ede9c2b`. A aceitação pela API de Ticketing esgotou o bilhete e fez a ocupação subir de 0 para 1. A repetição do pedido, a tentativa duplicada e a reentrega do evento preservaram a contagem. Uma segunda validação foi aceite com a viagem cheia durante a indisponibilidade do RabbitMQ. A ocupação chegou a 2 após a recuperação do broker.
+- **Cenários dedicados de browser** — Os cenários RF‑033 e RF‑037 passaram em Chromium com Compose após a alteração dos IDs das fixtures.
+- **Compatibilidade com disrupções** — O Chromium mostrou no mesmo ecrã o aviso de disrupção ativa, o estado de atraso e dois lugares disponíveis na viagem. Na suite completa, a branch teve 31 aprovações, nove falhas e três cenários opt-in omitidos. A mesma execução em `main` (`800b91a`) teve 31 aprovações, as mesmas nove falhas em `disruption-management.spec.ts` e um cenário opt-in omitido.
+- **Fixture da outbox** — `rf035-occupancy-from-outbox.sh` confirmou a passagem de 0 para 1 e a publicação da outbox com os novos IDs.

@@ -2,6 +2,7 @@ package com.metroisjustabus.core.security;
 
 import com.metroisjustabus.core.controller.PlannedTripCapacityController;
 import com.metroisjustabus.core.controller.TripOccupancyQueryController;
+import com.metroisjustabus.core.controller.TripOccurrenceController;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -44,7 +45,8 @@ public class SecurityConfig {
     ) throws Exception {
         RequestMatcher staffOperations = new OrRequestMatcher(
                 new AntPathRequestMatcher(PlannedTripCapacityController.PATH, HttpMethod.PUT.name()),
-                new AntPathRequestMatcher(TripOccupancyQueryController.STAFF_PATH));
+                new AntPathRequestMatcher(TripOccupancyQueryController.STAFF_PATH),
+                new AntPathRequestMatcher(TripOccurrenceController.PATH, HttpMethod.PUT.name()));
         http
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

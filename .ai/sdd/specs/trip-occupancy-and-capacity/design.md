@@ -35,7 +35,9 @@ A migração V4 do Ticketing acrescenta `validation_event_outbox`. A operação 
 
 O Core declara a fila quorum `core.occupancy.validation-accepted`, o exchange de mensagens mortas `core.occupancy.dlx` e a fila durável `core.occupancy.validation-accepted.dlq`. A fila de consumo usa dead-lettering pelo menos uma vez com `reject-publish`. O consumidor confirma apenas depois de `TripOccupancyService.recordAcceptedValidation` terminar, inclusive com uma repetição sem escrita. Ocorrências desconhecidas, versões inválidas ou conflitos seguem imediatamente para a DLQ. Falhas transitórias têm três tentativas, separadas por 500 ms e 1 s. A recuperação manual publica novamente com os IDs originais e só confirma a mensagem da DLQ após confirmação da nova publicação.
 
-O Compose ativa cada integração com as credenciais RabbitMQ já configuradas. Os testes que não exercitam eventos mantêm os componentes de mensageria desativados. A validação de uso dos bilhetes ligará a sua própria transação à outbox. O Core reutiliza a persistência do RF-034.
+O Compose ativa cada integração com as credenciais RabbitMQ já configuradas. Os testes que não exercitam eventos mantêm os componentes de mensageria desativados. No PR #15, a aceitação de um bilhete grava o evento na outbox na mesma transação que regista a validação e atualiza o bilhete. O Core reutiliza a persistência do RF-034.
+
+O Ticketing resolve a ocorrência com `PUT /api/v1/trip-occurrences/{plannedTripId}/{serviceDate}`, diretamente na rede interna. O Core exige um JWT de staff e devolve HTTP 200 com `occurrenceId`, `plannedTripId` e `serviceDate`. A chave viagem/data torna o pedido idempotente. A data ISO identifica a partida, incluindo validações depois da meia-noite. O Core devolve `VALIDATION_ERROR` para uma entrada inválida e `PLANNED_TRIP_NOT_FOUND` para uma viagem desconhecida.
 
 ## RF-036 — Estado de ocupação
 
