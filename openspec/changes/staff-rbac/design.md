@@ -40,14 +40,16 @@ sequenceDiagram
 - **`src/pages/NotFound.tsx`**:
   - Generic `404 — Page Not Found` view (neutral copy with a link back to `/lines`, without mentioning staff, permissions, or authentication).
 - **`src/features/auth/components/RequireStaff.tsx`**:
-  - If `!isAuthenticated || !user || user.role !== 'staff'` → renders `<NotFound />` (does not redirect to `/login` or show 401/403, hiding the existence of `/staff` pages from unauthorized users).
-  - Otherwise renders `children`.
+  - If `!isAuthenticated || !user || user.role !== 'staff'` → renders `<NotFound />` (does not redirect to `/login` or show 401/403, hiding the existence of `/staff` and `/staff/*` pages from unauthorized users).
+  - Applied to `/staff`, `/staff/disruptions*`, and `/staff/*` in `App.tsx`.
 - **`src/features/auth/components/RequireAuth.tsx`**:
   - Protects `/dashboard` for any authenticated user.
+- **`src/pages/Dashboard.tsx`**:
+  - Role-aware dashboard rendered at `/dashboard`: renders `<StaffDashboard />` when `user?.role === 'staff'`, and the `Passenger Dashboard` view when `user?.role === 'passenger'`.
 - **`src/pages/StaffDashboard.tsx`**:
   - Fetches `GET /api/v1/staff/overview` via `staffApi.ts` / React Query.
-  - Displays operator greeting, role badge, and operational section cards (Network & Schedules, Disruptions, Trip Capacity, Ticket Catalogue) ready for feature branches to link into.
+  - Displays operator greeting, role badge, and dynamic operational section cards: active modules (e.g. `disruptions` → `<Link to="/staff/disruptions">`) are clickable cards, while pending modules (`network-and-schedules`, `trip-capacity`, `ticket-catalogue`) show `Coming soon`.
 - **`src/components/Navbar.tsx`**:
-  - Show `<Link to="/staff">Staff Area</Link>` only when `isAuthenticated && user?.role === 'staff'`.
+  - Keeps public links (`Timetables & Lines`, `Fake Metro Stops`, `Ticket Catalogue`), `My Tickets` (for authenticated `passenger`), and `Dashboard` (`/dashboard`) for any authenticated user. Does NOT render `Staff Area` or `Disruptions` links in the navbar.
 - **`src/pages/Login.tsx`**:
-  - Redirect authenticated `staff` users to `/staff` (unless `location.state?.from` is set) and `passenger` users to `/dashboard`.
+  - Navigates authenticated users to `location.state?.from || '/dashboard'` (regardless of role).

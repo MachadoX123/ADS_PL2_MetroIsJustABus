@@ -29,3 +29,8 @@
   - **Type:** Documentation | **Repository:** Root | **Area:** SDD & Requirements | **Traceability:** `RP-028`, `RP-030` | **Dependencies:** `TASK-RBAC-05`
   - **Details:** Update `RF-017` status in `REQ/REQUISITOS.md` and log session interactions in `.ai/sdd/specs/staff-rbac/ai-interaction-log.md` and `.ai/ai-interaction-log.md`.
   - **Completion:** Requirements and audit logs are up to date.
+
+- [ ] **TASK-RBAC-07: Refine `/dashboard` role-aware hub, clean `Navbar`, and `RequireStaff` on `/staff/*` (PR review feedback)**
+  - **Type:** Frontend | **Repository:** `DEV/frontend` | **Area:** Auth, Navbar & Staff Workspace | **Traceability:** `RF-017`, `AS-02` | **Dependencies:** `TASK-RBAC-04`
+  - **Details:** Remove `Staff Area` and `Disruptions` links from `Navbar.tsx` (keep `Dashboard` for authenticated users), add role-aware `Dashboard.tsx` at `/dashboard` (`staff` → `StaffDashboard`, `passenger` → `Passenger Dashboard`), make `StaffDashboard` `Disruptions` card clickable (`/staff/disruptions`) with `Coming soon` on pending modules, redirect all logins to `/dashboard`, and guard `/staff/disruptions*` with `RequireStaff` (`404 Not Found`).
+  - **Completion:** `npm run test:unit`, `npm run build`, and `e2e/staff-rbac.spec.ts` pass cleanly.
