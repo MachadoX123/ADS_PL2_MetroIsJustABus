@@ -1,11 +1,12 @@
 import React from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { LoginForm } from '../features/auth/LoginForm';
 import { useAuthStore } from '../features/auth/useAuthStore';
 import { Alert, AlertDescription } from '../components/ui/alert';
 
 export function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
 
@@ -43,7 +44,12 @@ export function Login() {
           </p>
         </div>
 
-        <LoginForm onSuccessNavigate={() => navigate('/dashboard')} />
+        <LoginForm
+          onSuccessNavigate={() => {
+            const from = (location.state as { from?: string } | null)?.from;
+            navigate(from || '/dashboard');
+          }}
+        />
 
         <div className="text-center text-xs text-gray-500 pt-2 space-y-1">
           <p>
