@@ -131,7 +131,8 @@ class PlannedTripCapacityIntegrationTest {
                 .andExpect(jsonPath("$.error.code").value("INVALID_TOKEN"));
         mockMvc.perform(update(path(), "{\"capacity\":48}", tokenFor("passenger")))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.error.message").value("Staff permission is required"));
 
         assertThat(reloadTrip().getCapacity()).isZero();
     }

@@ -79,7 +79,8 @@ class TripOccurrenceControllerTest {
     void resolve_passengerRequest_rejectsBeforeCallingResolver() throws Exception {
         mvc.perform(put(PATH, SEEDED_TRIP, DEPARTURE).header(HttpHeaders.AUTHORIZATION, bearer("passenger")))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.error.message").value("Staff permission is required"));
         assertThat(occurrences()).isZero();
     }
 

@@ -23,9 +23,9 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 /**
  * Spring Security Configuration for Core Service.
  * Configures BCryptPasswordEncoder (work factor 12 per REQ-ACC-05 / design.md)
- * and sets up stateless session management with JwtAuthenticationFilter.
+ * and sets up stateless session management with JwtAuthenticationFilter and RBAC.
  *
- * Traceability: REQ-ACC-01, REQ-ACC-05, RF-057, RF-058, RNF-009, TASK-AUTH-11
+ * Traceability: REQ-ACC-01, REQ-ACC-05, RF-017, RF-057, RF-058, RNF-009, TASK-AUTH-11, TASK-RBAC-02
  */
 @Configuration
 @EnableWebSecurity
@@ -50,17 +50,23 @@ public class SecurityConfig {
         http
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> {
-                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                response.setContentType("application/json");
-                response.setCharacterEncoding("UTF-8");
-                response.getWriter().write("{\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"Authentication is required to access this resource\"}}");
-            }).defaultAccessDeniedHandlerFor((request, response, exception) -> {
-                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                response.setContentType("application/json");
-                response.setCharacterEncoding("UTF-8");
-                response.getWriter().write("{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"Staff permission is required\"}}");
-            }, staffOperations))
+            .exceptionHandling(ex -> ex
+                .authenticationEntryPoint((request, response, authException) -> {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("application/json");
+                    response.setCharacterEncoding("UTF-8");
+                    response.getWriter().write("{\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"Authentication is required to access this resource\"}}");
+                })
+                .accessDeniedHandler((request, response, accessDeniedException) -> {
+                    String message = staffOperations.matches(request)
+                            ? "Staff permission is required"
+                            : "Insufficient permissions to access this resource";
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.setContentType("application/json");
+                    response.setCharacterEncoding("UTF-8");
+                    response.getWriter().write("{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"" + message + "\"}}");
+                })
+            )
             .authorizeHttpRequests(auth -> auth
                 // Allow unauthenticated registration and login (REQ-ACC-01, RF-057, TASK-AUTH-03)
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
@@ -75,6 +81,8 @@ public class SecurityConfig {
                 // Staff-only write endpoints on disruptions require authentication (role check via @PreAuthorize)
                 .requestMatchers(HttpMethod.POST, "/api/v1/disruptions", "/api/v1/disruptions/**").authenticated()
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/disruptions/**").authenticated()
+                // Staff-only operational endpoints (RF-017, RNF-009, TASK-RBAC-02)
+                .requestMatchers("/api/v1/staff", "/api/v1/staff/**").hasRole("STAFF")
                 // All other requests require valid JWT authentication (e.g. POST /api/v1/auth/logout)
                 .anyRequest().authenticated()
             )

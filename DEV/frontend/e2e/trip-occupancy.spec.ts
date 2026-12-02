@@ -11,7 +11,13 @@ async function signIn(page: Page, email: string, password: string) {
   await page.goto('/login');
   await page.getByLabel(/Email address/i).fill(email);
   await page.getByLabel(/^Password/i).fill(password);
-  await page.getByTestId('login-submit-button').click();
+  const [session] = await Promise.all([
+    page.waitForResponse((response) =>
+      new URL(response.url()).pathname === '/api/v1/auth/me' && response.request().method() === 'GET'),
+    page.getByTestId('login-submit-button').click(),
+  ]);
+  expect(session.status()).toBe(200);
+  expect(await session.finished()).toBeNull();
   await expect(page.getByTestId('logout-button')).toBeVisible();
   await page.goto(schedulePath);
 }

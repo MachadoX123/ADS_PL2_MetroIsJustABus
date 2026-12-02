@@ -116,3 +116,9 @@ O teste dedicado usa o [script de integração](../../../../tests/integration/rf
 - **Cenários dedicados de browser** — Os cenários RF‑033 e RF‑037 passaram em Chromium com Compose após a alteração dos IDs das fixtures.
 - **Compatibilidade com disrupções** — O Chromium mostrou no mesmo ecrã o aviso de disrupção ativa, o estado de atraso e dois lugares disponíveis na viagem. Na suite completa, a branch teve 31 aprovações, nove falhas e três cenários opt-in omitidos. A mesma execução em `main` (`800b91a`) teve 31 aprovações, as mesmas nove falhas em `disruption-management.spec.ts` e um cenário opt-in omitido.
 - **Fixture da outbox** — `rf035-occupancy-from-outbox.sh` confirmou a passagem de 0 para 1 e a publicação da outbox com os novos IDs.
+
+### Conciliação com o RBAC de staff da main
+
+- **Core** — Após o merge de `535f539`, `mvn verify` passou com 204 testes. Os testes de capacidade, consulta de ocupação e resolução de ocorrências confirmaram HTTP 403 com a mensagem específica para passageiros. O teste de `/api/v1/staff/overview` confirmou HTTP 403 com a mensagem geral da main. As verificações de HTTP 401, acesso de staff e consulta pública também passaram.
+- **Frontend** — Passaram lint, 92 testes Vitest e build. Os cenários RF-033 e RF-037 passaram em Chromium com Compose após passarem a aguardar pela confirmação da sessão em `/api/v1/auth/me` antes de abrir o horário.
+- **Verificação adicional** — O cenário Playwright `visitStaffRoute_authenticatedPassenger_displaysNotFoundAndApiReturns403` recebeu HTTP 401 em vez de 403, tanto na branch como numa stack independente de `main` em `535f539`. O teste de integração do Core com um JWT de passageiro confirmou o HTTP 403 e a mensagem esperada.

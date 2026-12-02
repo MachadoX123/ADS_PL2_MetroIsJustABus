@@ -121,7 +121,8 @@ class TripOccupancyQueryIntegrationTest {
         mvc.perform(get(STAFF_PATH, lineId).param("serviceDate", YESTERDAY)
                         .header(HttpHeaders.AUTHORIZATION, bearer("passenger")))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.error.message").value("Staff permission is required"));
         mvc.perform(get(STAFF_PATH, lineId).param("serviceDate", YESTERDAY)
                         .header(HttpHeaders.AUTHORIZATION, bearer("staff")))
                 .andExpect(status().isOk())
