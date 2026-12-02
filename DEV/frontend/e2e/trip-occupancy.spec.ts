@@ -5,7 +5,8 @@ import { expect, test, type Page } from '@playwright/test';
 const lineId = '660e8400-e29b-41d4-a716-446655440000';
 const scheduleId = '770e8400-e29b-41d4-a716-446655440000';
 const tripId = 'b80e8400-e29b-41d4-a716-446655440037';
-const schedulePath = `/lines/${lineId}/schedules/${scheduleId}`;
+const linePath = `/lines/${lineId}`;
+const schedulePath = `${linePath}/schedules/${scheduleId}`;
 
 async function signIn(page: Page, email: string, password: string) {
   await page.goto('/login');
@@ -19,7 +20,7 @@ async function signIn(page: Page, email: string, password: string) {
   expect(session.status()).toBe(200);
   expect(await session.finished()).toBeNull();
   await expect(page.getByTestId('logout-button')).toBeVisible();
-  await page.goto(schedulePath);
+  await expect(page).toHaveURL(/\/dashboard$/);
 }
 
 function tripCard(page: Page) {
@@ -76,6 +77,12 @@ test('consultOccupancy_eventAndCapacityEditOnRealStack_refreshesPublicAvailabili
       const staffPage = await staffContext.newPage();
       await signIn(staffPage, email, password);
       await expect(staffPage.getByTestId('user-role-badge')).toHaveText('staff');
+      await staffPage.getByRole('link', { name: /Trip Capacity & Occupancy/ }).click();
+      await expect(staffPage).toHaveURL(/\/lines$/);
+      await staffPage.locator(`a[href="${linePath}"]`).click();
+      await staffPage.locator(`a[href="${schedulePath}"]`).click();
+      await expect(staffPage).toHaveURL(schedulePath);
+
       const staffCard = tripCard(staffPage);
       const staffDate = staffPage.getByLabel('Service date');
       await expect(staffCard.getByText('Accepted validations: 1')).toBeVisible();
@@ -87,6 +94,7 @@ test('consultOccupancy_eventAndCapacityEditOnRealStack_refreshesPublicAvailabili
 
       await staffCard.getByRole('spinbutton', { name: 'Total capacity' }).fill('3');
       await staffCard.getByRole('button', { name: 'Save capacity' }).click();
+      await expect(staffCard.getByRole('status')).toHaveText('Capacity saved.');
       await expect(staffCard.getByText('Capacity: 3 passengers')).toBeVisible();
       await expect(staffCard.getByText('Available seats: 2')).toBeVisible();
       await expect(staffCard.getByText('Full', { exact: true })).toHaveCount(0);
@@ -100,6 +108,8 @@ test('consultOccupancy_eventAndCapacityEditOnRealStack_refreshesPublicAvailabili
     });
     expect(registered.status()).toBe(201);
     await signIn(page, passenger.email, passenger.password);
+    await expect(page.getByTestId('staff-section-trip-capacity')).toHaveCount(0);
+    await page.goto(schedulePath);
     await expect(page.getByTestId('user-greeting')).toContainText('RF-037 Test Passenger');
     await expect(publicCard.getByRole('button', { name: 'Save capacity' })).toHaveCount(0);
     await expect(publicCard.getByText('Available seats: 2')).toBeVisible();

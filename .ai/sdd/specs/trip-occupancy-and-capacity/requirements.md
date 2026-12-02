@@ -23,6 +23,7 @@ Como membro do staff, quero definir a capacidade total de uma viagem planeada no
 - **CAP-01** — Atribuir uma capacidade inteira positiva à viagem identificada por linha, horário e viagem. A API aceita horários ativos e inativos. Os valores zero já guardados representam capacidade por configurar.
 - **CAP-02** — Exigir o papel staff na escrita. Os horários e a capacidade que já consta da consulta permanecem acessíveis pelo percurso público existente.
 - **CAP-03** — Disponibilizar o formulário ao staff junto das viagens que já aparecem no ecrã de horários. Apresentar o resultado da gravação e atualizar o valor apresentado.
+- **CAP-04** — Dar acesso à edição de capacidade pelo cartão **Trip Capacity & Occupancy** da dashboard de staff, através do percurso de linhas e horários do cenário VIS-S7.
 
 ### Cenários de aceitação
 
@@ -93,7 +94,7 @@ Como sistema, quero determinar se uma ocorrência atingiu a capacidade configura
 
 Como passageiro, quero conhecer os lugares disponíveis para uma data de serviço nos horários. Como staff, quero também conhecer a contagem exata de validações aceites para acompanhar a ocupação.
 
-- **VIS-01** — Na consulta pública, visitantes e passageiros veem a capacidade, os lugares disponíveis e a sinalização de cheio para hoje e datas futuras. O staff vê também a contagem exata, incluindo nas datas passadas.
+- **VIS-01** — Na consulta pública, visitantes e passageiros veem a capacidade, os lugares disponíveis e a sinalização de cheio para hoje e datas futuras. Esta consulta também cobre o RF-014. O staff vê também a contagem exata, incluindo nas datas passadas.
 - **VIS-02** — A data inicial é hoje em `Europe/Lisbon`. A consulta aplica-se às viagens dos horários ativos já existentes no ecrã de horários de uma linha ativa.
 - **VIS-03** — Uma ocorrência existente sem validações tem ocupação zero. Quando a ocorrência ainda não existe para a data, a interface indica ocupação indisponível e mantém a capacidade configurada. A consulta não cria ocorrências.
 - **VIS-04** — A página lê ao abrir, ao mudar a data ou ao pedir atualização. A alteração de capacidade refresca a leitura e as falhas da ocupação deixam os horários utilizáveis.
@@ -106,3 +107,4 @@ Como passageiro, quero conhecer os lugares disponíveis para uma data de serviç
 | VIS-S4 | Datas próximas da meia-noite em Lisboa ou dados fora do âmbito | A API recebe a data, a linha ou horários ativos e inativos | Usa a data local para a janela pública, rejeita a entrada inválida e inclui só viagens de linhas e horários ativos. |
 | VIS-S5 | O ecrã já mostra horários | Muda-se a data ou o papel, atualiza-se manualmente ou falha a consulta de ocupação | A informação corresponde à data e ao perfil atuais e os horários continuam disponíveis. |
 | VIS-S6 | Compose descartável com uma ocorrência e capacidade 1 | Chega uma validação aceite pelo RabbitMQ e o utilizador atualiza | A vista pública apresenta zero lugares e cheio. O staff consulta também a contagem e a edição de capacidade do RF-033 atualiza o estado apresentado. |
+| VIS-S7 | Staff autenticado na dashboard e viagem com ocupação conhecida | Abre **Trip Capacity & Occupancy**, escolhe a linha e o horário e grava uma nova capacidade | Vê a contagem exata da ocorrência e os lugares disponíveis atualizados após a gravação, cumprindo também o RF-033. |

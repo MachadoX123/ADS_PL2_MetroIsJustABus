@@ -16,6 +16,7 @@
 | CAP-T12 | PL7, Core | VIS-S1 a VIS-S4 | CAP-T11 | Observar a falha inicial e validar API, PostgreSQL e permissões. |
 | CAP-T13 | PL7, frontend e sistema | VIS-S5 e VIS-S6 | CAP-T12 | Validar o ecrã com lint, Vitest, build e Playwright no Compose isolado. |
 | CAP-T14 | PL7, integração entre Core e Ticketing | OCC-S2, EVT-S1 a EVT-S3, FULL-S6, TVL-10 | CAP-T13, PR #15 | Resolver a ocorrência pela API interna e verificar a aceitação real até à consulta da ocupação em Compose. |
+| CAP-T15 | PL7, navegação e rastreabilidade | RF-014, RF-033, RF-037, VIS-S7 | CAP-T13, dashboard de staff | Ativar o cartão, testar o percurso da dashboard ao horário e associar o RF-014 à consulta pública. |
 
 Antes de cada commit, executar as verificações aplicáveis e `git diff --cached --check`. Registar em `validation.md` o comando e os identificadores dos testes observados.
 
@@ -79,3 +80,7 @@ Antes de cada commit, executar as verificações aplicáveis e `git diff --cache
 - Segurança — `resolve_anonymousRequest_rejectsBeforeCallingResolver`, `resolve_passengerRequest_rejectsBeforeCallingResolver`
 - Entradas — `resolve_invalidIdentityOrServiceDate_returnsBadRequest`, `resolve_unknownTrip_returnsResolverError`
 - EVT-S1 a EVT-S3, FULL-S6, TVL-10 — `tvl10_validation_occupancy.py` do PR #15, executado com o código dos dois PRs num worktree descartável.
+
+### CAP-T15 — Acesso pela dashboard de staff
+
+- VIS-S7 — `render_staffOverviewResolved_displaysOperationalSections` verifica o destino do cartão. `consultOccupancy_eventAndCapacityEditOnRealStack_refreshesPublicAvailabilityAndStaffCount` abre o horário a partir da dashboard, consulta a ocupação e grava a capacidade.

@@ -63,7 +63,7 @@ O MetroIsJustABus gere uma rede urbana de autocarros (linhas, paragens, horário
 |---|---|---|---|---|---|---|
 | RF-012 | A web app deve permitir ao passageiro (com ou sem conta) consultar rede, linhas, paragens, horários e viagens. | Passageiro | M | AS-19 | "A passenger-facing web application;" (*Application and Architecture*) | **Implementado** (`3-feat-network-line-and-stop-consultation`, merged `main`) |
 | RF-013 | A consulta deve mostrar o estado atual (normal, atrasada, cancelada, desviada) das ocorrências afetadas. | Passageiro | M | AS-22 | "Information presented to passengers should consider known changes to normal operation." (*Technical Description*) | Em curso (`11-feat-disruption-management`) |
-| RF-014 | A consulta deve mostrar, quando apropriado, a ocupação/capacidade disponível de uma ocorrência diária. | Passageiro | S | AS-11 | "Capacity information should be available to operational staff and, where appropriate, to passengers." (*Technical Description*) | Pendente |
+| RF-014 | A consulta deve mostrar, quando apropriado, a ocupação/capacidade disponível de uma ocorrência diária. | Passageiro | S | AS-11 | "Capacity information should be available to operational staff and, where appropriate, to passengers." (*Technical Description*) | **Em curso** (`12-feat-trip-occupancy-and-capacity`, consulta pública coberta pelos cenários VIS-S1 e VIS-S6 do RF-037) |
 
 ### 1.4 Contas e autenticação
 

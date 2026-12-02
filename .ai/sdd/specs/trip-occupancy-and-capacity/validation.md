@@ -51,6 +51,8 @@ Incrementos RF-033 a RF-037. As evidências seguintes são registadas por tarefa
 | VIS-S5 | CAP-T13 | `readOccupancy_failedRequest_keepsSchedulesVisibleAndAllowsRetry` | Passou em Vitest |
 | VIS-S6 | CAP-T13 | `saveCapacity_staffSubmitsCapacity_preventsDuplicateAndRefreshesSchedule` | Passou em Vitest |
 | VIS-S6 | CAP-T13 | `consultOccupancy_eventAndCapacityEditOnRealStack_refreshesPublicAvailabilityAndStaffCount` | Passou em Chromium com Compose |
+| VIS-S7 | CAP-T15 | `render_staffOverviewResolved_displaysOperationalSections` | Passou em Vitest |
+| VIS-S7 | CAP-T15 | `consultOccupancy_eventAndCapacityEditOnRealStack_refreshesPublicAvailabilityAndStaffCount` | Passou em Chromium com Compose |
 | OCC-S2 | CAP-T14 | `resolve_repeatedStaffRequest_returnsResolverUuidAndDepartureDate` | Passou com PostgreSQL e JWT |
 | Segurança | CAP-T14 | `resolve_anonymousRequest_rejectsBeforeCallingResolver`, `resolve_passengerRequest_rejectsBeforeCallingResolver` | Passaram com PostgreSQL |
 | Entradas | CAP-T14 | `resolve_invalidIdentityOrServiceDate_returnsBadRequest`, `resolve_unknownTrip_returnsResolverError` | Passaram com PostgreSQL e JWT |
@@ -122,3 +124,9 @@ O teste dedicado usa o [script de integração](../../../../tests/integration/rf
 - **Core** — Após o merge de `535f539`, `mvn verify` passou com 204 testes. Os testes de capacidade, consulta de ocupação e resolução de ocorrências confirmaram HTTP 403 com a mensagem específica para passageiros. O teste de `/api/v1/staff/overview` confirmou HTTP 403 com a mensagem geral da main. As verificações de HTTP 401, acesso de staff e consulta pública também passaram.
 - **Frontend** — Passaram lint, 92 testes Vitest e build. Os cenários RF-033 e RF-037 passaram em Chromium com Compose após passarem a aguardar pela confirmação da sessão em `/api/v1/auth/me` antes de abrir o horário.
 - **Verificação adicional** — O cenário Playwright `visitStaffRoute_authenticatedPassenger_displaysNotFoundAndApiReturns403` recebeu HTTP 401 em vez de 403, tanto na branch como numa stack independente de `main` em `535f539`. O teste de integração do Core com um JWT de passageiro confirmou o HTTP 403 e a mensagem esperada.
+
+### Acesso pela dashboard de staff
+
+- **Teste inicial** — `npm run test:unit -- StaffDashboard.test.tsx` falhou com a nova asserção de navegação antes de ativar o cartão **Trip Capacity & Occupancy**. O cartão ainda não era um link.
+- **Frontend** — `npm run lint`, `npm run test:unit` (92 testes) e `npm run build` passaram em Node 20.
+- **Percurso de staff em Compose** — `bash tests/integration/rf037-occupancy-on-schedules.sh mjb-rf037-dashboard13 /tmp/mjb-pr13-dashboard.5gKjg4/compose.isolated.yml` passou em Chromium. O staff seguiu os links da dashboard, linha e horário, viu a contagem exata e gravou a capacidade 3. Os lugares disponíveis passaram a dois. O cenário também verificou a vista do passageiro, associada ao RF-014.
