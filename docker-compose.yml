@@ -78,6 +78,7 @@ services:
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: core_db
+      CORE_OCCUPANCY_EVENTS_ENABLED: "true"
       DB_USER: ${POSTGRES_USER:-mjb}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-mjb_dev_password}
       RABBITMQ_HOST: rabbitmq
@@ -113,6 +114,7 @@ services:
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: ticketing_db
+      TICKETING_VALIDATION_OUTBOX_ENABLED: "true"
       DB_USER: ${POSTGRES_USER:-mjb}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-mjb_dev_password}
       RABBITMQ_HOST: rabbitmq

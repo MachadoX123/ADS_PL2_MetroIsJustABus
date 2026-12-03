@@ -91,6 +91,37 @@ export const PlannedTripSchema = z.object({
 });
 export type PlannedTrip = z.infer<typeof PlannedTripSchema>;
 
+export const PlannedTripCapacityValueSchema = z.number().int().min(1).max(2147483647);
+
+export const PlannedTripCapacityResponseSchema = z.object({
+  plannedTripId: z.string().uuid(),
+  capacity: PlannedTripCapacityValueSchema,
+});
+
+const PublicTripOccupancySchema = z.object({
+  plannedTripId: z.string().uuid(),
+  capacity: PlannedTripCapacityValueSchema.nullable(),
+  availableSeats: z.number().int().nonnegative().nullable(),
+  full: z.boolean().nullable(),
+});
+
+export const PublicTripOccupancyResponseSchema = z.object({
+  serviceDate: z.string(),
+  trips: z.array(PublicTripOccupancySchema),
+});
+
+export const StaffTripOccupancyResponseSchema = PublicTripOccupancyResponseSchema.extend({
+  trips: z.array(PublicTripOccupancySchema.extend({
+    occupancy: z.number().int().nonnegative().nullable(),
+  })),
+});
+
+export type TripOccupancySummary = z.infer<typeof PublicTripOccupancySchema> & { occupancy?: number | null };
+export interface TripOccupancyResponse {
+  serviceDate: string;
+  trips: TripOccupancySummary[];
+}
+
 // Schedule schema
 export const ScheduleSummarySchema = z.object({
   id: z.string().uuid(),

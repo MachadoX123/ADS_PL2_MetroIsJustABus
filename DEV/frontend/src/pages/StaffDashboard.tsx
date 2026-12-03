@@ -26,6 +26,8 @@ const SECTION_LABELS: Record<string, SectionMeta> = {
   'trip-capacity': {
     title: 'Trip Capacity & Occupancy',
     description: 'Configure planned trip capacity and monitor passenger occupancy.',
+    to: '/lines',
+    actionLabel: 'Choose a line →',
   },
   'ticket-catalogue': {
     title: 'Ticket Catalogue',

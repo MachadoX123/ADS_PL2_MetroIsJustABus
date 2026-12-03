@@ -7,7 +7,13 @@ import type {
   ScheduleSummary,
   DayOfWeek,
   OperationalCondition,
-  ApiErrorResponse,
+  TripOccupancyResponse,
+} from '../../types/network';
+import {
+  ApiErrorResponseSchema,
+  PlannedTripCapacityResponseSchema,
+  PublicTripOccupancyResponseSchema,
+  StaffTripOccupancyResponseSchema,
 } from '../../types/network';
 
 export class NetworkApiError extends Error {
@@ -23,13 +29,14 @@ export class NetworkApiError extends Error {
 }
 
 // Line API functions
-async function fetchLines<T>(endpoint: string): Promise<T> {
+async function fetchLines<T>(endpoint: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  headers.set('Content-Type', 'application/json');
+  headers.set('Accept', 'application/json');
   const response = await fetch(`/api/v1/lines${endpoint}`, {
     method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
+    ...init,
+    headers,
   });
 
   const data = await response.json().catch(() => null);
@@ -71,6 +78,25 @@ export async function getLineByIdSummary(id: string): Promise<LineSummary> {
 
 export async function searchLinesByName(name: string): Promise<LineSummary[]> {
   return fetchLines<LineSummary[]>(`/search?name=${encodeURIComponent(name)}`);
+}
+
+export async function getTripOccupancy(
+  lineId: string,
+  serviceDate: string,
+  staffToken: string | null,
+  signal: AbortSignal,
+): Promise<TripOccupancyResponse> {
+  const audience = staffToken ? '/staff' : '';
+  const payload = await fetchLines<unknown>(
+    `/${lineId}${audience}/trip-occupancy?${new URLSearchParams({ serviceDate })}`,
+    { signal, headers: staffToken ? { Authorization: `Bearer ${staffToken}` } : undefined },
+  );
+  const schema = staffToken ? StaffTripOccupancyResponseSchema : PublicTripOccupancyResponseSchema;
+  const parsed = schema.safeParse(payload);
+  if (!parsed.success || parsed.data.serviceDate !== serviceDate) {
+    throw new NetworkApiError('INVALID_RESPONSE', 'The server returned invalid occupancy data.', 200);
+  }
+  return parsed.data;
 }
 
 // Stop API functions
@@ -129,13 +155,14 @@ export async function searchStopsByName(name: string): Promise<StopSummary[]> {
 }
 
 // Schedule API functions
-async function fetchSchedules<T>(lineId: string, endpoint: string): Promise<T> {
+async function fetchSchedules<T>(lineId: string, endpoint: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  headers.set('Content-Type', 'application/json');
+  headers.set('Accept', 'application/json');
   const response = await fetch(`/api/v1/lines/${lineId}/schedules${endpoint}`, {
     method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
+    ...init,
+    headers,
   });
 
   const data = await response.json().catch(() => null);
@@ -171,6 +198,31 @@ export async function getScheduleById(lineId: string, scheduleId: string): Promi
   return fetchSchedules<Schedule>(lineId, `/${scheduleId}`);
 }
 
+export interface UpdatePlannedTripCapacity {
+  scheduleId: string;
+  plannedTripId: string;
+  token: string;
+  capacity: number;
+}
+
+export async function updatePlannedTripCapacity(lineId: string, update: UpdatePlannedTripCapacity) {
+  const { scheduleId, plannedTripId, token, capacity } = update;
+  const payload = await fetchSchedules<unknown>(
+    lineId,
+    `/${scheduleId}/planned-trips/${plannedTripId}/capacity`,
+    {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ capacity }),
+    },
+  );
+  const parsed = PlannedTripCapacityResponseSchema.safeParse(payload);
+  if (!parsed.success) {
+    throw new NetworkApiError('INVALID_RESPONSE', 'The server returned an invalid capacity response.', 200);
+  }
+  return parsed.data;
+}
+
 export async function getSchedulesByCondition(
   lineId: string,
   dayOfWeek: DayOfWeek,
@@ -181,6 +233,3 @@ export async function getSchedulesByCondition(
     `/by-condition?dayOfWeek=${dayOfWeek}&operationalCondition=${operationalCondition}`
   );
 }
-
-// Re-export types
-import { ApiErrorResponseSchema } from '../../types/network';

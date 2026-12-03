@@ -81,7 +81,8 @@ class StaffRbacIntegrationTest {
         mockMvc.perform(get("/api/v1/staff/overview")
                 .header("Authorization", "Bearer " + token))
             .andExpect(status().isForbidden())
-            .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+            .andExpect(jsonPath("$.error.code").value("FORBIDDEN"))
+            .andExpect(jsonPath("$.error.message").value("Insufficient permissions to access this resource"));
     }
 
     @Test
