@@ -21,6 +21,8 @@ test.describe('staff-rbac (RF-017, TASK-RBAC-05)', () => {
     await expect(page.getByTestId('not-found-page')).toBeVisible();
     await page.goto('/staff/network');
     await expect(page.getByTestId('not-found-page')).toBeVisible();
+    await page.goto('/staff/schedules');
+    await expect(page.getByTestId('not-found-page')).toBeVisible();
     expect((await request.get('/api/v1/staff/lines')).status()).toBe(401);
   });
 
@@ -43,7 +45,7 @@ test.describe('staff-rbac (RF-017, TASK-RBAC-05)', () => {
     // Navbar must NOT expose Staff Area to passenger
     await expect(page.getByTestId('nav-staff-link')).not.toBeVisible();
 
-    for (const route of ['/staff', '/staff/disruptions', '/staff/network']) {
+    for (const route of ['/staff', '/staff/disruptions', '/staff/network', '/staff/schedules']) {
       const [session] = await Promise.all([
         page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/auth/me'),
         page.goto(route),

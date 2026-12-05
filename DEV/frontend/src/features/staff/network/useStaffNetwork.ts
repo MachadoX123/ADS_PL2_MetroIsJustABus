@@ -8,6 +8,9 @@ export const staffNetworkKeys = {
   lines: [...staffNetworkKey, 'lines'] as const,
   stops: [...staffNetworkKey, 'stops'] as const,
   lineStops: (id: string) => [...staffNetworkKey, 'lines', id, 'stops'] as const,
+  schedules: (lineId: string) => [...staffNetworkKey, 'lines', lineId, 'schedules'] as const,
+  trips: (lineId: string, scheduleId: string) =>
+    [...staffNetworkKey, 'lines', lineId, 'schedules', scheduleId, 'trips'] as const,
 };
 
 export function useStaffNetworkMutation<TData, TInput>(mutationFn: (input: TInput) => Promise<TData>) {

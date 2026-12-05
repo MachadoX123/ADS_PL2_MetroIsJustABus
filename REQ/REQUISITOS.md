@@ -130,7 +130,7 @@ O MetroIsJustABus gere uma rede urbana de autocarros (linhas, paragens, horário
 | ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
 |---|---|---|---|---|---|---|
 | RF-048 | O staff gere linhas, paragens e a sequência de paragens de cada linha. | Staff | M | AS-02 | "maintaining network and schedule information" (*Technical Description*) | **Em curso** (`20-feat-staff-operations`, implementado e validado na branch, PR #21) |
-| RF-049 | O staff gere horários, viagens planeadas e respetivas capacidades. | Staff | M | AS-03 | idem | **Em curso** (`20-feat-staff-operations`, capacidade integrada no PR #13, gestão de horários e viagens em especificação) |
+| RF-049 | O staff gere horários, viagens planeadas e respetivas capacidades. | Staff | M | AS-03 | idem | **Em curso** (`20-feat-staff-operations`, implementado e validado na branch, PR #21) |
 | RF-050 | O staff gere o catálogo de bilhetes. | Staff | M | AS-06 | "managing ticket-related information" (*Technical Description*) | **Em curso** (`20-feat-staff-operations`, proposta OpenSpec em revisão) |
 | RF-051 | O staff regista e gere disrupções (ver 1.2). | Staff | M | AS-04 | "registering and managing disruptions" (*Technical Description*) | **Implementado** (`11-feat-disruption-management`, merged `main`, PR #17) |
 | RF-052 | O staff consulta informação de utilização de bilhetes e atividade de validação (filtrável por período, linha, viagem, tipo). | Staff | M | AS-27 | "Operational staff should be able to obtain information about ticket usage and validation activity." (*Technical Description*) | **Em curso** (`20-feat-staff-operations`, relatório depende dos registos de validação do PR #15) |

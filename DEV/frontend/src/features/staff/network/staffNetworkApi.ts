@@ -53,7 +53,7 @@ export class StaffNetworkApiError extends StaffApiError {
   }
 }
 
-async function request<T>(path: string, token: string, schema: z.ZodType<T>, options: RequestInit = {}): Promise<T> {
+export async function requestStaffNetwork<T>(path: string, token: string, schema: z.ZodType<T>, options: RequestInit = {}): Promise<T> {
   const headers = new Headers({ Authorization: `Bearer ${token}`, Accept: 'application/json' });
   if (options.body) {
     headers.set('Content-Type', 'application/json');
@@ -79,19 +79,19 @@ async function request<T>(path: string, token: string, schema: z.ZodType<T>, opt
 
 export const staffNetworkApi = {
   listLines: (token: string, signal?: AbortSignal) =>
-    request('/lines', token, z.array(lineSchema), { signal }),
+    requestStaffNetwork('/lines', token, z.array(lineSchema), { signal }),
   createLine: (token: string, fields: LineFields & { stopIds: string[] }) =>
-    request('/lines', token, lineSchema, { method: 'POST', body: JSON.stringify(fields) }),
+    requestStaffNetwork('/lines', token, lineSchema, { method: 'POST', body: JSON.stringify(fields) }),
   updateLine: (token: string, id: string, fields: LineFields) =>
-    request(`/lines/${id}`, token, lineSchema, { method: 'PATCH', body: JSON.stringify(fields) }),
+    requestStaffNetwork(`/lines/${id}`, token, lineSchema, { method: 'PATCH', body: JSON.stringify(fields) }),
   listLineStops: (token: string, id: string, signal?: AbortSignal) =>
-    request(`/lines/${id}/stops`, token, z.array(lineStopSchema), { signal }),
+    requestStaffNetwork(`/lines/${id}/stops`, token, z.array(lineStopSchema), { signal }),
   replaceLineStops: (token: string, id: string, stopIds: string[]) =>
-    request(`/lines/${id}/stops`, token, z.array(lineStopSchema), { method: 'PUT', body: JSON.stringify({ stopIds }) }),
+    requestStaffNetwork(`/lines/${id}/stops`, token, z.array(lineStopSchema), { method: 'PUT', body: JSON.stringify({ stopIds }) }),
   listStops: (token: string, signal?: AbortSignal) =>
-    request('/stops', token, z.array(stopSchema), { signal }),
+    requestStaffNetwork('/stops', token, z.array(stopSchema), { signal }),
   createStop: (token: string, fields: StopFields) =>
-    request('/stops', token, stopSchema, { method: 'POST', body: JSON.stringify(fields) }),
+    requestStaffNetwork('/stops', token, stopSchema, { method: 'POST', body: JSON.stringify(fields) }),
   updateStop: (token: string, id: string, fields: StopFields) =>
-    request(`/stops/${id}`, token, stopSchema, { method: 'PATCH', body: JSON.stringify(fields) }),
+    requestStaffNetwork(`/stops/${id}`, token, stopSchema, { method: 'PATCH', body: JSON.stringify(fields) }),
 };

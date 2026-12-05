@@ -21,7 +21,7 @@ const SECTION_LABELS: Record<string, SectionMeta> = {
   },
   'network-and-schedules': {
     title: 'Network & Schedules',
-    description: 'Manage transit lines, stops, and the order of stops on each line.',
+    description: 'Manage transit lines, stops, schedules, and planned trips.',
     to: '/staff/network',
     actionLabel: 'Manage network →',
   },

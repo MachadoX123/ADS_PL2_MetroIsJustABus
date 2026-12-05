@@ -32,7 +32,10 @@ export function StaffNetworkPage() {
     <div className="min-h-[calc(100vh-4rem)] bg-gray-50 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl space-y-5">
         <div>
-          <Link className="text-sm font-medium text-blue-700 hover:underline" to="/staff">Staff dashboard</Link>
+          <div className="flex flex-wrap gap-4 text-sm font-medium text-blue-700">
+            <Link className="hover:underline" to="/staff">Staff dashboard</Link>
+            <Link className="hover:underline" to="/staff/schedules">Manage schedules and trips</Link>
+          </div>
           <h1 className="mt-2 text-2xl font-bold text-gray-900">Network management</h1>
         </div>
         <div className="flex gap-2" role="group" aria-label="Network resources">

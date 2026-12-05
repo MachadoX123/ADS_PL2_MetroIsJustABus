@@ -54,10 +54,14 @@ public interface DisruptionRepository extends JpaRepository<Disruption, UUID> {
     List<Disruption> findActiveByLineStops(@Param("lineId") UUID lineId);
 
     /**
-     * Finds ACTIVE disruptions affecting a line, including those targeting stops on that line.
+     * Finds ACTIVE disruptions affecting a line directly or through its active trips.
      */
-    @Query("SELECT d FROM Disruption d WHERE d.status = 'ACTIVE' AND " +
-           "(d.line.id = :lineId OR d.plannedTrip.schedule.line.id = :lineId)")
+    @Query("""
+            SELECT d FROM Disruption d
+            LEFT JOIN d.plannedTrip trip LEFT JOIN trip.schedule schedule
+            WHERE d.status = 'ACTIVE' AND (d.line.id = :lineId
+                OR (schedule.line.id = :lineId AND schedule.isActive = TRUE AND trip.isActive = TRUE))
+            """)
     List<Disruption> findActiveByLineIdIncludingTrips(@Param("lineId") UUID lineId);
 
     Optional<Disruption> findByIdAndStatus(UUID id, DisruptionStatus status);

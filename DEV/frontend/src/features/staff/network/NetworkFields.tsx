@@ -46,8 +46,16 @@ export function NetworkErrorMessage({ error, line }: { error: Error; line?: Staf
         <ul aria-label="Affected trips" className="list-disc space-y-1 pl-5 text-sm">
           {affected.map((trip) => (
             <li key={trip.id}>
-              {line?.isActive ? (
-                <Link className="text-blue-700 underline" to={`/lines/${line.id}/schedules/${trip.scheduleId}`}>
+              {line ? (
+                <Link
+                  className="text-blue-700 underline"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Open the trip editor in a new tab"
+                  to={`/staff/schedules?${new URLSearchParams({
+                    lineId: line.id, scheduleId: trip.scheduleId, tripId: trip.id,
+                  })}`}
+                >
                   Trip {trip.tripNumber}
                 </Link>
               ) : `Trip ${trip.tripNumber}`}

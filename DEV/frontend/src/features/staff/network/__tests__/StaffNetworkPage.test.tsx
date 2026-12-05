@@ -67,7 +67,7 @@ it('saveRoute_activeTripConflict_showsAffectedTripAndRetainsDraft', async () => 
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Adjust or deactivate the affected trips first.');
   expect(screen.getByRole('link', { name: 'Trip R-218' }))
-    .toHaveAttribute('href', `/lines/${lineId}/schedules/${scheduleId}`);
+    .toHaveAttribute('href', `/staff/schedules?lineId=${lineId}&scheduleId=${scheduleId}&tripId=${tripId}`);
   expect(within(screen.getByRole('list', { name: 'Ordered stops' })).getAllByRole('listitem')[0])
     .toHaveTextContent('Terminal');
   expect(fetchResponse).toHaveBeenCalledWith(routePath, expect.objectContaining({

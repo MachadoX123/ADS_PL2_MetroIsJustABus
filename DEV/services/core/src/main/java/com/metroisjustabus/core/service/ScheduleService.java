@@ -48,6 +48,7 @@ public class ScheduleService {
                 .map(s -> {
                     List<PlannedTripDto> trips = (s.getPlannedTrips() != null)
                             ? s.getPlannedTrips().stream()
+                                .filter(PlannedTrip::isActive)
                                 .map(t -> PlannedTripDto.fromEntity(t,
                                         disruptionService.computeTripState(t.getId(), now),
                                         occ -> disruptionService.computeOccurrenceState(occ, now)))

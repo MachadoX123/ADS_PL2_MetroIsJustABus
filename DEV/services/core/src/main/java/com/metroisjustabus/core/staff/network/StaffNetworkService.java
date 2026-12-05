@@ -5,6 +5,7 @@ import com.metroisjustabus.core.domain.Line;
 import com.metroisjustabus.core.domain.LineRepository;
 import com.metroisjustabus.core.domain.Stop;
 import com.metroisjustabus.core.domain.StopRepository;
+import com.metroisjustabus.core.domain.TripStopOrder;
 import com.metroisjustabus.core.dto.LineStopDto;
 import com.metroisjustabus.core.exception.ResourceNotFoundException;
 import com.metroisjustabus.core.staff.network.StaffNetworkDto.ConflictingTrip;
@@ -16,7 +17,6 @@ import com.metroisjustabus.core.staff.network.StaffNetworkDto.UpdateLine;
 import com.metroisjustabus.core.staff.network.StaffNetworkDto.UpdateStop;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -190,7 +190,7 @@ public class StaffNetworkService {
             List<UUID> newOrder = proposed.stream().filter(served::contains).toList();
             boolean orderCompatible = previous
                     .map(order -> newOrder.equals(order.stream().filter(served::contains).toList()))
-                    .orElseGet(() -> trip.canFollow(newOrder, tripStops));
+                    .orElseGet(() -> TripStopOrder.matches(proposed, tripStops, trip.direction(), true));
             if (newOrder.size() != served.size() || !orderCompatible) {
                 conflicts.add(trip.reference());
             }
@@ -207,7 +207,7 @@ public class StaffNetworkService {
                 FROM planned_trips trip
                 JOIN schedules schedule ON schedule.id = trip.schedule_id
                 JOIN daily_occurrences visit ON visit.planned_trip_id = trip.id
-                WHERE schedule.line_id = ? AND schedule.is_active = TRUE
+                WHERE schedule.line_id = ? AND schedule.is_active = TRUE AND trip.is_active = TRUE
                 ORDER BY trip.trip_number, trip.id, visit.sequence_number
                 """, rows -> {
             Map<ActiveTrip, List<UUID>> servedStops = new LinkedHashMap<>();
@@ -225,20 +225,5 @@ public class StaffNetworkService {
         return description == null || description.isBlank() ? null : description.strip();
     }
 
-    private record ActiveTrip(ConflictingTrip reference, Direction direction) {
-        boolean canFollow(List<UUID> route, List<UUID> tripStops) {
-            return switch (direction) {
-                case OUTBOUND -> route.equals(tripStops);
-                // The seed data also contains inbound trips recorded in the forward order.
-                case INBOUND -> route.reversed().equals(tripStops) || route.equals(tripStops);
-                case CIRCULAR -> isRotation(route, tripStops) || isRotation(route.reversed(), tripStops);
-            };
-        }
-
-        private static boolean isRotation(List<UUID> route, List<UUID> tripStops) {
-            List<UUID> loop = new ArrayList<>(route);
-            loop.addAll(route);
-            return route.size() == tripStops.size() && Collections.indexOfSubList(loop, tripStops) >= 0;
-        }
-    }
+    private record ActiveTrip(ConflictingTrip reference, Direction direction) { }
 }

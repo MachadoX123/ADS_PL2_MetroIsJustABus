@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Label } from '../../../components/ui/label';
 import type { StaffStop } from './staffNetworkApi';
@@ -7,14 +7,17 @@ interface OrderedStopsProps {
   stopIds: string[];
   stops: StaffStop[];
   onChange: (stopIds: string[]) => void;
+  allowedStopIds?: ReadonlySet<string>;
+  renderStopFields?: (stopId: string, name: string) => ReactNode;
 }
 
-export function OrderedStops({ stopIds, stops, onChange }: OrderedStopsProps) {
+export function OrderedStops({ stopIds, stops, onChange, allowedStopIds, renderStopFields }: OrderedStopsProps) {
   const id = useId();
   const [selectedId, setSelectedId] = useState('');
   const names = new Map(stops.map((stop) => [stop.id, stop]));
   const included = new Set(stopIds);
-  const available = stops.filter((stop) => stop.isActive && !included.has(stop.id));
+  const available = stops.filter((stop) =>
+    stop.isActive && !included.has(stop.id) && (!allowedStopIds || allowedStopIds.has(stop.id)));
   const selectedStop = available.find((stop) => stop.id === selectedId);
 
   function moveStop(index: number, position: number) {
@@ -65,7 +68,9 @@ export function OrderedStops({ stopIds, stops, onChange }: OrderedStopsProps) {
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 p-2">
                   <span className="min-w-0 break-words text-sm text-gray-900">
                     {name}{stop?.isActive === false && ' (inactive)'}
+                    {allowedStopIds && !allowedStopIds.has(stopId) && ' (outside route)'}
                   </span>
+                  {renderStopFields?.(stopId, name)}
                   <div className="flex flex-wrap gap-1">
                     <Button type="button" size="sm" variant="outline" aria-label={`Move ${name} up`}
                       disabled={index === 0} onClick={() => moveStop(index, index - 1)}>

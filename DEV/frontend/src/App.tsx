@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Register } from './pages/Register';
@@ -9,7 +9,6 @@ import { TicketCheckout } from './pages/TicketCheckout';
 import { MyTickets } from './pages/MyTickets';
 import { Dashboard } from './pages/Dashboard';
 import { StaffDashboard } from './pages/StaffDashboard';
-import { StaffNetworkPage } from './features/staff/network/StaffNetworkPage';
 import { NotFound } from './pages/NotFound';
 import { RequirePassenger } from './features/ticketing/components/RequirePassenger';
 import { RequireStaff } from './features/auth/components/RequireStaff';
@@ -24,6 +23,11 @@ import { LineSchedules } from './features/network/LineSchedules';
 import { DisruptionsList } from './features/disruption/DisruptionsList';
 import { DisruptionForm } from './features/disruption/DisruptionForm';
 import { DisruptionDetail } from './features/disruption/DisruptionDetail';
+
+const StaffNetworkPage = lazy(() => import('./features/staff/network/StaffNetworkPage')
+  .then(({ StaffNetworkPage }) => ({ default: StaffNetworkPage })));
+const StaffTimetablePage = lazy(() => import('./features/staff/timetable/StaffTimetablePage')
+  .then(({ StaffTimetablePage }) => ({ default: StaffTimetablePage })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -74,7 +78,20 @@ export function App() {
                 }
               />
               <Route path="/staff" element={<RequireStaff><StaffDashboard /></RequireStaff>} />
-              <Route path="/staff/network" element={<RequireStaff><StaffNetworkPage /></RequireStaff>} />
+              <Route path="/staff/network" element={
+                <RequireStaff>
+                  <Suspense fallback={<p role="status" className="p-4 text-sm text-gray-600">Loading network…</p>}>
+                    <StaffNetworkPage />
+                  </Suspense>
+                </RequireStaff>
+              } />
+              <Route path="/staff/schedules" element={
+                <RequireStaff>
+                  <Suspense fallback={<p role="status" className="p-4 text-sm text-gray-600">Loading schedules…</p>}>
+                    <StaffTimetablePage />
+                  </Suspense>
+                </RequireStaff>
+              } />
               <Route path="/staff/disruptions" element={<RequireStaff><DisruptionsList /></RequireStaff>} />
               <Route path="/staff/disruptions/new" element={<RequireStaff><DisruptionForm /></RequireStaff>} />
               <Route path="/staff/disruptions/:id" element={<RequireStaff><DisruptionDetail /></RequireStaff>} />

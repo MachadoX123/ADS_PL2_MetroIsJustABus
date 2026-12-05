@@ -19,6 +19,7 @@ Core owns the network and timetable. Ticketing owns the catalogue, sales snapsho
 - In the RF-048 increment, trips on active schedules participate in route checks while their line is active. Reactivating a line validates the stops and sequences of its active schedules. Return trip numbers and schedule IDs on conflicts so staff can identify the trips. The timetable controls for adjusting or deactivating those trips are part of RF-049.
 - A new or explicitly reordered trip uses a subsequence of its line's stops in its selected direction, with unique stop IDs. Migration `V15` seeds some `INBOUND` trips with the forward sequence. A time or metadata edit that keeps a stored sequence can preserve that sequence. Route edits compare the relative order against the stored line before the edit so existing trips remain editable without a bulk data rewrite.
 - Operational visibility follows the active state of parents. Check consistency on creation and reactivation. Reactivating a trip validates its stops and direction against the current line sequence. Reuse the capacity service for existing trip capacity changes. A new trip requires a positive capacity.
+- RF-049 adds the trip active flag in V18 and uses explicit PostgreSQL enum casts in timetable writes. Timetable and route writers take the same line lock before validating. The operational reads and route conflicts use the effective state of line, schedule and trip. Staff timetable lists include inactive plans and the recorded occurrences and occupancy stay linked to their original trip.
 
 ### Catalogue and reporting
 
@@ -49,6 +50,8 @@ Core owns the network and timetable. Ticketing owns the catalogue, sales snapsho
 Use Java request and response DTOs, Jakarta validation and the shared JSON error shape. Use 201 for creates and 200 for reads and updates. Use 400 for malformed requests or invalid field formats, 401 and 403 for authorization, 404 for missing resources or incompatible parents, 409 for conflicting references, and 422 for a validly formatted input that violates route or trip rules. Use the existing gateway prefixes and enforce `STAFF` in the owning service. Keep public GET and passenger purchase authorization in place.
 
 For RF-048, the active state is `isActive` and defaults to true on creation. A PATCH updates the supplied values and an empty description clears it. The route body is `{ "stopIds": [...] }`. A duplicate, unknown or inactive stop in this list returns 422. An empty list is valid when removing the order would affect no active trip.
+
+RF-049 uses the same `isActive` default. A trip PATCH accepts the ordered `stopTimes` as a single update. Passing times use the existing whole-second local time precision. The staff conflict link opens the selected line, schedule and trip in a new tab so the operator can retry the original draft.
 
 Link the existing Network & Schedules card to `/staff/network`, with navigation to `/staff/schedules` and links to the trips identified in a conflict. Link Ticket Catalogue to `/staff/ticket-catalogue` and add a Validation Activity entry for `/staff/reports`. Use `RequireStaff`, the existing disruption and capacity entries, TanStack Query for server state, and Zod for response parsing.
 

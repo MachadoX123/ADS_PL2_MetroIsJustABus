@@ -17,6 +17,10 @@ public interface ScheduleRepository extends JpaRepository<Schedule, UUID> {
 
     List<Schedule> findByLineId(UUID lineId);
 
+    List<Schedule> findByLineIdOrderByNameAscIdAsc(UUID lineId);
+
+    Optional<Schedule> findByIdAndLineId(UUID id, UUID lineId);
+
     @Query("""
             SELECT s FROM Schedule s
             WHERE s.line.id = :lineId AND s.line.isActive = true AND s.isActive = true
