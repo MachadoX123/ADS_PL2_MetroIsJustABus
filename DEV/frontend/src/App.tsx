@@ -23,6 +23,8 @@ import { LineSchedules } from './features/network/LineSchedules';
 import { DisruptionsList } from './features/disruption/DisruptionsList';
 import { DisruptionForm } from './features/disruption/DisruptionForm';
 import { DisruptionDetail } from './features/disruption/DisruptionDetail';
+import { Subscriptions } from './pages/Subscriptions';
+import { Notifications } from './pages/Notifications';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -82,6 +84,8 @@ export function App() {
               <Route path="/lines/:lineId/schedules/:scheduleId" element={<LineSchedules />} />
               <Route path="/stops" element={<StopsList />} />
               <Route path="/stops/:stopId" element={<StopDetail />} />
+              <Route path="/subscriptions" element={<RequireAuth><Subscriptions /></RequireAuth>} />
+              <Route path="/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </main>

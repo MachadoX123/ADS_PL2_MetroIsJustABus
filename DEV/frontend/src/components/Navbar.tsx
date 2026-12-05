@@ -42,6 +42,16 @@ export function Navbar() {
                 My Tickets
               </Link>
             )}
+            {isAuthenticated && user?.role === 'passenger' && (
+              <Link to="/subscriptions" className="hover:text-gray-900" data-testid="nav-subscriptions-link">
+                Subscriptions
+              </Link>
+            )}
+            {isAuthenticated && user?.role === 'passenger' && (
+              <Link to="/notifications" className="hover:text-gray-900" data-testid="nav-notifications-link">
+                Notifications
+              </Link>
+            )}
             {isAuthenticated && (
               <Link to="/dashboard" className="hover:text-gray-900" data-testid="nav-dashboard-link">
                 Dashboard
