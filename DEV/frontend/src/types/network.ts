@@ -23,6 +23,7 @@ export const StopSummarySchema = z.object({
   latitude: z.number(),
   longitude: z.number(),
   description: z.string().nullable().optional(),
+  operationalState: z.enum(['NORMAL', 'DELAYED', 'CANCELLED', 'DIVERTED']).default('NORMAL'),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -48,6 +49,7 @@ export const LineSummarySchema = z.object({
   name: z.string(),
   description: z.string().nullable().optional(),
   isActive: z.boolean(),
+  operationalState: z.enum(['NORMAL', 'DELAYED', 'CANCELLED', 'DIVERTED']).default('NORMAL'),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -60,11 +62,13 @@ export const LineSchema = z.object({
 export type Line = z.infer<typeof LineSchema>;
 
 // Daily Occurrence schema (RF-006: Schedule -> Planned Trip -> Daily Occurrence)
+// Includes operationalState computed from active disruptions (RF-013)
 export const DailyOccurrenceSchema = z.object({
   stopId: z.string().uuid(),
   stopName: z.string(),
   expectedTime: z.string(), // HH:mm:ss format
   sequenceNumber: z.number().int().nonnegative(),
+  operationalState: z.enum(['NORMAL', 'DELAYED', 'CANCELLED', 'DIVERTED']).default('NORMAL'),
 });
 export type DailyOccurrence = z.infer<typeof DailyOccurrenceSchema>;
 
@@ -83,8 +87,40 @@ export type PlannedTripSummary = z.infer<typeof PlannedTripSummarySchema>;
 export const PlannedTripSchema = z.object({
   ...PlannedTripSummarySchema.shape,
   dailyOccurrences: z.array(DailyOccurrenceSchema),
+  operationalState: z.enum(['NORMAL', 'DELAYED', 'CANCELLED', 'DIVERTED']).default('NORMAL'),
 });
 export type PlannedTrip = z.infer<typeof PlannedTripSchema>;
+
+export const PlannedTripCapacityValueSchema = z.number().int().min(1).max(2147483647);
+
+export const PlannedTripCapacityResponseSchema = z.object({
+  plannedTripId: z.string().uuid(),
+  capacity: PlannedTripCapacityValueSchema,
+});
+
+const PublicTripOccupancySchema = z.object({
+  plannedTripId: z.string().uuid(),
+  capacity: PlannedTripCapacityValueSchema.nullable(),
+  availableSeats: z.number().int().nonnegative().nullable(),
+  full: z.boolean().nullable(),
+});
+
+export const PublicTripOccupancyResponseSchema = z.object({
+  serviceDate: z.string(),
+  trips: z.array(PublicTripOccupancySchema),
+});
+
+export const StaffTripOccupancyResponseSchema = PublicTripOccupancyResponseSchema.extend({
+  trips: z.array(PublicTripOccupancySchema.extend({
+    occupancy: z.number().int().nonnegative().nullable(),
+  })),
+});
+
+export type TripOccupancySummary = z.infer<typeof PublicTripOccupancySchema> & { occupancy?: number | null };
+export interface TripOccupancyResponse {
+  serviceDate: string;
+  trips: TripOccupancySummary[];
+}
 
 // Schedule schema
 export const ScheduleSummarySchema = z.object({
@@ -95,6 +131,7 @@ export const ScheduleSummarySchema = z.object({
   dayOfWeek: DayOfWeekSchema,
   operationalCondition: OperationalConditionSchema,
   isActive: z.boolean(),
+  operationalState: z.enum(['NORMAL', 'DELAYED', 'CANCELLED', 'DIVERTED']).default('NORMAL'),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

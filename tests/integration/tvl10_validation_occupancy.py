@@ -251,7 +251,7 @@ def main(argv=None):
         parser.error("Docker Desktop or another accessible Docker engine is required")
     marker = ROOT / "DEV/services/core/src/main/java/com/metroisjustabus/core/controller/TripOccurrenceController.java"
     if not marker.is_file():
-        parser.error("apply the TVL-10 integration patch to the disposable worktree first")
+        parser.error("run TVL-10 from a checkout that includes the Core occurrence endpoint from PR #13")
     stack = Compose()
     print(f"Disposable Compose project: {stack.project}", flush=True)
     try:

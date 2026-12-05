@@ -2,6 +2,8 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useAllLines } from './useLinesApi';
 import type { LineSummary } from '../../types/network';
+import { OperationalStateBadge } from '../disruption/OperationalStateBadge';
+import { ActiveDisruptionsBanner } from '../disruption/ActiveDisruptionsBanner';
 
 export function LinesList() {
   const { data: lines, isLoading, isError, error } = useAllLines();
@@ -53,6 +55,8 @@ export function LinesList() {
         <p className="text-gray-600 mb-8">
           Browse all available Fake Metro lines in the MetroIsJustABus network.
         </p>
+
+        <ActiveDisruptionsBanner />
         
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
           <div className="p-6">
@@ -79,6 +83,9 @@ function LineCard({ line }: { line: LineSummary }) {
           )}
         </div>
         <div className="flex items-center gap-2">
+          {line.operationalState && line.operationalState !== 'NORMAL' && (
+            <OperationalStateBadge state={line.operationalState} />
+          )}
           {!line.isActive && (
             <span className="px-2 py-1 bg-gray-100 text-gray-600 text-xs rounded-full">
               Inactive

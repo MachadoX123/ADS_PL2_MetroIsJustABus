@@ -124,44 +124,13 @@ TVL-10 PASS
 
 #### Reproduce the Compose run
 
-Use the feature checkout with `tests/integration/tvl10.compose.yml` and `tests/integration/tvl10_validation_occupancy.py` in place. The tested feature checkpoint requires `MetroIsJustABus_TVL_10_Integration.patch` from the TVL-10 integration bundle. The patch adds the PR #13 runtime pieces and the Core occurrence endpoint. If the checkout already includes those pieces, run the Python command directly from its root with Docker available.
-
-To reproduce the tested checkpoint before the integration code is present, save the extracted patch to Downloads or update `$patch` to its actual path. Run the following from the feature repository in PowerShell with Docker Desktop open.
+The merged PR #13 supplies the Core endpoint, the outbox publisher and the occupancy consumer. From the updated feature checkout, run this command with Docker Desktop open.
 
 ```powershell
-& {
-    $repo = (Get-Location).Path
-    $suffix = [guid]::NewGuid().ToString('N').Substring(0, 8)
-    $worktree = Join-Path (Split-Path $repo -Parent) "MetroIsJustABus_TVL10_$suffix"
-    $patch = Join-Path $env:USERPROFILE 'Downloads\MetroIsJustABus_TVL_10_Integration.patch'
-    if (!(Test-Path -LiteralPath $patch -PathType Leaf)) { throw "Missing integration patch at $patch" }
-
-    git worktree add --detach $worktree 05ef8f5
-    if ($LASTEXITCODE -ne 0) { throw 'Could not create the integration worktree' }
-
-    git -C $worktree apply --check --ignore-space-change $patch
-    if ($LASTEXITCODE -ne 0) { throw 'Patch does not apply to the tested checkpoint' }
-    git -C $worktree apply --ignore-space-change $patch
-    if ($LASTEXITCODE -ne 0) { throw 'Could not apply the integration patch' }
-
-    $tests = Join-Path $worktree 'tests\integration'
-    New-Item -ItemType Directory -Force -Path $tests -ErrorAction Stop | Out-Null
-    $files = @('tvl10.compose.yml', 'tvl10_validation_occupancy.py')
-    foreach ($file in $files) {
-        Copy-Item -LiteralPath (Join-Path $repo "tests\integration\$file") -Destination $tests -ErrorAction Stop
-    }
-
-    Push-Location $worktree
-    try {
-        py -3 tests/integration/tvl10_validation_occupancy.py --measure-load
-        if ($LASTEXITCODE -ne 0) { throw 'TVL-10 integration run failed' }
-    } finally {
-        Pop-Location
-    }
-}
+py -3 tests/integration/tvl10_validation_occupancy.py --measure-load
 ```
 
-The runner generates a fresh Compose project name and removes its test volumes and containers on exit. The detached worktree remains available for inspection until removed. The original temporary worktrees were removed after verification; the feature checkout retains the two test files. Keep the integration patch outside the feature repository while PR #13 is pending. Omit `--measure-load` to run the functional scenarios alone.
+The runner uses a fresh Compose project and removes its test containers and volumes on exit. Omit `--measure-load` to run the functional scenarios alone. The result above remains evidence for the original checkpoint tested with the integration patch.
 
 ### TASK-TVL-11 — Regressions and PR checks
 
@@ -194,6 +163,12 @@ The earlier results above are historical baseline evidence. The subsequent incre
 - **Commands** From the repository root with Docker Desktop running: `mvn -f DEV/services/ticketing/pom.xml -B verify` and `mvn -f DEV/services/ticketing/pom.xml -B checkstyle:check pmd:check`. Rebuild the local stack and rerun the existing Ticket Purchase Playwright suite with `npm run test:e2e -- e2e/ticket-purchase.spec.ts` from `DEV/frontend`. Inspect the updated PR checks. Do not treat the earlier 201-test result as a result of this increment.
 - **Observed results (2026-11-28)** The initial Maven run executed 211 tests with zero assertion failures and one fixture error (`ck_ticket_types_journey_limit_positive`). After correcting the fixture, Maven `verify` reported 211 tests, zero failures, errors or skips and `BUILD SUCCESS` at 17:29:59 UTC. Flyway V1–V5 applied successfully. The separate Checkstyle and PMD 7.17.0 command reported zero Checkstyle violations and `BUILD SUCCESS` at 17:30:23 UTC. `git diff --check` reported only LF/CRLF conversion warnings. The browser regression and checks of the updated PR head remain pending.
 
+### PR #15 update against main (2026-12-05)
+
+- **Baseline** `main` at `4532011` and the existing PR head `ede9c2b`. The Core endpoint, staff authorization and occupancy publisher and consumer are present in `main`. The V4 migration and outbox writer matched both branches byte for byte.
+- **Conflict resolution** The catalogue migration tests now assert the seeded and preserved data after the complete Flyway run, removing the fixed total that differed between V4 and V5. The V3-to-latest case checks that both the outbox and validation history tables are present and initially empty while the issued data is preserved.
+- **Verification** Frontend lint and build passed, along with 92 Vitest tests and all six validator CLI tests. Playwright discovered the five ticket-purchase cases. The new Maven and live Compose runs are pending on a Docker-enabled checkout.
+
 ## AI assistance and human decisions
 
 - **Tool and representative instruction** GPT-6 / Codex derived the TVL-01 integration test from the PL6 scenario. The test uses real Ticketing HTTP handling and PostgreSQL. A local HTTP fixture provides Core identity and occurrence responses.
@@ -202,5 +177,5 @@ The earlier results above are historical baseline evidence. The subsequent incre
 
 ## Limitations and reflection
 
-- **Remaining work** Verify the Core Maven suite on the integration baseline and record the actual PR checks. The full post-midnight repeat scenario, the missing outline assertions and outbox absence under Core failure remain pending, as does the live Core outage check. The validity defaults implemented in the follow-up still need team approval; its backend regression suite and static analysis passed, while the browser regression and new PR checks are pending. The calendar decision in the PL6 review remains open. The Core occurrence endpoint patch and remaining PR #13 runtime code must be integrated before the full flow is available on a shared deployment.
+- **Remaining work** Verify the Core Maven suite on the integration baseline and record the actual PR checks. The full post-midnight repeat scenario, the missing outline assertions and outbox absence under Core failure remain pending, as does the live Core outage check. The validity defaults implemented in the follow-up still need team approval; its backend regression suite and static analysis passed, while the browser regression and new PR checks are pending. The calendar decision in the PL6 review remains open. Re-run TVL-10 against the merged PR #13 baseline and confirm the resulting CI and shared deployment.
 - **Reflection** The controlled Core fixture made the HTTP acceptance and PostgreSQL transition easy to diagnose. The isolated stack added evidence that an event staged by a real validation reached the occupancy consumer, survived a broker outage and was counted once after republication. The user ran the trial on Docker Desktop and supplied the console output. The isolated project made deliberate broker downtime and volume cleanup repeatable.

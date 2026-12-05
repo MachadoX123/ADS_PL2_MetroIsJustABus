@@ -39,7 +39,7 @@ class GlobalExceptionHandlerTest {
     @Test
     @DisplayName("DataIntegrityViolationException returns HTTP 409 with EMAIL_ALREADY_EXISTS (Scenario 2 concurrency)")
     void handleDataIntegrityViolation_returns409() {
-        DataIntegrityViolationException ex = new DataIntegrityViolationException("duplicate key value violates unique constraint");
+        DataIntegrityViolationException ex = new DataIntegrityViolationException("duplicate key value violates unique constraint \"idx_users_email_unique\"");
 
         ResponseEntity<ApiErrorResponse> response = exceptionHandler.handleDataIntegrityViolation(ex);
 

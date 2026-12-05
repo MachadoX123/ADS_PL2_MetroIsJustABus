@@ -1,0 +1,23 @@
+services:
+  postgres:
+    container_name: !reset null
+    ports: !reset []
+  rabbitmq:
+    container_name: !reset null
+    ports: !reset []
+  mailpit:
+    container_name: !reset null
+    ports: !reset []
+  core:
+    container_name: !reset null
+    image: mjb-rf035-core:local
+  ticketing:
+    container_name: !reset null
+    image: mjb-rf035-ticketing:local
+  notifications:
+    container_name: !reset null
+  frontend:
+    container_name: !reset null
+  nginx:
+    container_name: !reset null
+    ports: !reset []

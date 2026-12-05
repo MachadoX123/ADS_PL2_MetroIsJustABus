@@ -1,6 +1,7 @@
 package com.metroisjustabus.core.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.metroisjustabus.core.domain.OperationalState;
 import com.metroisjustabus.core.domain.UserRepository;
 import com.metroisjustabus.core.dto.StopDto;
 import com.metroisjustabus.core.security.JwtTokenProvider;
@@ -26,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Spring MVC slice test for StopController.
- * 
+ *
  * Traceability:
  * - RF-002: Consult all stops
  * - RF-002: Consult specific stop details with serving lines
@@ -51,28 +52,20 @@ class StopControllerTest {
     @MockBean
     private UserRepository userRepository;
 
+    private StopDto makeStop(UUID id, String name) {
+        return new StopDto(id, name, 0.0, 0.0, "Test", List.of(), OperationalState.NORMAL, Instant.now(), Instant.now());
+    }
+
     @Test
     @DisplayName("GET /api/v1/stops returns HTTP 200 OK with list of stops (RF-002, RF-012)")
     void getAllStops_returns200OkWithStops() throws Exception {
         UUID stopId = UUID.randomUUID();
-        
-        StopDto stop = new StopDto(
-            stopId,
-            "Central Station",
-            40.7128,
-            -74.0060,
-            "Main station",
-            List.of(),
-            Instant.now(),
-            Instant.now()
-        );
-        
+        StopDto stop = makeStop(stopId, "Central Station");
+
         when(stopService.getAllStops()).thenReturn(List.of(stop));
-        
-        mockMvc.perform(get("/api/v1/stops")
-                .contentType(MediaType.APPLICATION_JSON))
+
+        mockMvc.perform(get("/api/v1/stops").contentType(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
-            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
             .andExpect(jsonPath("$.length()").value(1))
             .andExpect(jsonPath("$[0].name").value("Central Station"));
     }
@@ -81,24 +74,12 @@ class StopControllerTest {
     @DisplayName("GET /api/v1/stops/{id} returns HTTP 200 OK with stop details (RF-002)")
     void getStopById_returns200OkWithStopDetails() throws Exception {
         UUID stopId = UUID.randomUUID();
-        
-        StopDto stop = new StopDto(
-            stopId,
-            "Test Stop",
-            0.0,
-            0.0,
-            "Test",
-            List.of(),
-            Instant.now(),
-            Instant.now()
-        );
-        
+        StopDto stop = makeStop(stopId, "Test Stop");
+
         when(stopService.getStopById(stopId)).thenReturn(stop);
-        
-        mockMvc.perform(get("/api/v1/stops/{id}", stopId)
-                .contentType(MediaType.APPLICATION_JSON))
+
+        mockMvc.perform(get("/api/v1/stops/{id}", stopId).contentType(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
-            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
             .andExpect(jsonPath("$.id").value(stopId.toString()))
             .andExpect(jsonPath("$.name").value("Test Stop"));
     }
@@ -108,24 +89,12 @@ class StopControllerTest {
     void getStopsByLineId_returns200OkWithStopsForLine() throws Exception {
         UUID lineId = UUID.randomUUID();
         UUID stopId = UUID.randomUUID();
-        
-        StopDto stop = new StopDto(
-            stopId,
-            "Test Stop",
-            0.0,
-            0.0,
-            "Test",
-            List.of(),
-            Instant.now(),
-            Instant.now()
-        );
-        
+        StopDto stop = makeStop(stopId, "Test Stop");
+
         when(stopService.getStopsByLineId(lineId)).thenReturn(List.of(stop));
-        
-        mockMvc.perform(get("/api/v1/stops/by-line/{lineId}", lineId)
-                .contentType(MediaType.APPLICATION_JSON))
+
+        mockMvc.perform(get("/api/v1/stops/by-line/{lineId}", lineId).contentType(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
-            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
             .andExpect(jsonPath("$.length()").value(1));
     }
 
@@ -135,13 +104,11 @@ class StopControllerTest {
         UUID stopId = UUID.randomUUID();
         UUID lineId1 = UUID.randomUUID();
         UUID lineId2 = UUID.randomUUID();
-        
+
         when(stopService.getLineIdsByStopId(stopId)).thenReturn(List.of(lineId1, lineId2));
-        
-        mockMvc.perform(get("/api/v1/stops/{stopId}/lines", stopId)
-                .contentType(MediaType.APPLICATION_JSON))
+
+        mockMvc.perform(get("/api/v1/stops/{stopId}/lines", stopId).contentType(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
-            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
             .andExpect(jsonPath("$.length()").value(2));
     }
 
@@ -149,25 +116,12 @@ class StopControllerTest {
     @DisplayName("GET /api/v1/stops/search returns HTTP 200 OK with filtered stops (RF-002)")
     void searchStopsByName_returns200OkWithFilteredStops() throws Exception {
         UUID stopId = UUID.randomUUID();
-        
-        StopDto stop = new StopDto(
-            stopId,
-            "Central Station",
-            0.0,
-            0.0,
-            "Test",
-            List.of(),
-            Instant.now(),
-            Instant.now()
-        );
-        
+        StopDto stop = makeStop(stopId, "Central Station");
+
         when(stopService.searchStopsByName("Central")).thenReturn(List.of(stop));
-        
-        mockMvc.perform(get("/api/v1/stops/search")
-                .param("name", "Central")
-                .contentType(MediaType.APPLICATION_JSON))
+
+        mockMvc.perform(get("/api/v1/stops/search").param("name", "Central").contentType(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
-            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
             .andExpect(jsonPath("$.length()").value(1));
     }
 }

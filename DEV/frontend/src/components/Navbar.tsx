@@ -43,7 +43,7 @@ export function Navbar() {
               </Link>
             )}
             {isAuthenticated && (
-              <Link to="/dashboard" className="hover:text-gray-900">
+              <Link to="/dashboard" className="hover:text-gray-900" data-testid="nav-dashboard-link">
                 Dashboard
               </Link>
             )}

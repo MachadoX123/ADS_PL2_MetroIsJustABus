@@ -2,6 +2,8 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useAllStops } from './useStopsApi';
 import type { StopSummary } from '../../types/network';
+import { OperationalStateBadge } from '../disruption/OperationalStateBadge';
+import { ActiveDisruptionsBanner } from '../disruption/ActiveDisruptionsBanner';
 
 export function StopsList() {
   const { data: stops, isLoading, isError, error } = useAllStops();
@@ -53,6 +55,8 @@ export function StopsList() {
         <p className="text-gray-600 mb-8">
           Browse all available Fake Metro stops in the MetroIsJustABus network.
         </p>
+
+        <ActiveDisruptionsBanner />
         
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
           <div className="p-6">
@@ -83,6 +87,9 @@ function StopCard({ stop }: { stop: StopSummary }) {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {stop.operationalState && stop.operationalState !== 'NORMAL' && (
+            <OperationalStateBadge state={stop.operationalState} />
+          )}
           <Link
             to={`/stops/${stop.id}`}
             className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 transition-colors"

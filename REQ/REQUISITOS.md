@@ -63,7 +63,7 @@ O MetroIsJustABus gere uma rede urbana de autocarros (linhas, paragens, horário
 |---|---|---|---|---|---|---|
 | RF-012 | A web app deve permitir ao passageiro (com ou sem conta) consultar rede, linhas, paragens, horários e viagens. | Passageiro | M | AS-19 | "A passenger-facing web application;" (*Application and Architecture*) | **Implementado** (`3-feat-network-line-and-stop-consultation`, merged `main`) |
 | RF-013 | A consulta deve mostrar o estado atual (normal, atrasada, cancelada, desviada) das ocorrências afetadas. | Passageiro | M | AS-22 | "Information presented to passengers should consider known changes to normal operation." (*Technical Description*) | Em curso (`11-feat-disruption-management`) |
-| RF-014 | A consulta deve mostrar, quando apropriado, a ocupação/capacidade disponível de uma ocorrência diária. | Passageiro | S | AS-11 | "Capacity information should be available to operational staff and, where appropriate, to passengers." (*Technical Description*) | Pendente |
+| RF-014 | A consulta deve mostrar, quando apropriado, a ocupação/capacidade disponível de uma ocorrência diária. | Passageiro | S | AS-11 | "Capacity information should be available to operational staff and, where appropriate, to passengers." (*Technical Description*) | **Em curso** (`12-feat-trip-occupancy-and-capacity`, consulta pública coberta pelos cenários VIS-S1 e VIS-S6 do RF-037) |
 
 ### 1.4 Contas e autenticação
 
@@ -104,11 +104,11 @@ O MetroIsJustABus gere uma rede urbana de autocarros (linhas, paragens, horário
 
 | ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
 |---|---|---|---|---|---|---|
-| RF-033 | O staff define a capacidade total de cada viagem planeada; não existe entidade veículo. | Staff | M | AS-10 | "monitoring the occupancy of scheduled trips and their available capacity" (*Technical Description*) | Pendente |
-| RF-034 | A ocupação de uma ocorrência diária é o nº de validações aceites e só aumenta. | Sistema | M | AS-11 | "Passenger activity, including ticket validations, may affect the occupancy information associated with a trip." (*Technical Description*) | Pendente |
-| RF-035 | A ocupação é atualizada a partir de eventos de validação (consistência eventual). | Sistema | M | AS-11 | idem | Pendente |
-| RF-036 | Quando a ocupação atinge a capacidade, a viagem é sinalizada como cheia, sem bloquear validações. | Sistema | M | AS-11 | idem | Pendente |
-| RF-037 | A capacidade/ocupação deve estar disponível ao staff e, quando apropriado, ao passageiro. | Staff, Passageiro | M | AS-24 | "Capacity information should be available to operational staff and, where appropriate, to passengers." (*Technical Description*) | Pendente |
+| RF-033 | O staff define a capacidade total de cada viagem planeada; não existe entidade veículo. | Staff | M | AS-10 | "monitoring the occupancy of scheduled trips and their available capacity" (*Technical Description*) | **Em curso** (`12-feat-trip-occupancy-and-capacity`, validado localmente) |
+| RF-034 | A ocupação de uma ocorrência diária é o nº de validações aceites e só aumenta. | Sistema | M | AS-11 | "Passenger activity, including ticket validations, may affect the occupancy information associated with a trip." (*Technical Description*) | **Em curso** (`12-feat-trip-occupancy-and-capacity`, núcleo validado localmente) |
+| RF-035 | A ocupação é atualizada a partir de eventos de validação (consistência eventual). | Sistema | M | AS-11 | idem | **Em curso** (`12-feat-trip-occupancy-and-capacity`, fluxo real validado em Compose com o PR #15) |
+| RF-036 | Quando a ocupação atinge a capacidade, a viagem é sinalizada como cheia, sem bloquear validações. | Sistema | M | AS-11 | idem | **Em curso** (`12-feat-trip-occupancy-and-capacity`, sinalização no Core validada localmente) |
+| RF-037 | A capacidade/ocupação deve estar disponível ao staff e, quando apropriado, ao passageiro. | Staff, Passageiro | M | AS-24 | "Capacity information should be available to operational staff and, where appropriate, to passengers." (*Technical Description*) | **Em curso** (`12-feat-trip-occupancy-and-capacity`, consulta por data e perfil validada localmente) |
 
 ### 1.8 Subscrições e notificações
 

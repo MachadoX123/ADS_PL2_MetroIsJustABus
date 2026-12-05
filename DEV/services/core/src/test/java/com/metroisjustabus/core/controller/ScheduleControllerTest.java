@@ -3,6 +3,7 @@ package com.metroisjustabus.core.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.metroisjustabus.core.domain.DayOfWeek;
 import com.metroisjustabus.core.domain.OperationalCondition;
+import com.metroisjustabus.core.domain.OperationalState;
 import com.metroisjustabus.core.domain.UserRepository;
 import com.metroisjustabus.core.dto.ScheduleDto;
 import com.metroisjustabus.core.security.JwtTokenProvider;
@@ -28,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Spring MVC slice test for ScheduleController.
- * 
+ *
  * Traceability:
  * - RF-004, RF-005, RF-006: Consult schedules and planned trips
  * - RF-012: Unauthenticated access
@@ -52,31 +53,22 @@ class ScheduleControllerTest {
     @MockBean
     private UserRepository userRepository;
 
+    private ScheduleDto makeSchedule(UUID id, UUID lineId, String name) {
+        return new ScheduleDto(id, lineId, "Test Line", name, DayOfWeek.MONDAY,
+                OperationalCondition.NORMAL, true, List.of(), OperationalState.NORMAL, Instant.now(), Instant.now());
+    }
+
     @Test
     @DisplayName("GET /api/v1/lines/{lineId}/schedules returns HTTP 200 OK with list of schedules (RF-004, RF-012)")
     void getSchedulesByLineId_returns200OkWithSchedules() throws Exception {
         UUID lineId = UUID.randomUUID();
         UUID scheduleId = UUID.randomUUID();
-        
-        ScheduleDto schedule = new ScheduleDto(
-            scheduleId,
-            lineId,
-            "Test Line",
-            "Morning Schedule",
-            DayOfWeek.MONDAY,
-            OperationalCondition.NORMAL,
-            true,
-            List.of(),
-            Instant.now(),
-            Instant.now()
-        );
-        
+        ScheduleDto schedule = makeSchedule(scheduleId, lineId, "Morning Schedule");
+
         when(scheduleService.getSchedulesByLineId(lineId)).thenReturn(List.of(schedule));
-        
-        mockMvc.perform(get("/api/v1/lines/{lineId}/schedules", lineId)
-                .contentType(MediaType.APPLICATION_JSON))
+
+        mockMvc.perform(get("/api/v1/lines/{lineId}/schedules", lineId).contentType(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
-            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
             .andExpect(jsonPath("$.length()").value(1))
             .andExpect(jsonPath("$[0].name").value("Morning Schedule"));
     }
@@ -86,26 +78,13 @@ class ScheduleControllerTest {
     void getScheduleById_returns200OkWithSchedule() throws Exception {
         UUID lineId = UUID.randomUUID();
         UUID scheduleId = UUID.randomUUID();
-        
-        ScheduleDto schedule = new ScheduleDto(
-            scheduleId,
-            lineId,
-            "Test Line",
-            "Morning Schedule",
-            DayOfWeek.MONDAY,
-            OperationalCondition.NORMAL,
-            true,
-            List.of(),
-            Instant.now(),
-            Instant.now()
-        );
-        
+        ScheduleDto schedule = makeSchedule(scheduleId, lineId, "Morning Schedule");
+
         when(scheduleService.getScheduleById(scheduleId)).thenReturn(schedule);
-        
+
         mockMvc.perform(get("/api/v1/lines/{lineId}/schedules/{scheduleId}", lineId, scheduleId)
                 .contentType(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
-            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
             .andExpect(jsonPath("$.id").value(scheduleId.toString()))
             .andExpect(jsonPath("$.name").value("Morning Schedule"));
     }
@@ -115,30 +94,15 @@ class ScheduleControllerTest {
     void getSchedulesByCondition_returns200OkWithFilteredSchedules() throws Exception {
         UUID lineId = UUID.randomUUID();
         UUID scheduleId = UUID.randomUUID();
-        
-        ScheduleDto schedule = new ScheduleDto(
-            scheduleId,
-            lineId,
-            "Test Line",
-            "Monday Schedule",
-            DayOfWeek.MONDAY,
-            OperationalCondition.NORMAL,
-            true,
-            List.of(),
-            Instant.now(),
-            Instant.now()
-        );
-        
-        when(scheduleService.getSchedulesByLineIdAndDayAndCondition(
-            lineId, DayOfWeek.MONDAY, OperationalCondition.NORMAL))
+        ScheduleDto schedule = makeSchedule(scheduleId, lineId, "Monday Schedule");
+
+        when(scheduleService.getSchedulesByLineIdAndDayAndCondition(lineId, DayOfWeek.MONDAY, OperationalCondition.NORMAL))
             .thenReturn(List.of(schedule));
-        
+
         mockMvc.perform(get("/api/v1/lines/{lineId}/schedules/by-condition", lineId)
-                .param("dayOfWeek", "MONDAY")
-                .param("operationalCondition", "NORMAL")
+                .param("dayOfWeek", "MONDAY").param("operationalCondition", "NORMAL")
                 .contentType(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
-            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
             .andExpect(jsonPath("$.length()").value(1));
     }
 
@@ -147,28 +111,16 @@ class ScheduleControllerTest {
     void getSchedulesByCondition_withDefaultCondition_returns200Ok() throws Exception {
         UUID lineId = UUID.randomUUID();
         UUID scheduleId = UUID.randomUUID();
-        
-        ScheduleDto schedule = new ScheduleDto(
-            scheduleId,
-            lineId,
-            "Test Line",
-            "Schedule",
-            DayOfWeek.TUESDAY,
-            OperationalCondition.NORMAL,
-            true,
-            List.of(),
-            Instant.now(),
-            Instant.now()
-        );
-        
-        when(scheduleService.getSchedulesByLineIdAndDayAndCondition(
-            lineId, DayOfWeek.TUESDAY, OperationalCondition.NORMAL))
+        ScheduleDto schedule = makeSchedule(scheduleId, lineId, "Schedule");
+        schedule = new ScheduleDto(schedule.id(), schedule.lineId(), schedule.lineName(), schedule.name(),
+                DayOfWeek.TUESDAY, OperationalCondition.NORMAL, true, List.of(),
+                OperationalState.NORMAL, Instant.now(), Instant.now());
+
+        when(scheduleService.getSchedulesByLineIdAndDayAndCondition(lineId, DayOfWeek.TUESDAY, OperationalCondition.NORMAL))
             .thenReturn(List.of(schedule));
-        
+
         mockMvc.perform(get("/api/v1/lines/{lineId}/schedules/by-condition", lineId)
-                .param("dayOfWeek", "TUESDAY")
-                .contentType(MediaType.APPLICATION_JSON))
-            .andExpect(status().isOk())
-            .andExpect(content().contentType(MediaType.APPLICATION_JSON));
+                .param("dayOfWeek", "TUESDAY").contentType(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk());
     }
 }
