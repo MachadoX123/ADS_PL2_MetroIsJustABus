@@ -37,14 +37,15 @@ const queryClient = new QueryClient({
 
 export function App() {
   const token = useAuthStore((state) => state.token);
+  const user = useAuthStore((state) => state.user);
   const setAuth = useAuthStore((state) => state.setAuth);
   const logout = useAuthStore((state) => state.logout);
 
   useEffect(() => {
     if (token) {
       validateSession(token)
-        .then((user) => {
-          setAuth(token, user);
+        .then((validatedUser) => {
+          setAuth(token, validatedUser);
         })
         .catch(() => {
           logout();
@@ -52,6 +53,15 @@ export function App() {
         });
     }
   }, [token, setAuth, logout]);
+
+  // When the authenticated user changes (login as a different account), drop all
+  // cached queries so no cross-account data is ever displayed.
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) {
+      queryClient.invalidateQueries();
+    }
+  }, [userId]);
 
   return (
     <QueryClientProvider client={queryClient}>

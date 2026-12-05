@@ -9,7 +9,7 @@ import {
   updatePlannedTripCapacity,
   type UpdatePlannedTripCapacity,
 } from './networkApi';
-import type { Schedule, ScheduleSummary, DayOfWeek, OperationalCondition, TripOccupancyResponse } from '../../types/network';
+import type { LineSummary, PlannedTrip, Schedule, ScheduleSummary, DayOfWeek, OperationalCondition, TripOccupancyResponse } from '../../types/network';
 
 // Query keys
 export const schedulesQueryKeys = {
@@ -35,6 +35,24 @@ export function useSchedulesByLineIdWithDetails(lineId: string | undefined) {
     queryKey: schedulesQueryKeys.byLineIdWithDetails(lineId || ''),
     queryFn: () => getSchedulesByLineIdWithDetails(lineId || ''),
     enabled: !!lineId,
+  });
+}
+
+/**
+ * Planned trips of every line — used to resolve TRIP/OCCURRENCE subscription
+ * targets to display names anywhere on the page, not just for the line
+ * currently selected in a form.
+ */
+export function useAllPlannedTrips(lines: LineSummary[] | undefined) {
+  return useQuery<PlannedTrip[], NetworkApiError>({
+    queryKey: ['schedules', 'allLines', 'withDetails'],
+    queryFn: async () => {
+      const allSchedules = await Promise.all(
+        (lines ?? []).map((l) => getSchedulesByLineIdWithDetails(l.id))
+      );
+      return allSchedules.flat().flatMap((s) => s.plannedTrips);
+    },
+    enabled: !!lines && lines.length > 0,
   });
 }
 

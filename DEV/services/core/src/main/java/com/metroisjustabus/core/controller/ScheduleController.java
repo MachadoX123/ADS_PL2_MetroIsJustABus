@@ -3,8 +3,11 @@ package com.metroisjustabus.core.controller;
 import com.metroisjustabus.core.domain.DayOfWeek;
 import com.metroisjustabus.core.domain.OperationalCondition;
 import com.metroisjustabus.core.dto.ScheduleDto;
+import com.metroisjustabus.core.dto.UpdateScheduleRequestDto;
 import com.metroisjustabus.core.service.ScheduleService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -88,5 +91,27 @@ public class ScheduleController {
         List<ScheduleDto> schedules = scheduleService.getSchedulesByLineIdAndDayAndCondition(
                 lineId, dayOfWeek, operationalCondition);
         return ResponseEntity.ok(schedules);
+    }
+
+    /**
+     * Updates a schedule. Staff only. Emits a ScheduleChanged event so that
+     * subscribed passengers are notified (RF-043).
+     *
+     * @param lineId the line ID (for validation)
+     * @param scheduleId the schedule ID
+     * @param dto the fields to update
+     * @return 200 OK with the updated schedule, or 404 if not found
+     */
+    @PatchMapping("/{scheduleId}")
+    @PreAuthorize("hasRole('STAFF')")
+    public ResponseEntity<ScheduleDto> updateSchedule(
+            @PathVariable UUID lineId,
+            @PathVariable UUID scheduleId,
+            @Valid @RequestBody UpdateScheduleRequestDto dto) {
+        ScheduleDto updated = scheduleService.updateSchedule(scheduleId, dto);
+        if (!updated.lineId().equals(lineId)) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(updated);
     }
 }

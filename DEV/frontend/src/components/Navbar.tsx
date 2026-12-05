@@ -3,12 +3,15 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../features/auth/useAuthStore';
 import { logoutUser } from '../features/auth/authApi';
+import { useNotifications } from '../features/notifications/api/useNotificationsApi';
 import { Button } from './ui/button';
 
 export function Navbar() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { isAuthenticated, user, token, logout } = useAuthStore();
+  const { data: unreadNotifications } = useNotifications(true);
+  const unreadCount = unreadNotifications?.length ?? 0;
 
   const handleLogout = async () => {
     try {
@@ -48,8 +51,16 @@ export function Navbar() {
               </Link>
             )}
             {isAuthenticated && user?.role === 'passenger' && (
-              <Link to="/notifications" className="hover:text-gray-900" data-testid="nav-notifications-link">
+              <Link to="/notifications" className="hover:text-gray-900 relative" data-testid="nav-notifications-link">
                 Notifications
+                {unreadCount > 0 && (
+                  <span
+                    className="absolute -top-2 -right-3 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-full bg-red-600 text-white text-xs font-semibold"
+                    data-testid="nav-notifications-badge"
+                  >
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
               </Link>
             )}
             {isAuthenticated && (

@@ -42,6 +42,8 @@ class DisruptionServiceTest {
     private PlannedTripRepository plannedTripRepository;
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private com.metroisjustabus.core.event.DisruptionEventPublisher eventPublisher;
 
     @InjectMocks
     private DisruptionService disruptionService;
