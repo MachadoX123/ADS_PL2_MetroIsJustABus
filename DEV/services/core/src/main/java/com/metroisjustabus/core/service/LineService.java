@@ -55,7 +55,7 @@ public class LineService {
     }
 
     public List<LineDto> searchLinesByName(String name) {
-        return lineRepository.findByNameContainingIgnoreCase(name)
+        return lineRepository.findByNameContainingIgnoreCaseAndIsActiveTrue(name)
                 .stream()
                 .map(line -> LineDto.summaryFromEntity(line, disruptionService.computeLineState(line.getId(), Instant.now())))
                 .toList();

@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -151,7 +152,8 @@ class TripOccupancyIntegrationTest {
 
     @Test
     void migration_freshPostgres_appliesV16AndValidatesHistory() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("16");
+        assertThat(flyway.info().applied())
+                .anyMatch(migration -> MigrationVersion.fromVersion("16").equals(migration.getVersion()));
         flyway.validate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
     }
@@ -172,7 +174,7 @@ class TripOccupancyIntegrationTest {
 
         Flyway latest = Flyway.configure()
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
-                .defaultSchema(MIGRATED_SCHEMA).load();
+                .defaultSchema(MIGRATED_SCHEMA).target("16").load();
         assertThat(latest.migrate().migrationsExecuted).isEqualTo(1);
         assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("16");
         assertThat(legacy.queryForObject("SELECT capacity FROM planned_trips WHERE id = ?", Integer.class, tripId))

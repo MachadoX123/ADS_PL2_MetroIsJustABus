@@ -29,21 +29,21 @@ public class StopService {
     }
 
     public List<StopDto> getAllStops() {
-        return stopRepository.findAllByOrderByNameAsc()
+        return stopRepository.findAllByIsActiveTrueOrderByNameAsc()
                 .stream()
                 .map(stop -> StopDto.summaryFromEntity(stop, disruptionService.computeStopState(stop.getId(), Instant.now())))
                 .toList();
     }
 
     public List<StopDto> getAllStopsWithDetails() {
-        return stopRepository.findAll()
+        return stopRepository.findAllByIsActiveTrue()
                 .stream()
                 .map(stop -> StopDto.fromEntity(stop, disruptionService.computeStopState(stop.getId(), Instant.now())))
                 .toList();
     }
 
     public StopDto getStopById(UUID id) {
-        Stop stop = stopRepository.findById(id)
+        Stop stop = stopRepository.findByIdAndIsActiveTrue(id)
                 .orElseThrow(() -> new ResourceNotFoundException("STOP_NOT_FOUND", "Stop with id " + id + " not found"));
         return StopDto.fromEntity(stop, disruptionService.computeStopState(id, Instant.now()));
     }
@@ -56,16 +56,17 @@ public class StopService {
     }
 
     public List<StopDto> searchStopsByName(String name) {
-        return stopRepository.findByNameContainingIgnoreCase(name)
+        return stopRepository.findByNameContainingIgnoreCaseAndIsActiveTrue(name)
                 .stream()
                 .map(stop -> StopDto.summaryFromEntity(stop, disruptionService.computeStopState(stop.getId(), Instant.now())))
                 .toList();
     }
 
     public List<UUID> getLineIdsByStopId(UUID stopId) {
-        Stop stop = stopRepository.findById(stopId)
+        Stop stop = stopRepository.findByIdAndIsActiveTrue(stopId)
                 .orElseThrow(() -> new ResourceNotFoundException("STOP_NOT_FOUND", "Stop with id " + stopId + " not found"));
         return stop.getLineStops().stream()
+                .filter(lineStop -> lineStop.getLine().isActive())
                 .map(ls -> ls.getLine().getId())
                 .toList();
     }

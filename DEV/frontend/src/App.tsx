@@ -9,6 +9,7 @@ import { TicketCheckout } from './pages/TicketCheckout';
 import { MyTickets } from './pages/MyTickets';
 import { Dashboard } from './pages/Dashboard';
 import { StaffDashboard } from './pages/StaffDashboard';
+import { StaffNetworkPage } from './features/staff/network/StaffNetworkPage';
 import { NotFound } from './pages/NotFound';
 import { RequirePassenger } from './features/ticketing/components/RequirePassenger';
 import { RequireStaff } from './features/auth/components/RequireStaff';
@@ -73,6 +74,7 @@ export function App() {
                 }
               />
               <Route path="/staff" element={<RequireStaff><StaffDashboard /></RequireStaff>} />
+              <Route path="/staff/network" element={<RequireStaff><StaffNetworkPage /></RequireStaff>} />
               <Route path="/staff/disruptions" element={<RequireStaff><DisruptionsList /></RequireStaff>} />
               <Route path="/staff/disruptions/new" element={<RequireStaff><DisruptionForm /></RequireStaff>} />
               <Route path="/staff/disruptions/:id" element={<RequireStaff><DisruptionDetail /></RequireStaff>} />

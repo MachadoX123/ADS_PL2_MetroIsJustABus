@@ -101,8 +101,8 @@ class ScheduleServiceTest {
         UUID lineId = UUID.randomUUID();
         Schedule s = makeSchedule(UUID.randomUUID(), lineId);
 
-        when(scheduleRepository.findByLineIdAndDayOfWeekAndOperationalCondition(
-                lineId, DayOfWeek.MONDAY, OperationalCondition.NORMAL)).thenReturn(List.of(s));
+        when(scheduleRepository.findActiveByLineAndCondition(
+                lineId, DayOfWeek.MONDAY.name(), OperationalCondition.NORMAL.name())).thenReturn(List.of(s));
         when(disruptionService.computeLineState(any(), any(Instant.class))).thenReturn(OperationalState.NORMAL);
 
         List<ScheduleDto> result = scheduleService.getSchedulesByLineIdAndDayAndCondition(

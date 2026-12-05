@@ -71,8 +71,7 @@ public class ScheduleService {
     public List<ScheduleDto> getSchedulesByLineIdAndDayAndCondition(
             UUID lineId, DayOfWeek dayOfWeek, OperationalCondition operationalCondition) {
         OperationalState lineState = disruptionService.computeLineState(lineId, Instant.now());
-        return scheduleRepository.findByLineIdAndDayOfWeekAndOperationalCondition(
-                lineId, dayOfWeek, operationalCondition)
+        return scheduleRepository.findActiveByLineAndCondition(lineId, dayOfWeek.name(), operationalCondition.name())
                 .stream()
                 .map(s -> ScheduleDto.fromEntity(s, lineState))
                 .toList();

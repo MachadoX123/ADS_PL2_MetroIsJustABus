@@ -9,7 +9,7 @@ import { test, expect } from '@playwright/test';
  * - Seeded staff user (staff@metroisjustabus.pt) logs in, lands on /staff, and sees the operational workspace.
  */
 test.describe('staff-rbac (RF-017, TASK-RBAC-05)', () => {
-  test('visitStaffRoute_unauthenticatedVisitor_displaysNotFoundWithoutRedirect', async ({ page }) => {
+  test('visitStaffRoute_unauthenticatedVisitor_displaysNotFoundWithoutRedirect', async ({ page, request }) => {
     await page.goto('/staff');
 
     await expect(page).toHaveURL(/\/staff$/);
@@ -19,6 +19,9 @@ test.describe('staff-rbac (RF-017, TASK-RBAC-05)', () => {
     await page.goto('/staff/disruptions');
     await expect(page).toHaveURL(/\/staff\/disruptions$/);
     await expect(page.getByTestId('not-found-page')).toBeVisible();
+    await page.goto('/staff/network');
+    await expect(page.getByTestId('not-found-page')).toBeVisible();
+    expect((await request.get('/api/v1/staff/lines')).status()).toBe(401);
   });
 
   test('visitStaffRoute_authenticatedPassenger_displaysNotFoundAndApiReturns403', async ({ page, request }) => {
@@ -29,27 +32,37 @@ test.describe('staff-rbac (RF-017, TASK-RBAC-05)', () => {
     await page.getByLabel(/Full name/i).fill('Passenger RBAC');
     await page.getByLabel(/Email address/i).fill(email);
     await page.getByLabel(/^Password/i).fill(password);
-    await page.getByTestId('register-submit-button').click();
+    const [registeredSession] = await Promise.all([
+      page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/auth/me'),
+      page.getByTestId('register-submit-button').click(),
+    ]);
+    expect(registeredSession.status()).toBe(200);
+    await registeredSession.finished();
     await expect(page).toHaveURL(/\/lines$/, { timeout: 10000 });
 
     // Navbar must NOT expose Staff Area to passenger
     await expect(page.getByTestId('nav-staff-link')).not.toBeVisible();
 
-    // Navigating to /staff or /staff/disruptions shows generic 404 Not Found
-    await page.goto('/staff');
-    await expect(page.getByTestId('not-found-page')).toBeVisible();
-    await page.goto('/staff/disruptions');
-    await expect(page.getByTestId('not-found-page')).toBeVisible();
+    for (const route of ['/staff', '/staff/disruptions', '/staff/network']) {
+      const [session] = await Promise.all([
+        page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/auth/me'),
+        page.goto(route),
+      ]);
+      expect(session.status()).toBe(200);
+      await session.finished();
+      await expect(page.getByTestId('not-found-page')).toBeVisible();
+    }
 
     // Backend API enforces 403 FORBIDDEN for passenger token
     const token = await page.evaluate(() => {
       const raw = localStorage.getItem('auth-storage');
       return raw ? JSON.parse(raw)?.state?.token : null;
     });
-    const apiRes = await request.get('/api/v1/staff/overview', {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    expect(apiRes.status()).toBe(403);
+    expect(token).toBeTruthy();
+    const headers = { Authorization: `Bearer ${token}` };
+    for (const path of ['/api/v1/staff/overview', '/api/v1/staff/lines']) {
+      expect((await request.get(path, { headers })).status()).toBe(403);
+    }
   });
 
   test('login_seededStaffCredentials_navigatesToRoleAwareStaffDashboard', async ({ page }) => {

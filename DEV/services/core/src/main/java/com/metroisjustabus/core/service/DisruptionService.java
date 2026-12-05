@@ -202,7 +202,9 @@ public class DisruptionService {
         Optional<Stop> stopOpt = stopRepository.findById(stopId);
         if (stopOpt.isPresent()) {
             for (LineStop ls : stopOpt.get().getLineStops()) {
-                all.addAll(disruptionRepository.findActiveByLineId(ls.getLine().getId()));
+                if (ls.getLine().isActive()) {
+                    all.addAll(disruptionRepository.findActiveByLineId(ls.getLine().getId()));
+                }
             }
         }
         // PERIOD-scope applies globally
