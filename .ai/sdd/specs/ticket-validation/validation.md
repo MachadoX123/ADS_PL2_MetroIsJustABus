@@ -3,7 +3,7 @@
 **Branch** `14-feat-ticket-validation`  
 **Issue** #14  
 **Phase** PL7 — Parts 4 and 5: System verification and evidence\
-**Status** The TVL-01 RED-to-GREEN result, targeted Ticketing tests and Windows Compose pass are recorded below. Full Ticketing Maven verification, static analysis, frontend regression checks and the simulator suite passed on the earlier baseline. The user reported green GitHub checks before the validity follow-up. The validity follow-up passed local Ticketing Maven verification and static analysis; the browser regression, updated PR checks and Core Maven verification remain pending.\
+**Status** The TVL-01 RED-to-GREEN result, targeted Ticketing tests and Windows Compose pass are recorded below. Full Ticketing Maven verification, static analysis, frontend regression checks and the simulator suite passed on the earlier baseline. The user reported green GitHub checks before the validity follow-up. The validity follow-up passed local Ticketing verification. The PR #15 integration rereun passed Ticketing Maven verification and live Compose. The browser regression, updated PR checks and Core Maven verification remain pending.\
 **Sources** [Requirements](requirements.md), [design](design.md), [tasks](tasks.md) and [PL6 review](review.md)
 
 ## Scope and traceability
@@ -167,7 +167,11 @@ The earlier results above are historical baseline evidence. The subsequent incre
 
 - **Baseline** `main` at `4532011` and the existing PR head `ede9c2b`. The Core endpoint, staff authorization and occupancy publisher and consumer are present in `main`. The V4 migration and outbox writer matched both branches byte for byte.
 - **Conflict resolution** The catalogue migration tests now assert the seeded and preserved data after the complete Flyway run, removing the fixed total that differed between V4 and V5. The V3-to-latest case checks that both the outbox and validation history tables are present and initially empty while the issued data is preserved.
-- **Verification** Frontend lint and build passed, along with 92 Vitest tests and all six validator CLI tests. Playwright discovered the five ticket-purchase cases. The new Maven and live Compose runs are pending on a Docker-enabled checkout.
+- **Verification** Frontend lint and build passed, along with 92 Vitest tests and all six validator CLI tests. Playwright discovered the five ticket-purchase cases. The updated branch passed Maven and the live Compose scenarios on Windows Docker Desktop.
+
+- **Static analysis after fast-forward** Checkstyle reported zero violations at `649e7b5`. PMD 7.17.0 reported one violation and stopped the run before `verify`. The new `ValidationOutboxPublisher` contained the same ternary over `ResultSet.next()` previously associated with PMD issue #7063. The condition now uses an explicit branch. A Java 21 check with a test double verified the row mapping for an empty result, a pending row and a null correlation ID. The reported rerun completed with `BUILD SUCCESS` at 16:40:18 UTC. Maven ran 215 tests with zero failures, errors or skips, including four catalogue migration tests and four outbox integration tests.
+
+- **Live Compose rerun (2026-12-05)** `py -3 tests/integration/tvl10_validation_occupancy.py` returned `TVL-10 PASS` on the merged Core and Ticketing baseline with the publisher correction applied. Eight services became healthy. An accepted ticket was exhausted and raised occupancy from zero to one. Same-key replay, duplicate use and republishing preserved that count. A second ticket was accepted on a full trip during the broker outage and raised occupancy from one to two exactly once after recovery. Compose removed the temporary stack. This was the functional run. The November load sample remains recorded above.
 
 ## AI assistance and human decisions
 
@@ -177,5 +181,5 @@ The earlier results above are historical baseline evidence. The subsequent incre
 
 ## Limitations and reflection
 
-- **Remaining work** Verify the Core Maven suite on the integration baseline and record the actual PR checks. The full post-midnight repeat scenario, the missing outline assertions and outbox absence under Core failure remain pending, as does the live Core outage check. The validity defaults implemented in the follow-up still need team approval; its backend regression suite and static analysis passed, while the browser regression and new PR checks are pending. The calendar decision in the PL6 review remains open. Re-run TVL-10 against the merged PR #13 baseline and confirm the resulting CI and shared deployment.
+- **Remaining work** Verify the Core Maven suite on the integration baseline and record the actual PR checks. The full post-midnight repeat scenario, the missing outline assertions and outbox absence under Core failure remain pending, as does the live Core outage check. The validity defaults implemented in the follow-up still need team approval; its backend regression suite and static analysis passed, while the browser regression and new PR checks are pending. The calendar decision in the PL6 review remains open. Confirm CI and the shared deployment after publishing the integrated branch.
 - **Reflection** The controlled Core fixture made the HTTP acceptance and PostgreSQL transition easy to diagnose. The isolated stack added evidence that an event staged by a real validation reached the occupancy consumer, survived a broker outage and was counted once after republication. The user ran the trial on Docker Desktop and supplied the console output. The isolated project made deliberate broker downtime and volume cleanup repeatable.
