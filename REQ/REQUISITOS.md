@@ -51,19 +51,19 @@ O MetroIsJustABus gere uma rede urbana de autocarros (linhas, paragens, horário
 
 | ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
 |---|---|---|---|---|---|---|
-| RF-007 | O staff deve poder registar disrupções dos tipos atraso, cancelamento, desvio e outras. | Staff | M | AS-04 | "scheduled trips may be delayed, cancelled, diverted, or otherwise disrupted" (*Technical Description*) | Em curso (`11-feat-disruption-management`) |
-| RF-008 | Uma disrupção deve poder afetar uma linha completa, paragens individuais, viagens particulares ou períodos de operação. | Staff | M | AS-04 | "Disruptions may affect a complete line, individual stops, particular trips, or periods of operation." (*Technical Description*) | Em curso (`11-feat-disruption-management`) |
-| RF-009 | O staff deve poder atualizar e resolver/terminar disrupções. | Staff | M | AS-22 | "registering and managing disruptions" (*Technical Description*) | Em curso (`11-feat-disruption-management`) |
-| RF-010 | Os atrasos e disrupções são introduzidos manualmente pelo staff; o sistema não depende de GPS nem de posição em tempo real. | Sistema | M | AS-04 | "Information about disruptions should be reflected in the information provided to passengers." (*Technical Description*) | Em curso (`11-feat-disruption-management`) |
-| RF-011 | As disrupções ativas devem refletir-se na informação de linhas, paragens, horários e viagens mostrada ao passageiro. | Passageiro | M | AS-22 | "Information presented to passengers should consider known changes to normal operation." (*Technical Description*) | Em curso (`11-feat-disruption-management`) |
+| RF-007 | O staff deve poder registar disrupções dos tipos atraso, cancelamento, desvio e outras. | Staff | M | AS-04 | "scheduled trips may be delayed, cancelled, diverted, or otherwise disrupted" (*Technical Description*) | **Implementado** (`11-feat-disruption-management`, merged `main`, PR #17) |
+| RF-008 | Uma disrupção deve poder afetar uma linha completa, paragens individuais, viagens particulares ou períodos de operação. | Staff | M | AS-04 | "Disruptions may affect a complete line, individual stops, particular trips, or periods of operation." (*Technical Description*) | **Implementado** (`11-feat-disruption-management`, merged `main`, PR #17) |
+| RF-009 | O staff deve poder atualizar e resolver/terminar disrupções. | Staff | M | AS-22 | "registering and managing disruptions" (*Technical Description*) | **Implementado** (`11-feat-disruption-management`, merged `main`, PR #17) |
+| RF-010 | Os atrasos e disrupções são introduzidos manualmente pelo staff; o sistema não depende de GPS nem de posição em tempo real. | Sistema | M | AS-04 | "Information about disruptions should be reflected in the information provided to passengers." (*Technical Description*) | **Implementado** (`11-feat-disruption-management`, merged `main`, PR #17) |
+| RF-011 | As disrupções ativas devem refletir-se na informação de linhas, paragens, horários e viagens mostrada ao passageiro. | Passageiro | M | AS-22 | "Information presented to passengers should consider known changes to normal operation." (*Technical Description*) | **Implementado** (`11-feat-disruption-management`, merged `main`, PR #17) |
 
 ### 1.3 Consulta pelo passageiro
 
 | ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
 |---|---|---|---|---|---|---|
 | RF-012 | A web app deve permitir ao passageiro (com ou sem conta) consultar rede, linhas, paragens, horários e viagens. | Passageiro | M | AS-19 | "A passenger-facing web application;" (*Application and Architecture*) | **Implementado** (`3-feat-network-line-and-stop-consultation`, merged `main`) |
-| RF-013 | A consulta deve mostrar o estado atual (normal, atrasada, cancelada, desviada) das ocorrências afetadas. | Passageiro | M | AS-22 | "Information presented to passengers should consider known changes to normal operation." (*Technical Description*) | Em curso (`11-feat-disruption-management`) |
-| RF-014 | A consulta deve mostrar, quando apropriado, a ocupação/capacidade disponível de uma ocorrência diária. | Passageiro | S | AS-11 | "Capacity information should be available to operational staff and, where appropriate, to passengers." (*Technical Description*) | **Em curso** (`12-feat-trip-occupancy-and-capacity`, consulta pública coberta pelos cenários VIS-S1 e VIS-S6 do RF-037) |
+| RF-013 | A consulta deve mostrar o estado atual (normal, atrasada, cancelada, desviada) das ocorrências afetadas. | Passageiro | M | AS-22 | "Information presented to passengers should consider known changes to normal operation." (*Technical Description*) | **Implementado** (`11-feat-disruption-management`, merged `main`, PR #17) |
+| RF-014 | A consulta deve mostrar, quando apropriado, a ocupação/capacidade disponível de uma ocorrência diária. | Passageiro | S | AS-11 | "Capacity information should be available to operational staff and, where appropriate, to passengers." (*Technical Description*) | **Implementado** (`12-feat-trip-occupancy-and-capacity`, merged `main`, PR #13) |
 
 ### 1.4 Contas e autenticação
 
@@ -71,7 +71,7 @@ O MetroIsJustABus gere uma rede urbana de autocarros (linhas, paragens, horário
 |---|---|---|---|---|---|---|
 | RF-015 | O passageiro deve poder criar uma conta. | Passageiro | M | AS-19 | "Passengers may create accounts and subscribe to information relevant to them." (*Technical Description*) | **Implementado** (`1-feat-account-creation`, merged `main`) |
 | RF-016 | O sistema deve autenticar utilizadores (passageiros e staff). | Sistema | M | AS-02 | idem | **Implementado** (`1-feat-account-creation` & `5-feat-login-logout`, merged `main`) |
-| RF-017 | O acesso deve ser controlado por papéis (RBAC): passageiro vs. staff; as funcionalidades de staff ficam numa secção protegida da mesma web app, sem app de backoffice separada. | Sistema | M | AS-02 | "Operational staff require mechanisms for maintaining network and schedule information" (*Technical Description*) | **Parcial** (`1-feat-account-creation` & `5-feat-login-logout`, merged `main` — RBAC/JWT ativo; secção de staff sem funcionalidades ainda) |
+| RF-017 | O acesso deve ser controlado por papéis (RBAC): passageiro vs. staff; as funcionalidades de staff ficam numa secção protegida da mesma web app, sem app de backoffice separada. | Sistema | M | AS-02 | "Operational staff require mechanisms for maintaining network and schedule information" (*Technical Description*) | **Implementado** (`16-feat-staff-login-and-register`, merged `main`, PR #18, secção staff e RBAC) |
 | RF-057 | O utilizador (passageiro e staff) deve poder iniciar sessão (login) na aplicação web introduzindo as suas credenciais (email e palavra-passe). | Passageiro, Staff | M | AS-19, AS-31 | Decisão de equipa (gestão do ciclo de vida da sessão e persistência de acesso) [AS-31] | **Implementado** (`5-feat-login-logout`, merged `main`) |
 | RF-058 | O utilizador autenticado deve poder terminar a sua sessão (logout) na aplicação web em qualquer momento, revogando o acesso ativo e limpando o estado de sessão. | Passageiro, Staff | M | AS-19, AS-31 | Decisão de equipa (gestão do ciclo de vida da sessão e segurança) [AS-31] | **Implementado** (`5-feat-login-logout`, merged `main`) |
 
@@ -80,7 +80,7 @@ O MetroIsJustABus gere uma rede urbana de autocarros (linhas, paragens, horário
 | ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
 |---|---|---|---|---|---|---|
 | RF-018 | O sistema deve suportar quatro tipos de bilhete: viagem única, 10 viagens, passe diário (24 h) e passe mensal. | Sistema | M | AS-06 | "Ticket types may differ in their price, period of validity, conditions of use, or number of permitted journeys." (*Technical Description*) | **Implementado** (`4-feat-ticket-purchase`, merged `main`) |
-| RF-019 | O catálogo de tipos de bilhete e respetivos preços (fixos por tipo) deve ser gerido pelo staff. | Staff | M | AS-06 | "managing ticket-related information" (*Technical Description*) | Pendente |
+| RF-019 | O catálogo de tipos de bilhete e respetivos preços (fixos por tipo) deve ser gerido pelo staff. | Staff | M | AS-06 | "managing ticket-related information" (*Technical Description*) | **Em curso** (`20-feat-staff-operations`, gestão de catálogo especificada no RF-050) |
 | RF-020 | O passageiro autenticado deve poder adquirir bilhetes. | Passageiro | M | AS-23 | "Passengers should be able to acquire tickets and consult the tickets associated with their account." (*Technical Description*) | **Implementado** (`4-feat-ticket-purchase`, merged `main`) |
 | RF-021 | O pagamento é simulado por um gateway fictício com falhas configuráveis (para testes de falha). | Sistema | M | AS-05 | "handle communication failures without causing unintended effects, such as issuing the same ticket" (*Technical Description*) | **Implementado** (`4-feat-ticket-purchase`, merged `main`) |
 | RF-022 | Uma compra repetida por falha/reenvio de comunicação não pode emitir o mesmo bilhete mais do que uma vez. | Sistema | M | AS-18 | "such as issuing the same ticket, recording the same validation, or sending the same notification multiple times" (*Technical Description*) | **Implementado** (`4-feat-ticket-purchase`, merged `main`) |
@@ -104,11 +104,11 @@ O MetroIsJustABus gere uma rede urbana de autocarros (linhas, paragens, horário
 
 | ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
 |---|---|---|---|---|---|---|
-| RF-033 | O staff define a capacidade total de cada viagem planeada; não existe entidade veículo. | Staff | M | AS-10 | "monitoring the occupancy of scheduled trips and their available capacity" (*Technical Description*) | **Em curso** (`12-feat-trip-occupancy-and-capacity`, validado localmente) |
-| RF-034 | A ocupação de uma ocorrência diária é o nº de validações aceites e só aumenta. | Sistema | M | AS-11 | "Passenger activity, including ticket validations, may affect the occupancy information associated with a trip." (*Technical Description*) | **Em curso** (`12-feat-trip-occupancy-and-capacity`, núcleo validado localmente) |
-| RF-035 | A ocupação é atualizada a partir de eventos de validação (consistência eventual). | Sistema | M | AS-11 | idem | **Em curso** (`12-feat-trip-occupancy-and-capacity`, fluxo real validado em Compose com o PR #15) |
-| RF-036 | Quando a ocupação atinge a capacidade, a viagem é sinalizada como cheia, sem bloquear validações. | Sistema | M | AS-11 | idem | **Em curso** (`12-feat-trip-occupancy-and-capacity`, sinalização no Core validada localmente) |
-| RF-037 | A capacidade/ocupação deve estar disponível ao staff e, quando apropriado, ao passageiro. | Staff, Passageiro | M | AS-24 | "Capacity information should be available to operational staff and, where appropriate, to passengers." (*Technical Description*) | **Em curso** (`12-feat-trip-occupancy-and-capacity`, consulta por data e perfil validada localmente) |
+| RF-033 | O staff define a capacidade total de cada viagem planeada; não existe entidade veículo. | Staff | M | AS-10 | "monitoring the occupancy of scheduled trips and their available capacity" (*Technical Description*) | **Implementado** (`12-feat-trip-occupancy-and-capacity`, merged `main`, PR #13) |
+| RF-034 | A ocupação de uma ocorrência diária é o nº de validações aceites e só aumenta. | Sistema | M | AS-11 | "Passenger activity, including ticket validations, may affect the occupancy information associated with a trip." (*Technical Description*) | **Implementado** (`12-feat-trip-occupancy-and-capacity`, merged `main`, PR #13) |
+| RF-035 | A ocupação é atualizada a partir de eventos de validação (consistência eventual). | Sistema | M | AS-11 | idem | **Parcial** (consumidor integrado no PR #13, fluxo ponta a ponta validado em Compose com o produtor do PR #15, que continua por integrar) |
+| RF-036 | Quando a ocupação atinge a capacidade, a viagem é sinalizada como cheia, sem bloquear validações. | Sistema | M | AS-11 | idem | **Implementado** (`12-feat-trip-occupancy-and-capacity`, merged `main`, PR #13) |
+| RF-037 | A capacidade/ocupação deve estar disponível ao staff e, quando apropriado, ao passageiro. | Staff, Passageiro | M | AS-24 | "Capacity information should be available to operational staff and, where appropriate, to passengers." (*Technical Description*) | **Implementado** (`12-feat-trip-occupancy-and-capacity`, merged `main`, PR #13) |
 
 ### 1.8 Subscrições e notificações
 
@@ -129,12 +129,12 @@ O MetroIsJustABus gere uma rede urbana de autocarros (linhas, paragens, horário
 
 | ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
 |---|---|---|---|---|---|---|
-| RF-048 | O staff gere linhas, paragens e a sequência de paragens de cada linha. | Staff | M | AS-02 | "maintaining network and schedule information" (*Technical Description*) | Pendente |
-| RF-049 | O staff gere horários, viagens planeadas e respetivas capacidades. | Staff | M | AS-03 | idem | Pendente |
-| RF-050 | O staff gere o catálogo de bilhetes. | Staff | M | AS-06 | "managing ticket-related information" (*Technical Description*) | Pendente |
-| RF-051 | O staff regista e gere disrupções (ver 1.2). | Staff | M | AS-04 | "registering and managing disruptions" (*Technical Description*) | Em curso (`11-feat-disruption-management`) |
-| RF-052 | O staff consulta informação de utilização de bilhetes e atividade de validação (filtrável por período, linha, viagem, tipo). | Staff | M | AS-27 | "Operational staff should be able to obtain information about ticket usage and validation activity." (*Technical Description*) | Pendente |
-| RF-053 | As alterações do staff propagam-se à informação já usada pelos passageiros e podem gerar notificações. | Sistema | M | AS-13 | "Changes made by operational staff may affect information already being used by passengers" (*Technical Description*) | Pendente |
+| RF-048 | O staff gere linhas, paragens e a sequência de paragens de cada linha. | Staff | M | AS-02 | "maintaining network and schedule information" (*Technical Description*) | **Em curso** (`20-feat-staff-operations`, proposta OpenSpec em revisão) |
+| RF-049 | O staff gere horários, viagens planeadas e respetivas capacidades. | Staff | M | AS-03 | idem | **Em curso** (`20-feat-staff-operations`, capacidade integrada no PR #13, gestão de horários e viagens em especificação) |
+| RF-050 | O staff gere o catálogo de bilhetes. | Staff | M | AS-06 | "managing ticket-related information" (*Technical Description*) | **Em curso** (`20-feat-staff-operations`, proposta OpenSpec em revisão) |
+| RF-051 | O staff regista e gere disrupções (ver 1.2). | Staff | M | AS-04 | "registering and managing disruptions" (*Technical Description*) | **Implementado** (`11-feat-disruption-management`, merged `main`, PR #17) |
+| RF-052 | O staff consulta informação de utilização de bilhetes e atividade de validação (filtrável por período, linha, viagem, tipo). | Staff | M | AS-27 | "Operational staff should be able to obtain information about ticket usage and validation activity." (*Technical Description*) | **Em curso** (`20-feat-staff-operations`, relatório depende dos registos de validação do PR #15) |
+| RF-053 | As alterações do staff propagam-se à informação já usada pelos passageiros e podem gerar notificações. | Sistema | M | AS-13 | "Changes made by operational staff may affect information already being used by passengers" (*Technical Description*) | **Em curso** (`20-feat-staff-operations`, entrega de notificações depende da issue #19) |
 
 ### 1.10 Histórico
 
