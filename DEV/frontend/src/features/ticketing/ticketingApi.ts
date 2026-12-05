@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { ApiErrorResponseSchema } from '../../types/auth';
 import {
-  TicketCatalogueSchema, PurchaseResponseSchema, MyTicketsSchema,
-  type TicketType, type PurchaseResult, type TicketSummary,
+  TicketCatalogueSchema, PurchaseResponseSchema, MyTicketsSchema, StaffTicketTypeSchema,
+  type TicketType, type PurchaseResult, type TicketSummary, type StaffTicketType, type StaffTicketTypeFields,
 } from './ticketingSchemas';
 
 const ROOT = '/api/v1/ticketing';
+const STAFF_CATALOGUE = `${ROOT}/staff/ticket-types`;
 
 export class TicketingApiError extends Error {
   constructor(public readonly code: string, message: string, public readonly status: number) {
@@ -20,7 +21,10 @@ async function request<T>(url: string, schema: z.ZodType<T>, init?: RequestInit)
     response = await fetch(url, { cache: 'no-store', ...init });
   } catch {
     // Especially on POST, a network failure does not prove that the payment failed.
-    throw new TicketingApiError('NETWORK_ERROR', 'Could not confirm the server response. The purchase may still be processing.', 0);
+    const message = init?.method === 'POST'
+      ? 'Could not confirm the server response. The purchase may still be processing.'
+      : 'Could not reach Ticketing. Please try again.';
+    throw new TicketingApiError('NETWORK_ERROR', message, 0);
   }
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
@@ -40,6 +44,27 @@ async function request<T>(url: string, schema: z.ZodType<T>, init?: RequestInit)
 export async function getTicketCatalogue(): Promise<TicketType[]> {
   const { data } = await request(`${ROOT}/ticket-types`, TicketCatalogueSchema, {
     headers: { Accept: 'application/json' },
+  });
+  return data;
+}
+
+export async function getStaffTicketCatalogue(token: string, signal?: AbortSignal): Promise<StaffTicketType[]> {
+  const { data } = await request(STAFF_CATALOGUE, z.array(StaffTicketTypeSchema), {
+    headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+    signal,
+  });
+  return data;
+}
+
+export async function updateStaffTicketType(
+  token: string, id: string, changes: Partial<StaffTicketTypeFields>,
+): Promise<StaffTicketType> {
+  const { data } = await request(`${STAFF_CATALOGUE}/${id}`, StaffTicketTypeSchema, {
+    method: 'PATCH',
+    headers: {
+      Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(changes),
   });
   return data;
 }

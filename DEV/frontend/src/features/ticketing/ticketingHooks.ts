@@ -5,8 +5,10 @@ import {
   TicketingApiError, type PurchaseVariables,
 } from './ticketingApi';
 
+export const ticketCatalogueKey = ['ticketing', 'catalogue'] as const;
+
 export function useTicketCatalogue() {
-  return useQuery({ queryKey: ['ticketing', 'catalogue'], queryFn: getTicketCatalogue });
+  return useQuery({ queryKey: ticketCatalogueKey, queryFn: getTicketCatalogue, refetchOnWindowFocus: true });
 }
 
 export function useMyTickets() {

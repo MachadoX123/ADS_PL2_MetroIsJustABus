@@ -14,7 +14,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Read-only-from-purchase catalogue record; staff catalogue management is outside this feature. */
+/** Ticket category and the current fare used to claim new purchases. */
 @Entity
 @Table(name = "ticket_types")
 public class TicketType {
@@ -90,4 +90,16 @@ public class TicketType {
     public boolean isAvailable() { return available; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+
+    void editCatalogueFields(String displayName, BigDecimal price, Boolean availableForPurchase) {
+        if (displayName != null) {
+            name = displayName;
+        }
+        if (price != null) {
+            priceAmount = price;
+        }
+        if (availableForPurchase != null) {
+            available = availableForPurchase;
+        }
+    }
 }

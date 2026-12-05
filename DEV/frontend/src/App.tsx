@@ -28,6 +28,8 @@ const StaffNetworkPage = lazy(() => import('./features/staff/network/StaffNetwor
   .then(({ StaffNetworkPage }) => ({ default: StaffNetworkPage })));
 const StaffTimetablePage = lazy(() => import('./features/staff/timetable/StaffTimetablePage')
   .then(({ StaffTimetablePage }) => ({ default: StaffTimetablePage })));
+const StaffTicketCataloguePage = lazy(() => import('./features/staff/catalogue/StaffTicketCataloguePage')
+  .then(({ StaffTicketCataloguePage }) => ({ default: StaffTicketCataloguePage })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -89,6 +91,13 @@ export function App() {
                 <RequireStaff>
                   <Suspense fallback={<p role="status" className="p-4 text-sm text-gray-600">Loading schedules…</p>}>
                     <StaffTimetablePage />
+                  </Suspense>
+                </RequireStaff>
+              } />
+              <Route path="/staff/ticket-catalogue" element={
+                <RequireStaff>
+                  <Suspense fallback={<p role="status" className="p-4 text-sm text-gray-600">Loading ticket catalogue…</p>}>
+                    <StaffTicketCataloguePage />
                   </Suspense>
                 </RequireStaff>
               } />

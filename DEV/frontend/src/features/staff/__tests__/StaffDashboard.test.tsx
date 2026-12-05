@@ -57,6 +57,6 @@ describe('StaffDashboard (RF-017, TASK-RBAC-05)', () => {
     expect(disruptionsCard.closest('a')).toHaveAttribute('href', '/staff/disruptions');
     expect(screen.getByRole('link', { name: /Network & Schedules/ })).toHaveAttribute('href', '/staff/network');
     expect(screen.getByRole('link', { name: /Trip Capacity & Occupancy/ })).toHaveAttribute('href', '/lines');
-    expect(screen.getByTestId('staff-section-ticket-catalogue')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Ticket Catalogue/ })).toHaveAttribute('href', '/staff/ticket-catalogue');
   });
 });

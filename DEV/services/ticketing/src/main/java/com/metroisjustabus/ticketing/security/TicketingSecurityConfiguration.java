@@ -52,6 +52,8 @@ public class TicketingSecurityConfiguration {
                 .requestMatchers("/error").permitAll()
                 .requestMatchers("/api/v1/ticketing/purchases", "/api/v1/ticketing/purchases/**",
                         "/api/v1/ticketing/tickets", "/api/v1/ticketing/tickets/**").hasRole("PASSENGER")
+                .requestMatchers("/api/v1/ticketing/staff/ticket-types",
+                        "/api/v1/ticketing/staff/ticket-types/*").hasRole("STAFF")
                 .requestMatchers("/api/v1/ticketing/ticket-types", "/api/v1/ticketing/ticket-types/**")
                     .hasRole("STAFF")
                 .anyRequest().denyAll())

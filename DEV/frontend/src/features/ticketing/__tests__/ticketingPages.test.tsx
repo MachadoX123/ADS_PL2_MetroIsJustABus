@@ -152,6 +152,39 @@ describe('TASK-TKP-14 catalogue / checkout / My Tickets UI', () => {
       .toBe(vi.mocked(api.purchaseTicket).mock.calls[1][1].idempotencyKey);
   });
 
+  it('checkout_typeUnavailableAfterClaim_reloadsAndRetriesAtOriginalFare', async () => {
+    signIn();
+    vi.mocked(api.purchaseTicket)
+      .mockResolvedValueOnce({ purchaseId, purchaseStatus: 'PAYMENT_UNKNOWN', ticketId: null, ticketState: null, amount: '1.50', currency: 'EUR', httpStatus: 202 })
+      .mockResolvedValueOnce({ purchaseId, purchaseStatus: 'COMPLETED', ticketId, ticketState: 'COMPRADO', amount: '1.50', currency: 'EUR', httpStatus: 200 });
+    const checkout = renderPage(`/tickets/checkout/${ticketTypeId}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm purchase' }));
+    expect(await screen.findByTestId('purchase-pending')).toBeInTheDocument();
+    checkout.unmount();
+
+    vi.mocked(api.getTicketCatalogue).mockResolvedValue([]);
+    renderPage(`/tickets/checkout/${ticketTypeId}`);
+    expect(await screen.findByText('This ticket type is not available.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirm purchase' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry same purchase' }));
+    expect(await screen.findByTestId('purchase-completed')).toBeInTheDocument();
+    expect(screen.getByText('€1.50')).toBeInTheDocument();
+    expect(vi.mocked(api.purchaseTicket).mock.calls[1][1]).toEqual(vi.mocked(api.purchaseTicket).mock.calls[0][1]);
+  });
+
+  it('checkout_purchaseAmountDiffersFromDisplayedFare_showsRecordedPurchaseAmount', async () => {
+    signIn();
+    vi.mocked(api.getTicketCatalogue).mockResolvedValue([{ ...type, price: '1.75' }]);
+    vi.mocked(api.purchaseTicket).mockResolvedValue({
+      purchaseId, purchaseStatus: 'COMPLETED', ticketId, ticketState: 'COMPRADO', amount: '1.50', currency: 'EUR', httpStatus: 200,
+    });
+    renderPage(`/tickets/checkout/${ticketTypeId}`);
+    expect(await screen.findByText('€1.75')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm purchase' }));
+    expect(await screen.findByTestId('purchase-completed')).toBeInTheDocument();
+    expect(screen.getByText('€1.50')).toBeInTheDocument();
+  });
+
   it('checkout_rejectedPaymentShowsFailureAndExplicitNewOperation', async () => {
     signIn();
     vi.mocked(api.purchaseTicket)

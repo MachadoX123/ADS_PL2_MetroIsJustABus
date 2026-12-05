@@ -13,6 +13,18 @@ export const TicketTypeSchema = z.object({
 export const TicketCatalogueSchema = z.array(TicketTypeSchema);
 export type TicketType = z.infer<typeof TicketTypeSchema>;
 
+export const StaffTicketTypeSchema = TicketTypeSchema.extend({ available: z.boolean() });
+export type StaffTicketType = z.infer<typeof StaffTicketTypeSchema>;
+
+export const StaffTicketTypeFieldsSchema = z.object({
+  name: z.string().trim().min(1, 'Enter a ticket name.').max(255, 'Use at most 255 characters.'),
+  price: z.string().trim()
+    .regex(/^[0-9]{1,8}(\.[0-9]{1,2})?$/, 'Enter a price with up to two decimal places and eight whole digits.')
+    .refine((value) => /[1-9]/.test(value), 'The price must be greater than zero.'),
+  available: z.boolean(),
+});
+export type StaffTicketTypeFields = z.infer<typeof StaffTicketTypeFieldsSchema>;
+
 export const PurchaseResponseSchema = z.object({
   purchaseId: z.string().uuid(),
   purchaseStatus: z.string(),

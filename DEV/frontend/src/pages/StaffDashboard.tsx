@@ -34,6 +34,8 @@ const SECTION_LABELS: Record<string, SectionMeta> = {
   'ticket-catalogue': {
     title: 'Ticket Catalogue',
     description: 'Manage available ticket types and fixed fares.',
+    to: '/staff/ticket-catalogue',
+    actionLabel: 'Manage ticket catalogue →',
   },
 };
 
