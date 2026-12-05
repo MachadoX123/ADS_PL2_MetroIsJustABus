@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { test, expect, type Page } from '@playwright/test';
 
 /**
  * End-to-end tests for Disruption Management feature (TASK-DIS-15).
@@ -18,18 +19,25 @@ const STAFF_PASSWORD = 'staff@metroisjustabus.pt';
 // Unique message per run so tests are idempotent
 const runId = Date.now();
 
-async function loginAsStaff(page: import('@playwright/test').Page) {
+async function verifySessionAfter(page: Page, action: () => Promise<unknown>) {
+  const [session] = await Promise.all([
+    page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/auth/me'),
+    action(),
+  ]);
+  expect(session.status()).toBe(200);
+  await session.finished();
+}
+
+async function loginAsStaff(page: Page) {
   await page.goto('/login');
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
   await page.getByLabel(/Email address/i).fill(STAFF_EMAIL);
   await page.getByLabel(/^Password/i).fill(STAFF_PASSWORD);
-  await page.getByTestId('login-submit-button').click();
-  await page.waitForURL('**/dashboard', { timeout: 10000 });
+  await verifySessionAfter(page, () => page.getByTestId('login-submit-button').click());
+  await expect(page).toHaveURL(/\/dashboard$/);
 }
 
 async function createLineDisruption(
-  page: import('@playwright/test').Page,
+  page: Page,
   message: string,
   type: 'DELAY' | 'CANCELLATION' | 'DIVERSION' | 'OTHER' = 'DELAY',
 ) {
@@ -44,31 +52,34 @@ async function createLineDisruption(
 
 test.describe('disruption-management: Staff Access Control (RF-051)', () => {
 
-  test('staffDisruptions_unauthenticated_redirectsToLogin', async ({ page }) => {
-    await page.goto('/staff/disruptions');
-    await page.evaluate(() => localStorage.clear());
-    await page.reload();
-    // ProtectedRoute should redirect to login
-    await expect(page).toHaveURL(/\/login/);
+  test('staffDisruptions_unauthenticated_showsNotFound', async ({ page }) => {
+    for (const route of ['/staff/disruptions', '/staff/disruptions/new',
+      '/staff/disruptions/00000000-0000-4000-8000-000000000001/edit']) {
+      await page.goto(route);
+      await expect(page.getByTestId('not-found-page')).toBeVisible();
+    }
   });
 
-  test('staffDisruptions_passengerUser_redirectsAway', async ({ page, request }) => {
+  test('staffDisruptions_passengerUser_showsNotFound', async ({ page, request }) => {
     // Register a passenger user
     const passengerEmail = `passenger.${runId}@example.com`;
-    await request.post('/api/v1/auth/register', {
+    const registration = await request.post('/api/v1/auth/register', {
       data: { email: passengerEmail, password: 'Passenger123!', name: 'Test Passenger' },
     });
+    expect(registration.status()).toBe(201);
 
     // Login as passenger
     await page.goto('/login');
     await page.getByLabel(/Email address/i).fill(passengerEmail);
     await page.getByLabel(/^Password/i).fill('Passenger123!');
-    await page.getByTestId('login-submit-button').click();
-    await page.waitForURL('**/dashboard', { timeout: 10000 });
+    await verifySessionAfter(page, () => page.getByTestId('login-submit-button').click());
+    await expect(page).toHaveURL(/\/dashboard$/);
 
-    // Try to access staff disruptions — should be redirected
-    await page.goto('/staff/disruptions');
-    await expect(page).not.toHaveURL(/\/staff\/disruptions/);
+    for (const route of ['/staff/disruptions', '/staff/disruptions/new',
+      '/staff/disruptions/00000000-0000-4000-8000-000000000001/edit']) {
+      await verifySessionAfter(page, () => page.goto(route));
+      await expect(page.getByTestId('not-found-page')).toBeVisible();
+    }
   });
 
   test('staffDisruptions_staffUser_seesManagementPage', async ({ page }) => {
@@ -108,7 +119,10 @@ test.describe('disruption-management: Staff CRUD via UI (RF-007, RF-009)', () =>
 
     await page.getByTestId('submit-button').click();
     await page.waitForURL('**/staff/disruptions', { timeout: 10000 });
-    await expect(page.getByText(message)).toBeVisible();
+    const row = page.getByTestId('disruption-row').filter({ hasText: message });
+    await expect(row).toBeVisible();
+    await row.getByTestId('resolve-button').click();
+    await expect(row.getByText('RESOLVED', { exact: true })).toBeVisible();
   });
 
   test('viewDetail_staffSeesTypeMessageAndStatus', async ({ page }) => {
@@ -127,19 +141,58 @@ test.describe('disruption-management: Staff CRUD via UI (RF-007, RF-009)', () =>
     await expect(page.getByText(message)).toBeVisible();
   });
 
-  test('resolveDisruption_staffResolvesAndStatusChanges', async ({ page }) => {
-    // RF-009: Staff resolves an active disruption
+  test('manageDisruption_staffStartsFromDashboard_editsAndResolves', async ({ page }) => {
     await loginAsStaff(page);
-    const message = `E2E resolve test ${runId}`;
-    await createLineDisruption(page, message, 'DELAY');
+    const message = `RF051 delay ${randomUUID()}`;
+    const revision = `Revised ${message}`;
+    await page.getByTestId('staff-section-disruptions').click();
+    await page.getByTestId('new-disruption-button').click();
+    await page.getByTestId('type-select').selectOption('DELAY');
+    await page.getByTestId('message-input').fill(message);
+    await page.getByTestId('line-select').selectOption({ index: 1 });
+    await page.getByTestId('submit-button').click();
 
-    // Click row → detail → resolve
-    await page.getByText(message).click();
-    await page.waitForURL(/\/staff\/disruptions\/[a-f0-9-]+$/, { timeout: 10000 });
-    await page.getByTestId('detail-resolve-button').click();
+    await expect(page).toHaveURL(/\/staff\/disruptions$/);
+    await page.getByRole('link', { name: message, exact: true }).click();
+    await expect(page.getByTestId('detail-status')).toHaveText('ACTIVE');
+    const detailsUrl = page.url();
+    await page.getByRole('link', { name: 'Edit Disruption' }).click();
+    await expect(page.getByTestId('message-input')).toHaveValue(message);
+    await page.getByTestId('message-input').fill(revision);
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page).toHaveURL(detailsUrl);
+    await verifySessionAfter(page, () => page.reload());
+    await expect(page.getByText(revision, { exact: true })).toBeVisible();
+    await expect(page.getByTestId('detail-status')).toHaveText('ACTIVE');
 
-    // After resolve, status should show RESOLVED
-    await expect(page.getByTestId('detail-status')).toHaveText(/RESOLVED/i);
+    const staleDraft = await page.context().newPage();
+    try {
+      await verifySessionAfter(staleDraft, () => staleDraft.goto(`${detailsUrl}/edit`));
+      await expect(staleDraft.getByTestId('message-input')).toHaveValue(revision);
+      await page.getByTestId('detail-resolve-button').click();
+      await expect(page.getByTestId('detail-status')).toHaveText('RESOLVED');
+
+      await staleDraft.getByTestId('message-input').fill('Late edit');
+      const [rejectedEdit] = await Promise.all([
+        staleDraft.waitForResponse((response) => response.request().method() === 'PATCH'
+          && new URL(response.url()).pathname.startsWith('/api/v1/disruptions/')),
+        staleDraft.getByRole('button', { name: 'Save changes' }).click(),
+      ]);
+      expect(rejectedEdit.status()).toBe(409);
+      await expect(staleDraft).toHaveURL(detailsUrl);
+      await expect(staleDraft.getByTestId('detail-status')).toHaveText('RESOLVED');
+      await expect(staleDraft.getByText(revision, { exact: true })).toBeVisible();
+    } finally {
+      await staleDraft.close();
+    }
+
+    await expect(page.getByRole('link', { name: 'Edit Disruption' })).toHaveCount(0);
+    await verifySessionAfter(page, () => page.goto(`${detailsUrl}/edit`));
+    await expect(page).toHaveURL(detailsUrl);
+    await expect(page.getByTestId('detail-status')).toHaveText('RESOLVED');
+    await page.getByRole('button', { name: 'Back to list' }).click();
+    await page.getByRole('button', { name: 'Resolved', exact: true }).click();
+    await expect(page.getByTestId('disruption-row').filter({ hasText: revision })).toBeVisible();
   });
 
   test('resolveAlreadyResolved_isIdempotent', async ({ page, request }) => {
@@ -175,25 +228,46 @@ test.describe('disruption-management: Staff CRUD via UI (RF-007, RF-009)', () =>
 
 test.describe('disruption-management: API Security (RF-007, RF-009)', () => {
 
-  test('createDisruption_unauthenticated_returns401', async ({ request }) => {
-    // RF-007: Unauthenticated user cannot register a disruption
-    const response = await request.post('/api/v1/disruptions', {
-      data: {
-        type: 'DELAY',
-        message: 'Should fail',
-        scopeType: 'LINE',
-        lineId: '00000000-0000-0000-0000-000000000001',
-      },
+  test('writeDisruption_guestOrPassenger_returns401Or403AndPreservesDisruption', async ({ request }) => {
+    const path = '/api/v1/disruptions';
+    const passenger = { email: `rf051.${randomUUID()}@example.com`, password: 'Passenger123!' };
+    const registration = await request.post('/api/v1/auth/register', {
+      data: { ...passenger, name: 'Test Passenger' },
     });
-    expect([401, 403]).toContain(response.status());
-  });
+    expect(registration.status()).toBe(201);
+    const passengerLogin = await request.post('/api/v1/auth/login', { data: passenger });
+    expect(passengerLogin.status()).toBe(200);
+    const passengerToken = (await passengerLogin.json() as { token: string }).token;
+    const staffLogin = await request.post('/api/v1/auth/login', {
+      data: { email: STAFF_EMAIL, password: STAFF_PASSWORD },
+    });
+    expect(staffLogin.status()).toBe(200);
+    const staffToken = (await staffLogin.json() as { token: string }).token;
+    const staff = { Authorization: `Bearer ${staffToken}` };
+    const lines = await request.get('/api/v1/lines');
+    expect(lines.status()).toBe(200);
+    const [{ id: lineId }] = await lines.json() as { id: string }[];
+    const data = { type: 'DELAY', message: `RF051 RBAC ${randomUUID()}`, scopeType: 'LINE', lineId };
+    const created = await request.post(path, { headers: staff, data });
+    expect(created.status()).toBe(201);
+    const { id } = await created.json() as { id: string };
+    const detail = `${path}/${id}`;
 
-  test('resolveDisruption_unauthenticated_returns401', async ({ request }) => {
-    // RF-009: Unauthenticated user cannot resolve
-    const response = await request.post(
-      '/api/v1/disruptions/00000000-0000-0000-0000-000000000001/resolve'
-    );
-    expect([401, 403]).toContain(response.status());
+    try {
+      for (const [headers, expected] of [
+        [{}, 401],
+        [{ Authorization: `Bearer ${passengerToken}` }, 403],
+      ] as const) {
+        expect((await request.post(path, { headers, data })).status()).toBe(expected);
+        expect((await request.patch(detail, { headers, data: { message: 'Forbidden edit' } })).status()).toBe(expected);
+        expect((await request.post(`${detail}/resolve`, { headers })).status()).toBe(expected);
+      }
+      const publicRead = await request.get(detail);
+      expect(publicRead.status()).toBe(200);
+      expect(await publicRead.json()).toMatchObject({ message: data.message, status: 'ACTIVE' });
+    } finally {
+      expect((await request.post(`${detail}/resolve`, { headers: staff })).status()).toBe(200);
+    }
   });
 
   test('getDisruptions_unauthenticated_returns200', async ({ request }) => {

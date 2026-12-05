@@ -6,6 +6,7 @@ import {
   createDisruption,
   updateDisruption,
   resolveDisruption,
+  DisruptionApiError,
 } from './disruptionApi';
 
 export function useDisruptions(status?: DisruptionStatus) {
@@ -37,8 +38,14 @@ export function useUpdateDisruption() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, dto }: { id: string; dto: UpdateDisruptionRequest }) => updateDisruption(id, dto),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['disruptions'] });
+    onSuccess: (saved) => {
+      queryClient.setQueryData(['disruptions', saved.id], saved);
+      void queryClient.invalidateQueries({ queryKey: ['disruptions'] });
+    },
+    onError: (error, { id }) => {
+      if (error instanceof DisruptionApiError && error.code === 'DISRUPTION_ALREADY_RESOLVED') {
+        void queryClient.invalidateQueries({ queryKey: ['disruptions', id], exact: true });
+      }
     },
   });
 }

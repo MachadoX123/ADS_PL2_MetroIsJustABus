@@ -30,6 +30,8 @@ const StaffTimetablePage = lazy(() => import('./features/staff/timetable/StaffTi
   .then(({ StaffTimetablePage }) => ({ default: StaffTimetablePage })));
 const StaffTicketCataloguePage = lazy(() => import('./features/staff/catalogue/StaffTicketCataloguePage')
   .then(({ StaffTicketCataloguePage }) => ({ default: StaffTicketCataloguePage })));
+const DisruptionEditPage = lazy(() => import('./features/disruption/DisruptionEditPage')
+  .then(({ DisruptionEditPage }) => ({ default: DisruptionEditPage })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -103,6 +105,13 @@ export function App() {
               } />
               <Route path="/staff/disruptions" element={<RequireStaff><DisruptionsList /></RequireStaff>} />
               <Route path="/staff/disruptions/new" element={<RequireStaff><DisruptionForm /></RequireStaff>} />
+              <Route path="/staff/disruptions/:id/edit" element={
+                <RequireStaff>
+                  <Suspense fallback={<p role="status" className="p-4 text-sm text-gray-600">Loading disruption…</p>}>
+                    <DisruptionEditPage />
+                  </Suspense>
+                </RequireStaff>
+              } />
               <Route path="/staff/disruptions/:id" element={<RequireStaff><DisruptionDetail /></RequireStaff>} />
               <Route path="/staff/*" element={<RequireStaff><StaffDashboard /></RequireStaff>} />
               <Route path="/lines" element={<LinesList />} />

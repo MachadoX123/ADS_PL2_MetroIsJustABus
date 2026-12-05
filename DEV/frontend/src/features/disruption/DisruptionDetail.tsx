@@ -130,10 +130,15 @@ export function DisruptionDetail() {
         </dl>
 
         {disruption.status === 'ACTIVE' && (
-          <div className="mt-6 pt-4 border-t border-gray-200">
+          <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-gray-200 pt-4">
+            <Link to={`/staff/disruptions/${disruption.id}/edit`}
+              className="inline-flex h-10 items-center rounded-md border border-gray-300 px-4 text-sm font-medium text-gray-800 hover:bg-gray-100">
+              Edit Disruption
+            </Link>
             <Button onClick={handleResolve} disabled={resolveMutation.isPending} data-testid="detail-resolve-button">
               {resolveMutation.isPending ? 'Resolving...' : 'Resolve Disruption'}
             </Button>
+            {resolveMutation.error && <p role="alert" className="w-full text-sm text-red-700">{resolveMutation.error.message}</p>}
           </div>
         )}
       </div>

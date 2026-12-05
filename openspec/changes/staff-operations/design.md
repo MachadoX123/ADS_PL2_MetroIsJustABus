@@ -56,6 +56,8 @@ RF-049 uses the same `isActive` default. A trip PATCH accepts the ordered `stopT
 
 Link the existing Network & Schedules card to `/staff/network`, with navigation to `/staff/schedules` and links to the trips identified in a conflict. Link Ticket Catalogue to `/staff/ticket-catalogue` and add a Validation Activity entry for `/staff/reports`. Use `RequireStaff`, the existing disruption and capacity entries, TanStack Query for server state, and Zod for response parsing.
 
+RF-051 adds `/staff/disruptions/{id}/edit` to the existing staff workflow from PR #17. The shared form pre-fills the active disruption and sends a partial PATCH for the message, time window and target fields allowed by its current scope. It keeps existing targets visible when they have been retired and sends a replacement trip ID after staff choose a line and trip. Form times use the browser's local time and are sent as UTC instants. Omitted times keep their stored values. Core checks the resulting time window and stop selection and uses the same row lock for updates and resolution. A PATCH arriving after resolution receives the existing 409 response.
+
 ## Cross-service flows
 
 ```mermaid

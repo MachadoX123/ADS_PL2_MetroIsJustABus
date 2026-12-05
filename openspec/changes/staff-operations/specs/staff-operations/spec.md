@@ -84,11 +84,17 @@ Ticketing SHALL allow staff to list the four supported ticket types and edit the
 ### Requirement: Staff uses the existing disruption workflow (RF-051, Must)
 
 The application SHALL keep disruption listing, registration, updates and resolution accessible from the staff dashboard using the existing disruption lifecycle and authorization.
+Staff SHALL be able to edit the message, the time window and the targets supported by the active disruption's current scope.
 
 #### Scenario: DIS-S01 Manage a disruption from the dashboard
 
 - **WHEN** staff opens Disruptions from the dashboard, records a delay, edits its message and resolves it
 - **THEN** the dashboard workflow shows the saved and resolved states, and a non-staff user cannot submit the same writes
+
+#### Scenario: DIS-S02 Change disruption targets or the time window
+
+- **WHEN** staff edits the target or time window of an active disruption
+- **THEN** the application saves the supplied fields, preserves the other fields and rejects an empty stop selection or an inverted time window
 
 ### Requirement: Staff reports ticket usage and validation activity (RF-052, Must)
 

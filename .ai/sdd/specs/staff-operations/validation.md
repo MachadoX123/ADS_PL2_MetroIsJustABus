@@ -40,7 +40,13 @@ NET-S01 was the first PL7 acceptance target. RF-048 was verified through the Cor
 | RF-050, CAT-S02 | OPS-10 | `ticketingPages.test.tsx` | `checkout_typeUnavailableAfterClaim_reloadsAndRetriesAtOriginalFare` | Pass |
 | RF-050, CAT-S02 | OPS-10 | `ticketingPages.test.tsx` | `checkout_purchaseAmountDiffersFromDisplayedFare_showsRecordedPurchaseAmount` | Pass |
 | RF-050, CAT-S01 and CAT-S03 | OPS-10 | `staff-ticket-catalogue.spec.ts` | `catalogue_staffEditsFromDashboard_publicCatalogueReflectsChanges` | Pass |
-| RF-051, DIS-S01 | OPS-11 | Existing Core and Frontend workflow | Pending regression verification | Pending |
+| RF-051, DIS-S01 | OPS-11 | `disruption-management.spec.ts` | `manageDisruption_staffStartsFromDashboard_editsAndResolves` | Pass |
+| RF-051, STAFF-S01 and DIS-S01 | OPS-11 | `disruption-management.spec.ts` | `staffDisruptions_unauthenticated_showsNotFound`, `staffDisruptions_passengerUser_showsNotFound`, `writeDisruption_guestOrPassenger_returns401Or403AndPreservesDisruption` | Pass |
+| RF-051, DIS-S01 | OPS-11 | `DisruptionWorkflowIntegrationTest` | `createDisruption_unknownType_returnsValidationError` | Pass |
+| RF-051, DIS-S01 | OPS-11 | `disruption-management.spec.ts` | `createDisruption_invalidType_returns400` | Pass |
+| RF-051, DIS-S01 | OPS-11 | `DisruptionWorkflowIntegrationTest` | `updateDisruption_resolutionAlreadyInProgress_rejectsEditAndKeepsResolvedState` | Pass |
+| RF-051, DIS-S02 | OPS-11 | `DisruptionWorkflowIntegrationTest` | `updateDisruption_invalidEffectivePeriod_preservesTheOriginalWindow`, `updateDisruption_emptyStopSelection_preservesTheExistingStops`, `updateDisruption_reorderedStops_returnsEachNameWithItsStopId` | Pass |
+| RF-051, DIS-S02 | OPS-11 | `DisruptionForm.test.tsx` | `submit_lineRetarget_sendsTheNewLineWithScopeAndTypeFixed`, `submit_historicalLineAndUnchangedTime_sendsOnlyTheMessage`, `submit_stopRetarget_rejectsEmptySelectionAndRetainsHistoricalStop`, `submit_tripRetarget_sendsOnlyTheReplacementTripIdentifier`, `submit_periodEdit_checksOrderAndSerializesTheChangedTime`, `submit_failedUpdate_keepsTheDraftForRetry` | Pass |
 | RF-052, REP-S01–REP-S03 | OPS-12–OPS-15 | Core, Ticketing and Frontend | Pending test derivation | Pending PR #15 integration |
 | RF-053, PROP-S01–PROP-S03 | OPS-16–OPS-18 | Core, Ticketing, Frontend and Notifications | Pending test derivation | Pending issue #19 integration |
 | STAFF-S01, later operational endpoints | OPS-01 | Core, Ticketing and Frontend | Pending test derivation | Pending |
@@ -93,6 +99,20 @@ The browser scenario opened the trip identified by the route conflict in a new t
 | Purchase during Notifications outage | `TKP_E2E_NOTIFICATIONS_DOWN=1 npx playwright test ticket-purchase.spec.ts --grep purchase_NotificationsUnavailable --project=chromium` with only Notifications stopped in the same stack | One passed. The gateway confirmed Notifications was unavailable before the purchase. |
 
 Compose used the tested Ticketing JAR and frontend build as read-only mounts. The browser test changed a fare from the dashboard and observed its price and subsequent removal in a separate public session. The PostgreSQL test recovered a claimed purchase after withdrawal, kept the original amount and exercised the new fare after reactivation.
+
+### RF-051
+
+| Check | Command in the working directory or container | Observed result |
+|---|---|---|
+| Initial browser test | `playwright test disruption-management.spec.ts --grep manageDisruption_staffStartsFromDashboard` on the RF-050 build | The flow reached the disruption detail and failed to find an edit action. |
+| Initial Core test | `mvn -o -B -Dtest=DisruptionWorkflowIntegrationTest#updateDisruption_invalidEffectivePeriod_preservesTheOriginalWindow test` before implementation | Editing the start to match the end returned 409 from the database constraint. |
+| Final Core suite | `mvn -o -B verify org.apache.maven.plugins:maven-checkstyle-plugin:3.3.1:check` with PostgreSQL and RabbitMQ Testcontainers | 226 passed, including five RF-051 tests. Checkstyle reported zero violations. |
+| Final frontend suite | `npm run lint -- --max-warnings=0`, `NODE_OPTIONS=--no-experimental-webstorage npm run test:unit` and `npm run build` on local Node 26 | Lint and build passed. 102 Vitest tests passed. |
+| Browser checks | Chromium Playwright with `BASE_URL=http://nginx` and one worker for disruption management, staff RBAC, network, timetable, ticket catalogue and public network consultation | 33 passed in isolated Compose with the verified Core JAR and frontend build mounted read-only. |
+
+The browser regression exposed a login verification request that was aborted by hard navigation in the tests. The tests now wait for the real session check. It also exposed an HTTP 500 response for invalid disruption types. The disruption controller now maps unreadable request bodies to HTTP 400 with the shared error envelope.
+
+The lifecycle test opened the editor from the dashboard, reloaded to confirm the saved message, resolved the disruption and observed a 409 and the resolved detail in a second tab with an open draft. The write authorization test verified 401 and 403 for guests and passengers and confirmed the public read preserved the original record.
 
 ## AI assistance and human decisions
 

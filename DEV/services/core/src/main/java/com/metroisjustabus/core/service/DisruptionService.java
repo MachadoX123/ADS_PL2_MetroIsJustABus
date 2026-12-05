@@ -90,8 +90,7 @@ public class DisruptionService {
      * Updates an existing ACTIVE disruption (RF-009).
      */
     public DisruptionResponseDto updateDisruption(UUID id, UpdateDisruptionRequestDto dto) {
-        Disruption disruption = disruptionRepository.findById(id)
-                .orElseThrow(() -> new DisruptionNotFoundException("Disruption not found: " + id));
+        Disruption disruption = findForWrite(id);
 
         if (disruption.getStatus() == DisruptionStatus.RESOLVED) {
             throw new DisruptionAlreadyResolvedException("Cannot update a resolved disruption");
@@ -99,6 +98,14 @@ public class DisruptionService {
 
         // Validate that only fields matching the current scopeType are modified (RF-008)
         validateUpdateScopeFields(disruption.getScopeType(), dto);
+        if (dto.stopIds() != null && dto.stopIds().isEmpty()) {
+            throw new IllegalArgumentException("stopIds must contain at least one stop for STOPS scope");
+        }
+        if (dto.startTime() != null || dto.endTime() != null) {
+            Instant start = dto.startTime() == null ? disruption.getStartTime() : dto.startTime();
+            Instant end = dto.endTime() == null ? disruption.getEndTime() : dto.endTime();
+            validatePeriodOrder(start, end);
+        }
 
         if (dto.message() != null && !dto.message().isBlank()) {
             disruption.setMessage(dto.message());
@@ -132,8 +139,7 @@ public class DisruptionService {
      * Idempotent: resolving an already-resolved disruption returns it unchanged.
      */
     public DisruptionResponseDto resolveDisruption(UUID id) {
-        Disruption disruption = disruptionRepository.findById(id)
-                .orElseThrow(() -> new DisruptionNotFoundException("Disruption not found: " + id));
+        Disruption disruption = findForWrite(id);
 
         if (disruption.getStatus() == DisruptionStatus.RESOLVED) {
             return DisruptionResponseDto.fromEntity(disruption, stopRepository);
@@ -143,6 +149,11 @@ public class DisruptionService {
         disruption.setResolvedAt(Instant.now());
         Disruption saved = disruptionRepository.save(disruption);
         return DisruptionResponseDto.fromEntity(saved, stopRepository);
+    }
+
+    private Disruption findForWrite(UUID id) {
+        return disruptionRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new DisruptionNotFoundException("Disruption not found: " + id));
     }
 
     /**
@@ -362,10 +373,14 @@ public class DisruptionService {
                 if (dto.startTime() == null || dto.endTime() == null) {
                     throw new IllegalArgumentException("startTime and endTime are required for PERIOD scope");
                 }
-                if (!dto.endTime().isAfter(dto.startTime())) {
-                    throw new IllegalArgumentException("endTime must be after startTime");
-                }
+                validatePeriodOrder(dto.startTime(), dto.endTime());
             }
+        }
+    }
+
+    private void validatePeriodOrder(Instant start, Instant end) {
+        if (start != null && end != null && !end.isAfter(start)) {
+            throw new IllegalArgumentException("endTime must be after startTime");
         }
     }
 }

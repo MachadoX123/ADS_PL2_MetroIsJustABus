@@ -136,7 +136,7 @@ class DisruptionServiceTest {
         d.setScopeType(DisruptionScope.LINE);
         d.setCreatedBy(staffUser());
 
-        when(disruptionRepository.findById(id)).thenReturn(Optional.of(d));
+        when(disruptionRepository.findByIdForUpdate(id)).thenReturn(Optional.of(d));
         when(disruptionRepository.save(any(Disruption.class))).thenAnswer(inv -> inv.getArgument(0));
 
         DisruptionResponseDto result = disruptionService.resolveDisruption(id);
@@ -158,7 +158,7 @@ class DisruptionServiceTest {
         d.setScopeType(DisruptionScope.LINE);
         d.setCreatedBy(staffUser());
 
-        when(disruptionRepository.findById(id)).thenReturn(Optional.of(d));
+        when(disruptionRepository.findByIdForUpdate(id)).thenReturn(Optional.of(d));
 
         DisruptionResponseDto result = disruptionService.resolveDisruption(id);
 
@@ -169,7 +169,7 @@ class DisruptionServiceTest {
     @DisplayName("resolveDisruption_nonExistent_throwsDisruptionNotFound")
     void resolveDisruption_nonExistent_throwsDisruptionNotFound() {
         UUID id = UUID.randomUUID();
-        when(disruptionRepository.findById(id)).thenReturn(Optional.empty());
+        when(disruptionRepository.findByIdForUpdate(id)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> disruptionService.resolveDisruption(id))
                 .isInstanceOf(DisruptionNotFoundException.class);
@@ -187,7 +187,7 @@ class DisruptionServiceTest {
         d.setScopeType(DisruptionScope.LINE);
         d.setCreatedBy(staffUser());
 
-        when(disruptionRepository.findById(id)).thenReturn(Optional.of(d));
+        when(disruptionRepository.findByIdForUpdate(id)).thenReturn(Optional.of(d));
 
         assertThatThrownBy(() -> disruptionService.updateDisruption(id, new UpdateDisruptionRequestDto("new msg", null, null, null, null, null)))
                 .isInstanceOf(DisruptionAlreadyResolvedException.class);
@@ -206,7 +206,7 @@ class DisruptionServiceTest {
         d.setStopIds(List.of(UUID.randomUUID()));
         d.setCreatedBy(staffUser());
 
-        when(disruptionRepository.findById(id)).thenReturn(Optional.of(d));
+        when(disruptionRepository.findByIdForUpdate(id)).thenReturn(Optional.of(d));
 
         assertThatThrownBy(() -> disruptionService.updateDisruption(id,
                 new UpdateDisruptionRequestDto(null, null, UUID.randomUUID(), null, null, null)))
@@ -226,7 +226,7 @@ class DisruptionServiceTest {
         d.setScopeType(DisruptionScope.LINE);
         d.setCreatedBy(staffUser());
 
-        when(disruptionRepository.findById(id)).thenReturn(Optional.of(d));
+        when(disruptionRepository.findByIdForUpdate(id)).thenReturn(Optional.of(d));
 
         assertThatThrownBy(() -> disruptionService.updateDisruption(id,
                 new UpdateDisruptionRequestDto(null, List.of(UUID.randomUUID()), null, null, null, null)))
@@ -246,7 +246,7 @@ class DisruptionServiceTest {
         d.setScopeType(DisruptionScope.PERIOD);
         d.setCreatedBy(staffUser());
 
-        when(disruptionRepository.findById(id)).thenReturn(Optional.of(d));
+        when(disruptionRepository.findByIdForUpdate(id)).thenReturn(Optional.of(d));
 
         assertThatThrownBy(() -> disruptionService.updateDisruption(id,
                 new UpdateDisruptionRequestDto(null, null, null, UUID.randomUUID(), null, null)))
@@ -268,7 +268,7 @@ class DisruptionServiceTest {
         d.setStopIds(List.of(UUID.randomUUID()));
         d.setCreatedBy(staffUser());
 
-        when(disruptionRepository.findById(id)).thenReturn(Optional.of(d));
+        when(disruptionRepository.findByIdForUpdate(id)).thenReturn(Optional.of(d));
         when(disruptionRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         var result = disruptionService.updateDisruption(id,
