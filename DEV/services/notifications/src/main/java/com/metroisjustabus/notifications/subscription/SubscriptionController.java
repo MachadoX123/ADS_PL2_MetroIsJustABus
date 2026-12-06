@@ -5,11 +5,13 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/subscriptions")
+@PreAuthorize("hasRole('PASSENGER')")
 public class SubscriptionController {
 
     private final SubscriptionService subscriptionService;

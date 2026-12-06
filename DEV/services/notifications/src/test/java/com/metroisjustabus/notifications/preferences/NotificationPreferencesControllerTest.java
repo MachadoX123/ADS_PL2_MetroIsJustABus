@@ -33,6 +33,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class NotificationPreferencesControllerTest {
 
     private static final String TOKEN = "good-token";
+    private static final String STAFF_TOKEN = "staff-token";
 
     @Autowired
     private MockMvc mockMvc;
@@ -98,5 +99,24 @@ class NotificationPreferencesControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("STAFF token is forbidden on all preferences endpoints (403, RNF-009)")
+    void staffRole_Returns403() throws Exception {
+        UUID staffId = UUID.randomUUID();
+        when(jwtVerifier.verify(STAFF_TOKEN))
+                .thenReturn(new NotificationsJwtVerifier.VerifiedClaims(staffId, "staff", 0));
+        when(coreClient.resolveTokenVersion(staffId)).thenReturn(0);
+
+        mockMvc.perform(get("/api/v1/notifications/preferences").header("Authorization", "Bearer " + STAFF_TOKEN))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+        var request = new UpdatePreferencesRequest(List.of("IN_APP"), List.of("DISRUPTION_CREATED"));
+        mockMvc.perform(put("/api/v1/notifications/preferences")
+                        .header("Authorization", "Bearer " + STAFF_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden());
     }
 }

@@ -12,23 +12,31 @@ import {
 import type { CreateSubscriptionRequest, UpdatePreferencesRequest } from '../../../types/notifications';
 
 // Query keys are scoped by user ID so one account never sees another's cached data.
+// Hooks are only enabled for passenger-role users: the notifications backend
+// enforces hasRole('PASSENGER') and returns 403 for staff (RNF-009).
 function useUserId(): string {
   return useAuthStore((s) => s.user?.id) ?? 'anonymous';
+}
+
+function useIsPassenger(): boolean {
+  return useAuthStore((s) => s.user?.role === 'passenger');
 }
 
 export function useSubscriptions() {
   const token = useAuthStore((s) => s.token);
   const userId = useUserId();
+  const isPassenger = useIsPassenger();
   return useQuery({
     queryKey: ['subscriptions', userId],
     queryFn: () => listSubscriptions(token!),
-    enabled: !!token,
+    enabled: !!token && isPassenger,
   });
 }
 
 export function useCreateSubscription() {
   const token = useAuthStore((s) => s.token);
   const userId = useUserId();
+  const isPassenger = useIsPassenger();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (req: CreateSubscriptionRequest) => createSubscription(token!, req),
@@ -39,6 +47,7 @@ export function useCreateSubscription() {
 export function useCancelSubscription() {
   const token = useAuthStore((s) => s.token);
   const userId = useUserId();
+  const isPassenger = useIsPassenger();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => cancelSubscription(token!, id),
@@ -49,16 +58,18 @@ export function useCancelSubscription() {
 export function usePreferences() {
   const token = useAuthStore((s) => s.token);
   const userId = useUserId();
+  const isPassenger = useIsPassenger();
   return useQuery({
     queryKey: ['notification-preferences', userId],
     queryFn: () => getPreferences(token!),
-    enabled: !!token,
+    enabled: !!token && isPassenger,
   });
 }
 
 export function useUpdatePreferences() {
   const token = useAuthStore((s) => s.token);
   const userId = useUserId();
+  const isPassenger = useIsPassenger();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (req: UpdatePreferencesRequest) => updatePreferences(token!, req),
@@ -69,16 +80,18 @@ export function useUpdatePreferences() {
 export function useNotifications(unreadOnly = false) {
   const token = useAuthStore((s) => s.token);
   const userId = useUserId();
+  const isPassenger = useIsPassenger();
   return useQuery({
     queryKey: ['notifications', userId, unreadOnly],
     queryFn: () => listNotifications(token!, unreadOnly),
-    enabled: !!token,
+    enabled: !!token && isPassenger,
   });
 }
 
 export function useMarkNotificationRead() {
   const token = useAuthStore((s) => s.token);
   const userId = useUserId();
+  const isPassenger = useIsPassenger();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => markNotificationRead(token!, id),

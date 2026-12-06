@@ -8,7 +8,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Dispatches notifications via IN_APP (already persisted by matching engine)
@@ -42,7 +41,7 @@ public class NotificationDispatcher {
         this.mailFrom = mailFrom;
     }
 
-    @Transactional
+    // Not @Transactional: the retry loop sleeps between attempts and must not hold a DB connection
     public void dispatchInApp(UUID notificationId, UUID passengerId, UUID eventId, String title, String body) {
         // IN_APP delivery is recorded as SENT immediately (the row already exists in notifications)
         NotificationDelivery delivery = new NotificationDelivery(notificationId, "IN_APP");
@@ -53,7 +52,7 @@ public class NotificationDispatcher {
             notificationId, passengerId, eventId);
     }
 
-    @Transactional
+    // Not @Transactional: the retry loop sleeps between attempts and must not hold a DB connection
     public void dispatchEmail(UUID notificationId, UUID passengerId, UUID eventId, String title, String body) {
         // Resolve the passenger's registered email from Core; fall back to a simulated address
         String to = coreClient.resolveEmail(passengerId);

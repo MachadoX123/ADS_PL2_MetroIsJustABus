@@ -41,6 +41,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class SubscriptionControllerTest {
 
     private static final String TOKEN = "good-token";
+    private static final String STAFF_TOKEN = "staff-token";
 
     @Autowired
     private MockMvc mockMvc;
@@ -173,5 +174,27 @@ class SubscriptionControllerTest {
         mockMvc.perform(delete("/api/v1/subscriptions/{id}", subId).header("Authorization", "Bearer " + TOKEN))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("SUBSCRIPTION_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("STAFF token is forbidden on all subscription endpoints (403, RNF-009)")
+    void staffRole_Returns403() throws Exception {
+        UUID staffId = UUID.randomUUID();
+        when(jwtVerifier.verify(STAFF_TOKEN))
+                .thenReturn(new NotificationsJwtVerifier.VerifiedClaims(staffId, "staff", 0));
+        when(coreClient.resolveTokenVersion(staffId)).thenReturn(0);
+
+        var body = new CreateSubscriptionRequest(TargetType.LINE, UUID.randomUUID(), null);
+        mockMvc.perform(post("/api/v1/subscriptions")
+                        .header("Authorization", "Bearer " + STAFF_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+        mockMvc.perform(get("/api/v1/subscriptions").header("Authorization", "Bearer " + STAFF_TOKEN))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/v1/subscriptions/{id}", UUID.randomUUID())
+                        .header("Authorization", "Bearer " + STAFF_TOKEN))
+                .andExpect(status().isForbidden());
     }
 }

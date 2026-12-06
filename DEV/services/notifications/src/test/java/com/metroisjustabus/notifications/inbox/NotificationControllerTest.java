@@ -30,6 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class NotificationControllerTest {
 
     private static final String TOKEN = "good-token";
+    private static final String STAFF_TOKEN = "staff-token";
 
     @Autowired
     private MockMvc mockMvc;
@@ -106,5 +107,21 @@ class NotificationControllerTest {
         mockMvc.perform(get("/api/v1/notifications"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("STAFF token is forbidden on all notification endpoints (403, RNF-009)")
+    void staffRole_Returns403() throws Exception {
+        UUID staffId = UUID.randomUUID();
+        when(jwtVerifier.verify(STAFF_TOKEN))
+                .thenReturn(new NotificationsJwtVerifier.VerifiedClaims(staffId, "staff", 0));
+        when(coreClient.resolveTokenVersion(staffId)).thenReturn(0);
+
+        mockMvc.perform(get("/api/v1/notifications").header("Authorization", "Bearer " + STAFF_TOKEN))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+        mockMvc.perform(post("/api/v1/notifications/{id}/read", UUID.randomUUID())
+                        .header("Authorization", "Bearer " + STAFF_TOKEN))
+                .andExpect(status().isForbidden());
     }
 }

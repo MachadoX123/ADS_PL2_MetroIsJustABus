@@ -94,8 +94,8 @@ export function App() {
               <Route path="/lines/:lineId/schedules/:scheduleId" element={<LineSchedules />} />
               <Route path="/stops" element={<StopsList />} />
               <Route path="/stops/:stopId" element={<StopDetail />} />
-              <Route path="/subscriptions" element={<RequireAuth><Subscriptions /></RequireAuth>} />
-              <Route path="/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
+              <Route path="/subscriptions" element={<RequirePassenger><Subscriptions /></RequirePassenger>} />
+              <Route path="/notifications" element={<RequirePassenger><Notifications /></RequirePassenger>} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </main>
