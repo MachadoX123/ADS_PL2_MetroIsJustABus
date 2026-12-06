@@ -59,12 +59,40 @@ class TripOccurrenceControllerTest {
                 .andExpect(jsonPath("$.occurrenceId").isString())
                 .andExpect(jsonPath("$.plannedTripId").value(SEEDED_TRIP.toString()))
                 .andExpect(jsonPath("$.serviceDate").value(DEPARTURE.toString()))
+                .andExpect(jsonPath("$.scheduledDeparture").value("2026-11-30T07:00:00Z"))
+                .andExpect(jsonPath("$.scheduledArrival").value("2026-11-30T07:28:00Z"))
                 .andReturn().getResponse().getContentAsString();
 
         mvc.perform(put(PATH, SEEDED_TRIP, DEPARTURE).header(HttpHeaders.AUTHORIZATION, staff))
                 .andExpect(status().isOk())
                 .andExpect(content().json(initialResponse, true));
         assertThat(occurrences()).isEqualTo(1);
+    }
+
+    @Test
+    void resolve_summerTripAcrossMidnight_returnsTimetableInstantsAndKeepsDepartureDate() throws Exception {
+        LocalDate summerDeparture = LocalDate.of(2026, 8, 3);
+        jdbc.update("""
+                UPDATE daily_occurrences
+                SET expected_time = TIME '23:54' + (sequence_number - 1) * INTERVAL '2 minutes'
+                WHERE planned_trip_id = ?
+                """, SEEDED_TRIP);
+
+        mvc.perform(put(PATH, SEEDED_TRIP, summerDeparture).header(HttpHeaders.AUTHORIZATION, bearer("staff")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.serviceDate").value(summerDeparture.toString()))
+                .andExpect(jsonPath("$.scheduledDeparture").value("2026-08-03T22:54:00Z"))
+                .andExpect(jsonPath("$.scheduledArrival").value("2026-08-03T23:22:00Z"));
+    }
+
+    @Test
+    void resolve_tripWithoutStopTimes_rejectsWithoutCreatingOccurrence() throws Exception {
+        jdbc.update("DELETE FROM daily_occurrences WHERE planned_trip_id = ?", SEEDED_TRIP);
+
+        mvc.perform(put(PATH, SEEDED_TRIP, DEPARTURE).header(HttpHeaders.AUTHORIZATION, bearer("staff")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("TRIP_NOT_SCHEDULED"));
+        assertThat(occurrences()).isZero();
     }
 
     @Test
@@ -105,6 +133,41 @@ class TripOccurrenceControllerTest {
         mvc.perform(put(PATH, UUID.randomUUID(), DEPARTURE).header(HttpHeaders.AUTHORIZATION, bearer("staff")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("PLANNED_TRIP_NOT_FOUND"));
+        assertThat(occurrences()).isZero();
+    }
+
+    @Test
+    void resolve_wrongDepartureWeekday_returnsNotScheduledWithoutCreatingOccurrence() throws Exception {
+        String staff = bearer("staff");
+        LocalDate wrongDate = DEPARTURE.plusDays(1);
+        mvc.perform(put(PATH, SEEDED_TRIP, wrongDate).header(HttpHeaders.AUTHORIZATION, staff))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("TRIP_NOT_SCHEDULED"));
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM trip_occurrences WHERE planned_trip_id = ? AND service_date = ?
+                """, Long.class, SEEDED_TRIP, wrongDate)).isZero();
+
+        mvc.perform(put(PATH, SEEDED_TRIP, DEPARTURE).header(HttpHeaders.AUTHORIZATION, staff))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.serviceDate").value(DEPARTURE.toString()));
+    }
+
+    @Test
+    void resolve_inactiveScheduleOrLine_returnsNotScheduledWithoutCreatingOccurrence() throws Exception {
+        UUID scheduleId = jdbc.queryForObject("SELECT schedule_id FROM planned_trips WHERE id = ?",
+                UUID.class, SEEDED_TRIP);
+        String staff = bearer("staff");
+        jdbc.update("UPDATE schedules SET is_active = false WHERE id = ?", scheduleId);
+        mvc.perform(put(PATH, SEEDED_TRIP, DEPARTURE).header(HttpHeaders.AUTHORIZATION, staff))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("TRIP_NOT_SCHEDULED"));
+
+        jdbc.update("UPDATE schedules SET is_active = true WHERE id = ?", scheduleId);
+        jdbc.update("UPDATE lines SET is_active = false WHERE id = (SELECT line_id FROM schedules WHERE id = ?)",
+                scheduleId);
+        mvc.perform(put(PATH, SEEDED_TRIP, DEPARTURE).header(HttpHeaders.AUTHORIZATION, staff))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("TRIP_NOT_SCHEDULED"));
         assertThat(occurrences()).isZero();
     }
 

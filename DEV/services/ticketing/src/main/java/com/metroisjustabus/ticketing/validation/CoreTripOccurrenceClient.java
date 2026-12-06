@@ -2,6 +2,7 @@ package com.metroisjustabus.ticketing.validation;
 
 import com.metroisjustabus.ticketing.api.ApiErrorResponse;
 import com.metroisjustabus.ticketing.api.TicketingApiException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -23,7 +24,7 @@ public class CoreTripOccurrenceClient {
         this.client = client;
     }
 
-    public UUID resolve(UUID plannedTripId, LocalDate serviceDate, String jwt, String correlationId) {
+    public Occurrence resolve(UUID plannedTripId, LocalDate serviceDate, String jwt, String correlationId) {
         try {
             var request = client.put()
                     .uri("/api/v1/trip-occurrences/{plannedTripId}/{serviceDate}", plannedTripId, serviceDate)
@@ -35,10 +36,12 @@ public class CoreTripOccurrenceClient {
 
             if (response == null || response.occurrenceId() == null
                     || !plannedTripId.equals(response.plannedTripId())
-                    || !serviceDate.equals(response.serviceDate())) {
+                    || !serviceDate.equals(response.serviceDate())
+                    || response.scheduledDeparture() == null || response.scheduledArrival() == null
+                    || response.scheduledArrival().isBefore(response.scheduledDeparture())) {
                 throw unavailable();
             }
-            return response.occurrenceId();
+            return response;
         } catch (RestClientResponseException exception) {
             throw mapCoreError(exception);
         } catch (RestClientException exception) {
@@ -51,19 +54,25 @@ public class CoreTripOccurrenceClient {
             case 400 -> TicketingApiException.validation("Invalid trip occurrence request");
             case 401 -> TicketingApiException.unauthorized("INVALID_TOKEN", "Invalid bearer token");
             case 403 -> TicketingApiException.forbidden("FORBIDDEN", "Staff permission is required");
-            case 404 -> isUnknownTrip(exception)
-                    ? TicketingApiException.notFound(UNKNOWN_TRIP, "Planned trip was not found")
-                    : unavailable();
+            case 404 -> mapCoreNotFound(exception);
             default -> unavailable();
         };
     }
 
-    private static boolean isUnknownTrip(RestClientResponseException exception) {
+    private static TicketingApiException mapCoreNotFound(RestClientResponseException exception) {
         try {
             ApiErrorResponse response = exception.getResponseBodyAs(ApiErrorResponse.class);
-            return response != null && response.error() != null && UNKNOWN_TRIP.equals(response.error().code());
+            if (response == null || response.error() == null) {
+                return unavailable();
+            }
+            return switch (response.error().code()) {
+                case UNKNOWN_TRIP -> TicketingApiException.notFound(UNKNOWN_TRIP, "Planned trip was not found");
+                case "TRIP_NOT_SCHEDULED" -> TicketingApiException.notFound(
+                        "TRIP_NOT_SCHEDULED", "No usable trip timetable on the service date");
+                case null, default -> unavailable();
+            };
         } catch (RestClientException | IllegalStateException decodeException) {
-            return false;
+            return unavailable();
         }
     }
 
@@ -71,5 +80,6 @@ public class CoreTripOccurrenceClient {
         return TicketingApiException.unavailable(CORE_UNAVAILABLE, "Core could not resolve the trip occurrence");
     }
 
-    private record Occurrence(UUID occurrenceId, UUID plannedTripId, LocalDate serviceDate) { }
+    public record Occurrence(UUID occurrenceId, UUID plannedTripId, LocalDate serviceDate,
+                             Instant scheduledDeparture, Instant scheduledArrival) { }
 }

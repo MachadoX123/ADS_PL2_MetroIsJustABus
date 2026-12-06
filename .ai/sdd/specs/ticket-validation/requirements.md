@@ -23,7 +23,7 @@ The assignment's *Technical Description* requires validation at the point of use
 
 | ID | Requirement | Source |
 |---|---|---|
-| REQ-TVL-01 | Check an issued ticket for the requested dated trip occurrence and return an accepted or rejected outcome. | RF-027, RF-036 |
+| REQ-TVL-01 | Check an issued ticket for a trip scheduled on the requested departure date and return an accepted or rejected outcome. | RF-005, RF-027, RF-036 |
 | REQ-TVL-02 | Reject expired, cancelled or exhausted tickets, tickets outside the applicable validity window, tickets with no journeys remaining where a limit applies, and repeat use of the same ticket on the same occurrence. | RF-028 |
 | REQ-TVL-03 | Record every accepted validation with a stable validation ID, the ticket, the dated occurrence, the validation instant and the outcome. Return a reason for rejected validations using the project's API error convention where applicable. | RF-029, RF-055 |
 | REQ-TVL-04 | Require an `Idempotency-Key` for validation writes. Repeating a request must leave the original record and ticket update intact. A different key must not allow a second accepted validation for the same ticket and occurrence. | RF-028, RF-030, RNF-007 |
@@ -34,7 +34,8 @@ The assignment's *Technical Description* requires validation at the point of use
 
 ## 4. Integration and open decisions
 
-- Draft PR #13 identifies a dated occurrence by planned trip and service date. The service date is the date of the planned departure, including for validations after midnight. The proposed Core endpoint would expose the draft's existing occurrence resolver to Ticketing. The route and access contract are design decisions still to review.
+- Core identifies a dated occurrence by planned trip and service date. The service date is the date of the planned departure, including for validations after midnight. Core checks that the line and schedule are active and that the schedule's weekday matches the departure date.
+- PR #15 proposes opening new validations 15 minutes before scheduled departure and closing them 30 minutes after scheduled arrival, inclusive at both limits. The team still needs to confirm the proposed margins. Accepted requests remain replayable after the window.
 - Draft PR #13 already defines `ValidationEventOutbox.stageAcceptedValidation(validationId, occurrenceId, correlationId)`. The validation flow should reuse it. An accepted validation changes the ticket and stages the event atomically. Core applies the event asynchronously.
 - Confirm the validity durations provisionally implemented for RF-026: 365 days from issuance for journey tickets without a stored expiry and 30 days from first accepted validation for monthly passes. My Tickets projects `EXPIRADO` at read time without persisting a state transition. See design §3; the team has not yet approved these choices.
 - Specify the validator's authentication and authorisation, the validation request and response formats, and the behaviour when the same key is reused with a different payload in the design review.
@@ -121,4 +122,20 @@ Scenario: TVL-11 — Accept a valid ticket on a full trip (REQ-TVL-01, REQ-TVL-0
   When the validator submits a valid request
   Then the ticket is accepted and occupancy eventually increases by one
   And the occurrence is still flagged as full
+
+Scenario: TVL-12 — Reject a trip outside its weekly schedule (REQ-TVL-01, REQ-TVL-03, REQ-TVL-08)
+  Given an eligible ticket and a trip whose schedule does not apply on the supplied departure date
+  When the validator submits a new validation for that date
+  Then the simulator reports TRIP_NOT_SCHEDULED
+  And no dated occurrence, ticket debit, validation record or accepted event is created
+
+Scenario: TVL-13 — Validate within the scheduled trip window (REQ-TVL-01, REQ-TVL-03, REQ-TVL-04, REQ-TVL-08)
+  Given an eligible ticket and a trip with scheduled departures and arrivals for the supplied service date
+  When the validator submits a new validation at either limit or within the window
+  Then Ticketing accepts the attempt and records it for the original service date
+  When the validator submits a new attempt outside the window
+  Then Ticketing returns TRIP_VALIDATION_TOO_EARLY or TRIP_VALIDATION_TOO_LATE
+  And no ticket debit, validation record or accepted event is written for that attempt
+  When the validator retries an accepted attempt after the window closes
+  Then Ticketing returns the original acceptance
 ```

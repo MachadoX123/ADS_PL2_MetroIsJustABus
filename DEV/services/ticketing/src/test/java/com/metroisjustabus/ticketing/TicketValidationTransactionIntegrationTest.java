@@ -17,6 +17,7 @@ import com.metroisjustabus.ticketing.ticket.Ticket;
 import com.metroisjustabus.ticketing.ticket.TicketRepository;
 import com.metroisjustabus.ticketing.ticket.TicketState;
 import com.metroisjustabus.ticketing.validation.CoreTripOccurrenceClient;
+import com.metroisjustabus.ticketing.validation.CoreTripOccurrenceClient.Occurrence;
 import com.metroisjustabus.ticketing.validation.TicketValidationRepository;
 import com.metroisjustabus.ticketing.validation.TicketValidationService;
 import com.metroisjustabus.ticketing.validation.TicketValidationService.Request;
@@ -31,10 +32,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -49,9 +53,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @ActiveProfiles("test")
 class TicketValidationTransactionIntegrationTest {
 
-    private static final Instant NOW = Instant.parse("2026-11-28T23:30:00.123456789Z");
-    private static final Instant STORED_INSTANT = Instant.parse("2026-11-28T23:30:00.123456Z");
+    private static final Instant NOW = Instant.parse("2026-11-28T23:40:00.123456789Z");
+    private static final Instant STORED_INSTANT = Instant.parse("2026-11-28T23:40:00.123456Z");
     private static final LocalDate DATE = LocalDate.of(2026, 11, 28);
+    private static final Instant DEPARTURE = Instant.parse("2026-11-28T23:50:00Z");
+    private static final Instant ARRIVAL = Instant.parse("2026-11-29T00:15:00Z");
     private static final String JWT = "staff-fixture";
     private static final String TRACE = "validation-fixture";
 
@@ -83,7 +89,8 @@ class TicketValidationTransactionIntegrationTest {
     @BeforeEach
     void registerFixtures() {
         when(clock.instant()).thenReturn(NOW);
-        when(core.resolve(any(UUID.class), eq(DATE), eq(JWT), anyString())).thenReturn(occurrence);
+        when(core.resolve(any(UUID.class), eq(DATE), eq(JWT), anyString()))
+                .thenAnswer(call -> scheduledOccurrence(occurrence, call.getArgument(0)));
     }
 
     @Test
@@ -92,6 +99,7 @@ class TicketValidationTransactionIntegrationTest {
         String key = UUID.randomUUID().toString();
 
         Result accepted = validation.validate(request, operator, key, JWT, TRACE);
+        when(clock.instant()).thenReturn(Instant.parse("2026-11-29T01:00:00Z"));
         Result replay = validation.validate(request, operator, key, JWT, TRACE);
 
         assertFalse(accepted.replayed());
@@ -111,6 +119,44 @@ class TicketValidationTransactionIntegrationTest {
                 "SELECT correlation_id FROM validation_event_outbox WHERE id = ?",
                 String.class, accepted.validationId()));
         verify(core, times(1)).resolve(request.plannedTripId(), DATE, JWT, TRACE);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "2026-11-28T23:35:00Z",
+        "2026-11-29T00:15:00Z",
+        "2026-11-29T00:45:00Z"
+    })
+    void validate_InsideInclusiveTripWindow_Accepts(String validationTime) {
+        Request request = request(insertTicket("SINGLE_JOURNEY"));
+        when(clock.instant()).thenReturn(Instant.parse(validationTime));
+
+        Result result = validation.validate(request, operator, UUID.randomUUID().toString(), JWT, TRACE);
+
+        assertEquals("ACCEPTED", result.outcome());
+        assertEquals(1L, eventCount(occurrence));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "2026-11-21T23:30:00Z, TRIP_VALIDATION_TOO_EARLY",
+        "2026-11-28T09:00:00Z, TRIP_VALIDATION_TOO_EARLY",
+        "2026-11-28T23:34:59.999999Z, TRIP_VALIDATION_TOO_EARLY",
+        "2026-11-29T00:45:00.000001Z, TRIP_VALIDATION_TOO_LATE",
+        "2026-12-05T23:30:00Z, TRIP_VALIDATION_TOO_LATE"
+    })
+    void validate_OutsideTripWindow_RejectsWithoutWrites(String validationTime, String code) {
+        Request request = request(insertTicket("SINGLE_JOURNEY"));
+        when(clock.instant()).thenReturn(Instant.parse(validationTime));
+
+        TicketingApiException rejection = assertThrows(TicketingApiException.class,
+                () -> validation.validate(request, operator, UUID.randomUUID().toString(), JWT, TRACE));
+
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, rejection.status());
+        assertEquals(code, rejection.code());
+        assertEquals(1, storedTicket(request).getRemainingJourneys());
+        assertEquals(0L, historyCount(request.ticketId()));
+        assertEquals(0L, eventCount(occurrence));
     }
 
     @Test
@@ -214,7 +260,7 @@ class TicketValidationTransactionIntegrationTest {
         CyclicBarrier barrier = new CyclicBarrier(2);
         when(core.resolve(request.plannedTripId(), DATE, JWT, TRACE)).thenAnswer(call -> {
             barrier.await(10, TimeUnit.SECONDS);
-            return occurrence;
+            return scheduledOccurrence(occurrence, request.plannedTripId());
         });
 
         Result left;
@@ -238,11 +284,11 @@ class TicketValidationTransactionIntegrationTest {
         CyclicBarrier barrier = new CyclicBarrier(2);
         when(core.resolve(eq(first.plannedTripId()), eq(DATE), eq(JWT), eq(TRACE))).thenAnswer(call -> {
             barrier.await(10, TimeUnit.SECONDS);
-            return occurrence;
+            return scheduledOccurrence(occurrence, first.plannedTripId());
         });
         when(core.resolve(eq(second.plannedTripId()), eq(DATE), eq(JWT), eq(TRACE))).thenAnswer(call -> {
             barrier.await(10, TimeUnit.SECONDS);
-            return otherOccurrence;
+            return scheduledOccurrence(otherOccurrence, second.plannedTripId());
         });
     }
 
@@ -265,6 +311,10 @@ class TicketValidationTransactionIntegrationTest {
 
     private static Request request(UUID ticketId) {
         return new Request(ticketId, UUID.randomUUID(), DATE);
+    }
+
+    private static Occurrence scheduledOccurrence(UUID id, UUID plannedTripId) {
+        return new Occurrence(id, plannedTripId, DATE, DEPARTURE, ARRIVAL);
     }
 
     private Ticket storedTicket(Request request) {

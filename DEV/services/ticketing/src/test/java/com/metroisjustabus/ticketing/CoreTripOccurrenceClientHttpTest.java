@@ -11,7 +11,9 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import com.metroisjustabus.ticketing.api.TicketingApiException;
 import com.metroisjustabus.ticketing.validation.CoreTripOccurrenceClient;
+import com.metroisjustabus.ticketing.validation.CoreTripOccurrenceClient.Occurrence;
 import java.net.SocketTimeoutException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -27,6 +29,8 @@ class CoreTripOccurrenceClientHttpTest {
 
     private static final UUID PLANNED_TRIP_ID = UUID.randomUUID();
     private static final LocalDate DEPARTURE_DATE = LocalDate.of(2026, 11, 28);
+    private static final Instant DEPARTURE = Instant.parse("2026-11-28T23:50:00Z");
+    private static final Instant ARRIVAL = Instant.parse("2026-11-29T00:15:00Z");
     private static final String BASE_URL = "http://core:8080";
     private static final String REQUEST_URL = BASE_URL + "/api/v1/trip-occurrences/"
             + PLANNED_TRIP_ID + "/" + DEPARTURE_DATE;
@@ -43,23 +47,26 @@ class CoreTripOccurrenceClientHttpTest {
                 .andExpect(header("Authorization", "Bearer staff-fixture"))
                 .andExpect(header("X-Correlation-ID", "validation-42"))
                 .andRespond(withSuccess("""
-                        {"occurrenceId":"%s","plannedTripId":"%s","serviceDate":"%s"}
-                        """.formatted(occurrenceId, PLANNED_TRIP_ID, DEPARTURE_DATE),
+                        {"occurrenceId":"%s","plannedTripId":"%s","serviceDate":"%s",
+                         "scheduledDeparture":"%s","scheduledArrival":"%s"}
+                        """.formatted(occurrenceId, PLANNED_TRIP_ID, DEPARTURE_DATE, DEPARTURE, ARRIVAL),
                         MediaType.APPLICATION_JSON));
 
-        assertEquals(occurrenceId, client.resolve(PLANNED_TRIP_ID, DEPARTURE_DATE, "staff-fixture", "validation-42"));
+        assertEquals(new Occurrence(occurrenceId, PLANNED_TRIP_ID, DEPARTURE_DATE, DEPARTURE, ARRIVAL),
+                client.resolve(PLANNED_TRIP_ID, DEPARTURE_DATE, "staff-fixture", "validation-42"));
         core.verify();
     }
 
-    @Test
-    void resolve_UnknownTrip_MapsCoreNotFoundReason() {
+    @ParameterizedTest
+    @CsvSource({"PLANNED_TRIP_NOT_FOUND", "TRIP_NOT_SCHEDULED"})
+    void resolve_KnownCoreNotFoundReason_PreservesRejection(String code) {
         core.expect(requestTo(REQUEST_URL)).andRespond(withStatus(HttpStatus.NOT_FOUND)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("""
-                        {"error":{"code":"PLANNED_TRIP_NOT_FOUND","message":"Planned trip was not found"}}
-                        """));
+                        {"error":{"code":"%s","message":"Core rejected the trip"}}
+                        """.formatted(code)));
 
-        assertFailure(HttpStatus.NOT_FOUND, "PLANNED_TRIP_NOT_FOUND");
+        assertFailure(HttpStatus.NOT_FOUND, code);
     }
 
     @ParameterizedTest
@@ -79,8 +86,21 @@ class CoreTripOccurrenceClientHttpTest {
     @Test
     void resolve_MismatchedServiceDate_RejectsCoreResponse() {
         core.expect(requestTo(REQUEST_URL)).andRespond(withSuccess("""
-                {"occurrenceId":"%s","plannedTripId":"%s","serviceDate":"%s"}
-                """.formatted(UUID.randomUUID(), PLANNED_TRIP_ID, DEPARTURE_DATE.plusDays(1)),
+                {"occurrenceId":"%s","plannedTripId":"%s","serviceDate":"%s",
+                 "scheduledDeparture":"%s","scheduledArrival":"%s"}
+                """.formatted(UUID.randomUUID(), PLANNED_TRIP_ID, DEPARTURE_DATE.plusDays(1), DEPARTURE, ARRIVAL),
+                MediaType.APPLICATION_JSON));
+
+        assertFailure(HttpStatus.SERVICE_UNAVAILABLE, "CORE_OCCURRENCE_UNAVAILABLE");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"null", "\"2026-11-28T23:00:00Z\""})
+    void resolve_MissingOrReversedTimetable_RejectsCoreResponse(String arrival) {
+        core.expect(requestTo(REQUEST_URL)).andRespond(withSuccess("""
+                {"occurrenceId":"%s","plannedTripId":"%s","serviceDate":"%s",
+                 "scheduledDeparture":"%s","scheduledArrival":%s}
+                """.formatted(UUID.randomUUID(), PLANNED_TRIP_ID, DEPARTURE_DATE, DEPARTURE, arrival),
                 MediaType.APPLICATION_JSON));
 
         assertFailure(HttpStatus.SERVICE_UNAVAILABLE, "CORE_OCCURRENCE_UNAVAILABLE");

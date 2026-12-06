@@ -390,10 +390,14 @@ class TicketValidationAcceptanceTest {
                         """.formatted(passenger ? PASSENGER_ID : OPERATOR_ID, passenger ? "passenger" : "staff"));
             });
             String occurrencePath = "/api/v1/trip-occurrences/" + PLANNED_TRIP_ID + "/" + SERVICE_DATE;
-            server.createContext(occurrencePath, exchange -> respondJson(exchange, "PUT",
-                    """
-                    {"occurrenceId":"%s","plannedTripId":"%s","serviceDate":"%s"}
-                    """.formatted(OCCURRENCE_ID, PLANNED_TRIP_ID, SERVICE_DATE)));
+            server.createContext(occurrencePath, exchange -> {
+                Instant departure = Instant.now();
+                respondJson(exchange, "PUT", """
+                        {"occurrenceId":"%s","plannedTripId":"%s","serviceDate":"%s",
+                         "scheduledDeparture":"%s","scheduledArrival":"%s"}
+                        """.formatted(OCCURRENCE_ID, PLANNED_TRIP_ID, SERVICE_DATE, departure,
+                        departure.plusSeconds(1800)));
+            });
             String unavailablePath = "/api/v1/trip-occurrences/" + UNAVAILABLE_TRIP_ID + "/" + SERVICE_DATE;
             server.createContext(unavailablePath, exchange -> {
                 try {

@@ -5,8 +5,10 @@ import com.metroisjustabus.ticketing.purchase.api.IdempotencyKeyValidator;
 import com.metroisjustabus.ticketing.ticket.Ticket;
 import com.metroisjustabus.ticketing.ticket.TicketRepository;
 import com.metroisjustabus.ticketing.ticket.TicketValidationRules;
+import com.metroisjustabus.ticketing.validation.CoreTripOccurrenceClient.Occurrence;
 import com.metroisjustabus.ticketing.validation.events.ValidationEventOutbox;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -24,6 +26,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** Coordinates occurrence resolution and the local ticket acceptance transaction. */
 @Service
 public class TicketValidationService {
+
+    private static final Duration LEAD_TIME = Duration.ofMinutes(15);
+    private static final Duration ARRIVAL_GRACE_PERIOD = Duration.ofMinutes(30);
 
     private final CoreTripOccurrenceClient core;
     private final TicketRepository tickets;
@@ -56,10 +61,10 @@ public class TicketValidationService {
             return existing.get();
         }
 
-        UUID occurrenceId = core.resolve(request.plannedTripId(), request.serviceDate(), jwt, correlationId);
+        Occurrence occurrence = core.resolve(request.plannedTripId(), request.serviceDate(), jwt, correlationId);
         try {
             return acceptanceTransaction.execute(
-                    status -> accept(request, operatorId, key, occurrenceId, correlationId));
+                    status -> accept(request, operatorId, key, occurrence, correlationId));
         } catch (DataIntegrityViolationException exception) {
             // A competing request may have committed the key while this transaction was open.
             // Look it up outside the failed transaction.
@@ -67,7 +72,7 @@ public class TicketValidationService {
         }
     }
 
-    private Result accept(Request request, UUID operatorId, String key, UUID occurrenceId, String correlationId) {
+    private Result accept(Request request, UUID operatorId, String key, Occurrence occurrence, String correlationId) {
         Ticket ticket = tickets.findByIdForUpdate(request.ticketId())
                 .orElseThrow(() -> TicketingApiException.notFound("TICKET_NOT_FOUND", "Ticket was not found"));
 
@@ -75,12 +80,15 @@ public class TicketValidationService {
         if (existing.isPresent()) {
             return existing.get();
         }
+        UUID occurrenceId = occurrence.occurrenceId();
         if (validations.existsByTicketIdAndOccurrenceId(request.ticketId(), occurrenceId)) {
             throw TicketingApiException.conflict(
                     "TICKET_ALREADY_USED_ON_OCCURRENCE", "Ticket was already used on this trip occurrence");
         }
 
-        Instant validatedAt = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        Instant now = clock.instant();
+        requireOpenValidationWindow(occurrence, now);
+        Instant validatedAt = now.truncatedTo(ChronoUnit.MICROS);
         rules.apply(ticket, validatedAt);
         TicketValidation accepted = validations.saveAndFlush(new TicketValidation(
                 request.ticketId(), occurrenceId, request.plannedTripId(), request.serviceDate(),
@@ -90,6 +98,17 @@ public class TicketValidationService {
             throw new IllegalStateException("A new validation event was already staged");
         }
         return Result.from(accepted, false);
+    }
+
+    private static void requireOpenValidationWindow(Occurrence occurrence, Instant validatedAt) {
+        if (validatedAt.isBefore(occurrence.scheduledDeparture().minus(LEAD_TIME))) {
+            throw TicketingApiException.businessRule(
+                    "TRIP_VALIDATION_TOO_EARLY", "Validation opens 15 minutes before scheduled departure");
+        }
+        if (validatedAt.isAfter(occurrence.scheduledArrival().plus(ARRIVAL_GRACE_PERIOD))) {
+            throw TicketingApiException.businessRule(
+                    "TRIP_VALIDATION_TOO_LATE", "Validation closes 30 minutes after scheduled arrival");
+        }
     }
 
     private Optional<Result> replay(Request request, UUID operatorId, String key) {

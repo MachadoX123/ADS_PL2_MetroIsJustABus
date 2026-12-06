@@ -2,7 +2,7 @@
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import datetime, timedelta
 import json
 import os
 from pathlib import Path
@@ -154,15 +154,32 @@ def run_scenarios(stack, gateway, load):
     staff = gateway.login(staff_email, password, "staff")
     passenger = gateway.login(passenger_email, password, "passenger")
 
-    day = stack.sql("core_db", "SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Lisbon')::date;")
-    day = date.fromisoformat(day).isoformat()
-    line_id, schedule_id = (UUID(value) for value in stack.sql("core_db", """
-        SELECT line_id, id FROM schedules WHERE is_active ORDER BY id LIMIT 1;
-        """).split("|"))
+    departure = datetime.fromisoformat(stack.sql("core_db", """
+        SELECT date_trunc('minute', CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Lisbon');
+        """))
+    arrival = departure + timedelta(minutes=45)
+    day = departure.date().isoformat()
+    line_id = UUID(stack.sql("core_db", "SELECT id FROM lines WHERE is_active ORDER BY id LIMIT 1;"))
+    schedule_id = uuid4()
     trip = uuid4()
     stack.sql("core_db", f"""
+        INSERT INTO schedules (id, line_id, name, day_of_week)
+        VALUES ('{schedule_id}', '{line_id}', 'TVL10-{suffix}',
+                UPPER(TO_CHAR(DATE '{day}', 'FMDay'))::day_of_week_enum);
         INSERT INTO planned_trips (id, schedule_id, trip_number, capacity, direction)
         VALUES ('{trip}', '{schedule_id}', 'TVL10-{suffix}', 1, 'OUTBOUND');
+        WITH fixture_stops AS (
+            SELECT stop_id, row_number() OVER (ORDER BY sequence_number) AS position
+            FROM line_stops
+            WHERE line_id = '{line_id}'
+            ORDER BY sequence_number
+            LIMIT 2
+        )
+        INSERT INTO daily_occurrences (planned_trip_id, stop_id, expected_time, sequence_number)
+        SELECT '{trip}', stop_id,
+               CASE WHEN position = 1 THEN TIME '{departure.time()}' ELSE TIME '{arrival.time()}' END,
+               position
+        FROM fixture_stops;
         """)
     occupancy_path = f"/api/v1/lines/{line_id}/staff/trip-occupancy?serviceDate={day}"
 
@@ -183,6 +200,22 @@ def run_scenarios(stack, gateway, load):
     first_ticket = buy(gateway, passenger, single)
     second_ticket = buy(gateway, passenger, single)
     first_key = str(uuid4())
+
+    wrong_day = (departure.date() + timedelta(days=1)).isoformat()
+    gateway.simulate(first_ticket, trip, wrong_day, first_key, staff, 1, "TRIP_NOT_SCHEDULED")
+    require(stack.sql("core_db", f"""
+        SELECT COUNT(*) FROM trip_occurrences WHERE planned_trip_id = '{trip}' AND service_date = '{wrong_day}';
+        """) == "0", "Rejection must not create an off-schedule occurrence")
+    next_week = (departure.date() + timedelta(days=7)).isoformat()
+    last_week = (departure.date() - timedelta(days=7)).isoformat()
+    gateway.simulate(first_ticket, trip, next_week, first_key, staff, 1, "TRIP_VALIDATION_TOO_EARLY")
+    gateway.simulate(first_ticket, trip, last_week, first_key, staff, 1, "TRIP_VALIDATION_TOO_LATE")
+    require(stack.sql("ticketing_db", f"""
+        SELECT COUNT(*) FROM ticket_validations WHERE ticket_id = '{first_ticket}';
+        """) == "0", "Rejection must not record a validation")
+    require(stack.sql("ticketing_db", f"SELECT COUNT(*) FROM {OUTBOX};") == "0",
+            "Rejection must not stage an event")
+    print("PASS: off-schedule and out-of-window validations were refused without recording a validation or event.")
 
     gateway.simulate(first_ticket, trip, day, first_key, staff, 0, "Accepted (HTTP 201)")
     validation, occurrence = persisted_validation(stack, first_ticket)

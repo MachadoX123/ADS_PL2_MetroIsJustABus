@@ -22,7 +22,13 @@ This review uses the official project statement, pp. 7–8, the [team requiremen
 
 ### PL7 follow-up to RV-02 and RV-03
 
-A minimal Ticketing increment implements provisional defaults of 365 fixed days from issuance for journey tickets without a stored expiry and 30 fixed days from first acceptance for monthly passes. My Tickets derives `EXPIRADO` on read for elapsed `COMPRADO`/`ATIVO` tickets and returns the effective deadline. Stored expiry and terminal states retain precedence. These are implementation proposals, not approved team decisions; the original PL6 findings remain historical. The new regression results must be recorded after execution. RV-01 and RV-04 remain open and no Core or outbox changes are included.
+A minimal Ticketing increment implements provisional defaults of 365 fixed days from issuance for journey tickets without a stored expiry and 30 fixed days from first acceptance for monthly passes. My Tickets derives `EXPIRADO` on read for elapsed `COMPRADO`/`ATIVO` tickets and returns the effective deadline. Stored expiry and terminal states retain precedence. These are implementation proposals, not approved team decisions; the original PL6 findings remain historical. The new regression results must be recorded after execution. At that checkpoint, RV-01 and RV-04 remained open. The calendar follow-up below addresses the weekly schedule portion of RV-01.
+
+### PR #15 calendar follow-up (2026-12-06)
+
+The review found that a planned trip could be validated for a date outside its weekly schedule, including trips attached to inactive schedules or lines. The Core endpoint used by Ticketing now checks the active weekly schedule before resolving an occurrence. The audit also found that the date-scoped occupancy query includes trips from other weekdays. That finding belongs to RF-037. Holiday and special calendars and cancellation scope remain open decisions.
+
+The PR now proposes a window for new validations, from 15 minutes before scheduled departure to 30 minutes after scheduled arrival. The Core records planned stop times and lacks a real arrival timestamp. The margins are a proposed project policy for review. The Ticketing transaction applies the window using the server clock.
 
 ## 2. Traceability matrix
 

@@ -50,26 +50,30 @@ Use Jakarta-validated request records and explicit response records. Errors use 
 |---|---|
 | 400 | Missing or malformed fields, date or idempotency key. |
 | 401 / 403 | The existing authentication and authorisation flow denies the request. |
-| 404 | Ticket or planned trip not found. |
+| 404 | Ticket or planned trip not found, or `TRIP_NOT_SCHEDULED` for the supplied service date. |
 | 409 | `IDEMPOTENCY_KEY_REUSED` for a key previously accepted with a different request. `TICKET_ALREADY_USED_ON_OCCURRENCE` for another attempt against the same ticket and occurrence. |
-| 422 | Business rejection such as `TICKET_EXPIRED`, `TICKET_CANCELLED` or `TICKET_EXHAUSTED`. |
+| 422 | Business rejection such as `TICKET_EXPIRED`, `TICKET_CANCELLED`, `TICKET_EXHAUSTED`, `TRIP_VALIDATION_TOO_EARLY` or `TRIP_VALIDATION_TOO_LATE`. |
 | 503 | Core could not resolve the occurrence because it was unavailable. The attempt can be retried. |
 
 ### Ticketing → Core
 
-Proposed internal route `PUT /api/v1/trip-occurrences/{plannedTripId}/{serviceDate}`. Both path fields are required. Use a UUID and an ISO date (`YYYY-MM-DD`). Core resolves or creates the record through `TripOccupancyService.resolveOrCreateOccurrence` and returns `200` with:
+Internal route `PUT /api/v1/trip-occurrences/{plannedTripId}/{serviceDate}`. Both path fields are required. Use a UUID and an ISO date (`YYYY-MM-DD`). Core checks the schedule and resolves the record through `TripOccupancyService.resolveScheduledOccurrence` and returns `200` with:
 
 ```json
 {
   "occurrenceId": "59c410ee-af25-4c89-aad8-aa4e65c62632",
   "plannedTripId": "41ac6879-29e7-4aea-ab57-6b5bd78b2af4",
-  "serviceDate": "2026-11-28"
+  "serviceDate": "2026-11-28",
+  "scheduledDeparture": "2026-11-28T23:50:00Z",
+  "scheduledArrival": "2026-11-29T00:15:00Z"
 }
 ```
 
-Return `400` for invalid input, `401` or `403` for denied access, and `404` for an unknown planned trip. Retrying a valid request returns the same occurrence UUID. Call Core directly over the Compose service network. The proposed path is outside the current gateway's Core proxy routes. Leave it out of the public gateway and enforce authorisation in Core as well.
+Return `400` for invalid input, `401` or `403` for denied access, and `404` for an unknown planned trip or one that does not run on the supplied service date. Retrying a valid request returns the same occurrence UUID. Call Core directly over the Compose service network. The proposed path is outside the current gateway's Core proxy routes. Leave it out of the public gateway and enforce authorisation in Core as well.
 
-The resolver in draft PR #13 checks planned-trip existence and gives the pair a stable UUID. Confirm any additional service-calendar checks with the team before treating them as rejection rules. Apply the existing Core timeout and correlation conventions. Forward the verified operator's staff token under the proposed first-slice access model.
+The Core endpoint for Ticketing resolves occurrences for an active line and schedule whose weekday matches the planned departure date. Core derives the two instants from the stop timetable in `Europe/Lisbon`, starting on the service date and advancing the local date when the stop time wraps past midnight in sequence order. A mismatch or missing usable timetable yields `TRIP_NOT_SCHEDULED`. The client requires both times and refuses an incomplete or reversed interval as a Core resolution failure. Date-specific holiday or special schedules and cancellations need an explicit policy. Apply the existing Core timeout and correlation conventions and forward the verified operator's staff token.
+
+Ticketing checks new attempts against the scheduled window after locking the ticket and checking for replay and prior use. The window opens at departure minus 15 minutes and closes at last-stop arrival plus 30 minutes, inclusive. The server clock is also the source of the validation timestamp. The arrival margin is fixed and is based on the published timetable. An out-of-window attempt writes no ticket change, history or outbox event. Core can already have resolved the dated occurrence for that attempt. Previously accepted requests can be replayed after the window closes.
 
 ## 3. Ticket data and policy
 
@@ -115,7 +119,7 @@ sequenceDiagram
     participant Broker as RabbitMQ
     Simulator->>Ticketing: Validate ticket for planned trip and service date
     Ticketing->>Core: Resolve dated occurrence
-    Core-->>Ticketing: Occurrence UUID
+    Core-->>Ticketing: Occurrence UUID and scheduled times
     Note over Ticketing,DB: One transaction for accepted validation
     Ticketing->>DB: Lock ticket, save validation, update ticket, stage event
     DB-->>Ticketing: Commit
