@@ -1,7 +1,9 @@
 package com.metroisjustabus.ticketing.security;
 
+import com.metroisjustabus.ticketing.validation.api.TicketValidationController;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,14 +22,18 @@ import org.springframework.web.client.RestClient;
 public class TicketingSecurityConfiguration {
 
     @Bean
-    CoreIdentityClient coreIdentityClient(
+    RestClient coreRestClient(
             @Value("${ticketing.auth.core-base-url}") String baseUrl,
             @Value("${ticketing.auth.connect-timeout-ms:1000}") int connectTimeoutMs,
             @Value("${ticketing.auth.read-timeout-ms:2000}") int readTimeoutMs) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(connectTimeoutMs);
         factory.setReadTimeout(readTimeoutMs);
-        RestClient client = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
+        return RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
+    }
+
+    @Bean
+    CoreIdentityClient coreIdentityClient(@Qualifier("coreRestClient") RestClient client) {
         return new CoreIdentityClient(client);
     }
 
@@ -50,6 +56,7 @@ public class TicketingSecurityConfiguration {
                 .requestMatchers(HttpMethod.GET, "/api/v1/ticketing/ticket-types",
                         "/api/v1/ticketing/ticket-types/**").permitAll()
                 .requestMatchers("/error").permitAll()
+                .requestMatchers(HttpMethod.POST, TicketValidationController.PATH).hasRole("STAFF")
                 .requestMatchers("/api/v1/ticketing/purchases", "/api/v1/ticketing/purchases/**",
                         "/api/v1/ticketing/tickets", "/api/v1/ticketing/tickets/**").hasRole("PASSENGER")
                 .requestMatchers("/api/v1/ticketing/ticket-types", "/api/v1/ticketing/ticket-types/**")

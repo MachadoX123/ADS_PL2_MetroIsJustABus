@@ -3,6 +3,8 @@ package com.metroisjustabus.core.controller;
 import com.metroisjustabus.core.domain.TripOccurrence;
 import com.metroisjustabus.core.dto.ApiErrorResponse;
 import com.metroisjustabus.core.service.TripOccupancyService;
+import com.metroisjustabus.core.service.TripOccupancyService.ScheduledOccurrence;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.UUID;
@@ -37,8 +39,10 @@ public class TripOccurrenceController {
             throw new InvalidOccurrenceRequestException();
         }
 
-        TripOccurrence occurrence = occupancy.resolveOrCreateOccurrence(tripId, date);
-        return new OccurrenceResponse(occurrence.id(), occurrence.plannedTripId(), occurrence.serviceDate());
+        ScheduledOccurrence scheduled = occupancy.resolveScheduledOccurrence(tripId, date);
+        TripOccurrence occurrence = scheduled.occurrence();
+        return new OccurrenceResponse(occurrence.id(), occurrence.plannedTripId(), occurrence.serviceDate(),
+                scheduled.scheduledDeparture(), scheduled.scheduledArrival());
     }
 
     @ExceptionHandler(InvalidOccurrenceRequestException.class)
@@ -47,7 +51,8 @@ public class TripOccurrenceController {
                 "VALIDATION_ERROR", "A valid planned trip UUID and service date in YYYY-MM-DD format are required")));
     }
 
-    public record OccurrenceResponse(UUID occurrenceId, UUID plannedTripId, LocalDate serviceDate) {}
+    public record OccurrenceResponse(UUID occurrenceId, UUID plannedTripId, LocalDate serviceDate,
+                                     Instant scheduledDeparture, Instant scheduledArrival) {}
 
     private static class InvalidOccurrenceRequestException extends RuntimeException {
         InvalidOccurrenceRequestException() {}

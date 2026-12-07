@@ -4,6 +4,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -25,11 +26,16 @@ import io.jsonwebtoken.security.Keys;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.UUID;
 import javax.crypto.SecretKey;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -56,6 +62,7 @@ class PassengerTicketsIntegrationTest {
 
     private static final String SECRET = "0123456789abcdef0123456789abcdef";
     private static final String PATH = "/api/v1/ticketing/tickets";
+    private static final Instant NOW = Instant.parse("2026-11-28T15:00:00Z");
 
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
@@ -74,6 +81,12 @@ class PassengerTicketsIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper mapper;
     @MockBean CoreIdentityClient core;
+    @MockBean(name = "ticketValidationClock") Clock clock;
+
+    @BeforeEach
+    void setClock() {
+        when(clock.instant()).thenReturn(NOW);
+    }
 
     @Test
     void noTickets_ReturnsEmptyArrayAndNoStore() throws Exception {
@@ -128,14 +141,15 @@ class PassengerTicketsIntegrationTest {
     @Test
     void purchasedSingleJourney_ContainsTypeStateAndAvailableQuota() throws Exception {
         UUID passenger = UUID.randomUUID();
-        UUID id = fixture(passenger, "SINGLE_JOURNEY", 1, "COMPRADO", null, null, Instant.now());
+        UUID id = fixture(passenger, "SINGLE_JOURNEY", 1, "COMPRADO", null, null, NOW);
         mvc.perform(get(PATH).header("Authorization", bearer(passenger)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].ticketId").value(id.toString()))
                 .andExpect(jsonPath("$[0].ticketTypeId").isNotEmpty())
                 .andExpect(jsonPath("$[0].ticketTypeName").value("Test SINGLE_JOURNEY"))
                 .andExpect(jsonPath("$[0].state").value("COMPRADO"))
-                .andExpect(jsonPath("$[0].remainingJourneys").value(1));
+                .andExpect(jsonPath("$[0].remainingJourneys").value(1))
+                .andExpect(jsonPath("$[0].expiresAt").value(NOW.plus(365, ChronoUnit.DAYS).toString()));
     }
 
     @Test
@@ -153,14 +167,47 @@ class PassengerTicketsIntegrationTest {
     @Test
     void previouslyValidatedTicket_ReturnsPersistedStateAndActualValidity() throws Exception {
         UUID passenger = UUID.randomUUID();
-        Instant first = Instant.parse("2026-11-20T10:15:30Z");
-        Instant expiry = Instant.parse("2026-11-21T10:15:30Z");
+        Instant first = NOW.minus(1, ChronoUnit.HOURS);
+        Instant expiry = first.plus(24, ChronoUnit.HOURS);
         fixture(passenger, "DAILY_24H", null, "ATIVO", first, expiry, Instant.now());
         JsonNode ticket = json(mvc.perform(get(PATH).header("Authorization", bearer(passenger)))
                 .andExpect(status().isOk()).andReturn()).get(0);
         assertEquals("ATIVO", ticket.path("state").asText());
         assertEquals(first, Instant.parse(ticket.path("firstValidatedAt").asText()));
         assertEquals(expiry, Instant.parse(ticket.path("expiresAt").asText()));
+    }
+
+    @Test
+    void elapsedJourneyWithoutStoredExpiry_ProjectsExpiryWithoutChangingDatabase() throws Exception {
+        UUID passenger = UUID.randomUUID();
+        Instant issued = NOW.minus(365, ChronoUnit.DAYS);
+        UUID id = fixture(passenger, "TEN_JOURNEYS", 10, "COMPRADO", null, null, issued);
+
+        JsonNode ticket = json(mvc.perform(get(PATH).header("Authorization", bearer(passenger)))
+                .andExpect(status().isOk()).andReturn()).get(0);
+        assertEquals("EXPIRADO", ticket.path("state").asText());
+        assertEquals(NOW, Instant.parse(ticket.path("expiresAt").asText()));
+        assertEquals(10, ticket.path("remainingJourneys").asInt());
+        var stored = jdbc.queryForMap("SELECT state, expires_at, updated_at FROM tickets WHERE id = ?", id);
+        assertEquals("COMPRADO", stored.get("state"));
+        assertNull(stored.get("expires_at"));
+        assertEquals(Timestamp.from(issued), stored.get("updated_at"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ATIVO", "CANCELADO", "ESGOTADO", "EXPIRADO"})
+    void elapsedStoredWindow_ProjectsExpiryButPreservesTerminalStates(String state) throws Exception {
+        UUID passenger = UUID.randomUUID();
+        Instant first = NOW.minus(30, ChronoUnit.DAYS);
+        boolean exhausted = "ESGOTADO".equals(state);
+        UUID id = fixture(passenger, exhausted ? "SINGLE_JOURNEY" : "MONTHLY_PASS",
+                exhausted ? 0 : null, state, first, NOW, first);
+        String expected = "ATIVO".equals(state) ? "EXPIRADO" : state;
+
+        mvc.perform(get(PATH).header("Authorization", bearer(passenger)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].state").value(expected));
+        assertEquals(state, jdbc.queryForObject("SELECT state FROM tickets WHERE id = ?", String.class, id));
     }
 
     @Test
@@ -286,12 +333,14 @@ class PassengerTicketsIntegrationTest {
         UUID ticketTypeId = UUID.randomUUID();
         UUID purchaseId = UUID.randomUUID();
         UUID ticketId = UUID.randomUUID();
+        // An exhausted ticket still belongs to a type with a positive journey limit.
+        Integer journeyLimit = Integer.valueOf(0).equals(remaining) ? Integer.valueOf(1) : remaining;
         jdbc.update("""
                 INSERT INTO ticket_types (id, code, name, price_amount, currency_code,
                                          journey_limit, validity_policy, is_available)
                 VALUES (?, ?, ?, ?, 'EUR', ?, 'FIRST_ACCEPTED_VALIDATION', TRUE)
                 """, ticketTypeId, "T-" + ticketTypeId, "Test " + typeCode,
-                new BigDecimal("2.50"), remaining);
+                new BigDecimal("2.50"), journeyLimit);
         jdbc.update("""
                 INSERT INTO purchases (id, passenger_id, ticket_type_id, idempotency_key,
                                        request_fingerprint, status, amount_snapshot,

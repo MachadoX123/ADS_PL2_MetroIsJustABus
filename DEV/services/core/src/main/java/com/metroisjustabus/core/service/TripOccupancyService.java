@@ -4,7 +4,12 @@ import com.metroisjustabus.core.domain.TripOccurrence;
 import com.metroisjustabus.core.domain.TripOccupancyStatus;
 import com.metroisjustabus.core.exception.ResourceNotFoundException;
 import com.metroisjustabus.core.exception.ValidationOccurrenceConflictException;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -16,9 +21,68 @@ import org.springframework.transaction.annotation.Transactional;
 public class TripOccupancyService {
 
     private final JdbcTemplate jdbc;
+    private final ZoneId serviceZone;
 
-    public TripOccupancyService(JdbcTemplate jdbc) {
+    public TripOccupancyService(JdbcTemplate jdbc, Clock serviceClock) {
         this.jdbc = jdbc;
+        this.serviceZone = serviceClock.getZone();
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ScheduledOccurrence resolveScheduledOccurrence(UUID plannedTripId, LocalDate serviceDate) {
+        Objects.requireNonNull(plannedTripId, "plannedTripId");
+        Objects.requireNonNull(serviceDate, "serviceDate");
+
+        Boolean scheduled = jdbc.query("""
+                SELECT line.is_active AND schedule.is_active
+                       AND schedule.day_of_week = CAST(? AS day_of_week_enum) AS scheduled
+                FROM planned_trips AS trip
+                JOIN schedules AS schedule ON schedule.id = trip.schedule_id
+                JOIN lines AS line ON line.id = schedule.line_id
+                WHERE trip.id = ?
+                FOR SHARE OF trip, schedule, line
+                """, rows -> {
+                    if (rows.next()) {
+                        return rows.getBoolean("scheduled");
+                    }
+                    return null;
+                }, serviceDate.getDayOfWeek().name(), plannedTripId);
+        if (scheduled == null) {
+            throw new ResourceNotFoundException("PLANNED_TRIP_NOT_FOUND", "Planned trip was not found");
+        }
+        if (!scheduled) {
+            throw new ResourceNotFoundException("TRIP_NOT_SCHEDULED", "Planned trip does not run on the service date");
+        }
+
+        List<LocalTime> stopTimes = jdbc.query("""
+                SELECT expected_time FROM daily_occurrences
+                WHERE planned_trip_id = ?
+                ORDER BY sequence_number
+                """, (row, index) -> row.getObject("expected_time", LocalTime.class), plannedTripId);
+        if (stopTimes.isEmpty()) {
+            throw missingTimetable();
+        }
+
+        LocalDate lastStopDate = serviceDate;
+        LocalTime previous = stopTimes.getFirst();
+        for (LocalTime time : stopTimes.subList(1, stopTimes.size())) {
+            if (time.isBefore(previous)) {
+                lastStopDate = lastStopDate.plusDays(1);
+            }
+            previous = time;
+        }
+        Instant departure = serviceDate.atTime(stopTimes.getFirst()).atZone(serviceZone).toInstant();
+        Instant arrival = lastStopDate.atTime(stopTimes.getLast()).atZone(serviceZone).toInstant();
+        if (arrival.isBefore(departure)) {
+            throw missingTimetable();
+        }
+        return new ScheduledOccurrence(resolveOrCreateOccurrence(plannedTripId, serviceDate), departure, arrival);
+    }
+
+    public record ScheduledOccurrence(TripOccurrence occurrence, Instant scheduledDeparture, Instant scheduledArrival) {}
+
+    private static ResourceNotFoundException missingTimetable() {
+        return new ResourceNotFoundException("TRIP_NOT_SCHEDULED", "Planned trip has no usable stop timetable");
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
