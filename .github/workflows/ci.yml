@@ -187,8 +187,15 @@ jobs:
   # ─── Docker Build & Push (versioned artifacts, RP-014/RP-018) ───────────
   docker-build:
     name: Docker — Build & Push Images
-    needs: [changes, core, ticketing, notifications]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [changes, frontend, core, ticketing, notifications]
+    if: >-
+      always() &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      needs.frontend.result != 'failure' &&
+      needs.core.result != 'failure' &&
+      needs.ticketing.result != 'failure' &&
+      needs.notifications.result != 'failure'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -196,6 +203,9 @@ jobs:
     strategy:
       matrix:
         include:
+          - service: frontend
+            dockerfile: DEV/frontend/Dockerfile
+            context: DEV/frontend
           - service: core
             dockerfile: DEV/services/core/Dockerfile
             context: DEV/services/core
