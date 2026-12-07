@@ -130,11 +130,11 @@ O MetroIsJustABus gere uma rede urbana de autocarros (linhas, paragens, horário
 | ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
 |---|---|---|---|---|---|---|
 | RF-048 | O staff gere linhas, paragens e a sequência de paragens de cada linha. | Staff | M | AS-02 | "maintaining network and schedule information" (*Technical Description*) | **Em curso** (`20-feat-staff-operations`, implementado no PR #21) |
-| RF-049 | O staff gere horários, viagens planeadas e respetivas capacidades. | Staff | M | AS-03 | idem | **Em curso** (`20-feat-staff-operations`, implementado no PR #21) |
+| RF-049 | O staff gere horários, viagens planeadas e respetivas capacidades. | Staff | M | AS-03 | idem | **Parcial** (capacidade em `main` no PR #13; gestão de horários e viagens implementada no PR #21) |
 | RF-050 | O staff gere o catálogo de bilhetes. | Staff | M | AS-06 | "managing ticket-related information" (*Technical Description*) | **Em curso** (`20-feat-staff-operations`, implementado no PR #21) |
 | RF-051 | O staff regista e gere disrupções (ver 1.2). | Staff | M | AS-04 | "registering and managing disruptions" (*Technical Description*) | **Implementado** (`11-feat-disruption-management`, merged `main`; edição/melhorias em `20-feat-staff-operations`) |
 | RF-052 | O staff consulta informação de utilização de bilhetes e atividade de validação (filtrável por período, linha, viagem, tipo). | Staff | M | AS-27 | "Operational staff should be able to obtain information about ticket usage and validation activity." (*Technical Description*) | **Em curso** (relatório integrado em `20-feat-staff-operations`, PR #21) |
-| RF-053 | As alterações do staff propagam-se à informação já usada pelos passageiros e podem gerar notificações. | Sistema | M | AS-13 | "Changes made by operational staff may affect information already being used by passengers" (*Technical Description*) | **Implementado** (`19-feat-notifications-and-subscriptions`, merged `main`) |
+| RF-053 | As alterações do staff propagam-se à informação já usada pelos passageiros e podem gerar notificações. | Sistema | M | AS-13 | "Changes made by operational staff may affect information already being used by passengers" (*Technical Description*) | **Implementado** (`19-feat-notifications-and-subscriptions`, merged `main`; integração das operações do staff no PR #21) |
 
 ### 1.10 Histórico
 

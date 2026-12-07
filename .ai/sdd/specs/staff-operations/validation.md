@@ -59,7 +59,19 @@ NET-S01 was the first PL7 acceptance target. RF-048 was verified through the Cor
 | RF-052, REP-S01–REP-S03 | OPS-15 | `StaffValidationActivityPage.test.tsx` | `applyFilters_historicalTripAndNewLine_appliesUtcFiltersAndResetsPageAndTrip`, `applyFilters_reversedDates_keepsThePreviousReport`, `retryReport_dependencyFailure_recoversToAnEmptyResult` | Pass |
 | RF-052, REP-S01 and REP-S02 | OPS-15 | `staff-validation-activity.spec.ts` | `validationActivity_acceptedValidationAfterTripRetirement_appearsInStaffReport` | Pass |
 | RF-052, STAFF-S01 | OPS-15 | `staff-rbac.spec.ts` | `visitStaffRoute_unauthenticatedVisitor_displaysNotFoundWithoutRedirect`, `visitStaffRoute_authenticatedPassenger_displaysNotFoundAndApiReturns403` | Pass |
-| RF-053, PROP-S01–PROP-S03 | OPS-16–OPS-18 | Core, Ticketing, Frontend and Notifications | Pending test derivation | Pending issue #19 integration |
+| RF-053, PROP-S01, PROP-S02 | OPS-16, OPS-18 | `staff-propagation.spec.ts` | `staffChanges_affectedPassengersSeeUpdatedTimetableAndInbox` | Pass |
+| RF-053, PROP-S02 | OPS-17 | `StaffTimetableIntegrationTest` | `updateSchedule_publishedDayChange_recordsBothDaysAndSkipsNoOps` | Pass |
+| RF-053, PROP-S03 | OPS-17 | `StaffTimetableIntegrationTest` | `updateSchedule_rolledBackTransaction_preservesPublicDataAndOutbox` | Pass |
+| RF-053, PROP-S02, PROP-S03 | OPS-17 | `StaffTimetableIntegrationTest` | `updateSchedule_legacyPathValidatesParentAndUsesTheSameEvent` | Pass |
+| RF-053, PROP-S02 | OPS-17 | `ScheduleServiceTest` | `updateSchedule_legacyRequest_delegatesToStaffTimetable` | Pass |
+| RF-053, PROP-S03 | OPS-17 | `ScheduleServiceTest` | `updateSchedule_scheduleNotFound_skipsResponseLookup` | Pass |
+| RF-053, PROP-S02 | OPS-17 | `StaffTimetableIntegrationTest` | `updateTrip_draftActivationAndRetirement_emitsOnlyEffectiveChanges` | Pass |
+| RF-053, PROP-S02, PROP-S03 | OPS-17 | `StaffTimetableIntegrationTest` | `updateDisruption_retargetAndRepeatedResolution_recordsEachEffectiveChange` | Pass |
+| RF-053, PROP-S03 | OPS-18 | `OutboxRelayIntegrationTest` | `publishPendingEvents_unroutableThenRouted_confirmsCommittedEventWithStableHeaders` | Pass |
+| RF-053, PROP-S02, PROP-S03 | OPS-18 | `NotificationFlowIntegrationTest` | `processEvent_retargetedDisruption_filtersOccurrenceDatesAndDeduplicatesEligiblePassengers` | Pass |
+| RF-053, PROP-S02, PROP-S03 | OPS-18 | `NotificationFlowIntegrationTest` | `processEvent_subscriptionCreatedAfterQueuedChange_skipsHistoricalNotification` | Pass |
+| RF-049, RF-053 | OPS-19 | `TripOccupancyIntegrationTest` | `migration_freshPostgres_appliesV19AndValidatesHistory` | Pass |
+| RF-048, RF-049, RF-053 | OPS-19 | `TripOccupancyIntegrationTest` | `migration_upgradeFromMainV17_preservesOperationalData` | Pass |
 
 ## Execution evidence
 
@@ -139,10 +151,41 @@ The local integration combines `d650118` from the staff operations branch with P
 
 The end-to-end report test bought a ticket, accepted a validation via the integrated PR #15 API, then retired its planned trip. The staff dashboard returned that validation after applying the line, trip and ticket type filters and showed one accepted validation and one distinct ticket.
 
+### RF-053
+
+The local integration starts from RF-052 at `41484a6` and includes Notifications PR #22 at `6e30acc1f72127afd6b1ed16326ad3a5b9a95ec0`. Core keeps the dependency outbox migration at V17 and applies the staff migrations at V18 and V19.
+
+| Check | Command in the working directory or container | Observed result |
+|---|---|---|
+| Initial acceptance tests | Targeted tests for the published weekday change and legacy schedule PATCH on the integration baseline | A published edit had no outbox event. The legacy PATCH to the wrong line returned 404 after writing the change. |
+| Core | `mvn -o -B verify` in Maven 3.9 / Java 21 with PostgreSQL and RabbitMQ Testcontainers | 236 passed. Fresh and historical schemas validated. Confirmed migration from V17 to V18 and V18 to V19 with route and occurrence data preserved. |
+| Ticketing | `mvn -o -B verify` in the same Java environment | 226 passed, including validation, reporting and purchase regressions. |
+| Notifications | `mvn -o -B verify` in the same Java environment | 41 passed, including version 1 compatibility, effective targets and service dates, delivery preferences, replay and subscriptions created after the event. |
+| Frontend | `NODE_OPTIONS=--no-experimental-webstorage npm run test:unit`, `npm run lint -- --max-warnings=0` and `npm run build` | 119 Vitest tests passed. Lint and build passed. |
+| Static analysis | Checkstyle 3.3.1 with the project's Core Google configuration, and PMD 3.21.2 on clean source copies | No Checkstyle errors using the Google configuration. PMD reported existing findings. Notifications runs the default Checkstyle configuration in CI and had existing non-blocking findings under that configuration. |
+| Browser regression | Playwright in isolated Compose using the tested Core, Ticketing and Notifications JARs and frontend build | 39 passed in the standard run. The browser observed the updated time after focus and the eligible passenger's in-app notifications. The opt-in purchase test passed separately with Notifications stopped. |
+| Recovery and replay | Stop only Notifications in the isolated stack, change the timetable, read the public schedule, restart Notifications and replay the recorded RabbitMQ event ID | The staff write and public read succeeded during the outage. After restart the eligible passenger had one in-app delivery and one email in Mailpit. The replay produced no extra delivery. |
+
+### Integration for PR #21
+
+The release candidate integrates `main` at `fa1f457`, including PRs #15 and #22. Flyway applies the staff active flags as V18 and V19 after the V17 outbox. The upgrade exercises an existing route, trip, dated occurrence, occupancy validation and outbox row.
+
+| Check | Result |
+|---|---|
+| Core, Ticketing and Notifications | 242 Core, 237 Ticketing and 44 Notifications tests passed with Maven and Java 21. |
+| Frontend | 119 Vitest tests passed. ESLint and the production build passed. |
+| Static analysis | Checkstyle reported zero violations with the Core rules. The default PMD checks report existing findings on the clean source copies. |
+| Browser | 45 Playwright tests passed in isolated Compose, including the separately enabled capacity and Notifications outage purchase scenarios. |
+| Ticket validation and occupancy | TVL-10 passed in the same Compose project. Wrong dates and out-of-window requests were rejected, the outbox recovered after a RabbitMQ outage, and duplicate delivery preserved the occupancy total. |
+| Notifications | Staff saved and passengers read a schedule while Notifications was stopped. After restart the inbox showed one item and Mailpit received one email. Replaying the same event preserved both counts. |
+| OpenSpec | Strict validation for `staff-operations` passed. |
+
+The initial retirement test reproduced HTTP 200 on the merged Core resolver after a trip was deactivated. The resolver then rejected the retired trip with `TRIP_NOT_SCHEDULED` and returned the same stored occupancy through the historical read path.
+
 ## AI assistance and human decisions
 
-The user confirmed that staff resolve incompatible trips before applying a route change. The specification keeps the existing trip sequence when only timing or metadata changes, including seeded inbound examples. See the [critical review](review.md) for additional findings.
+The user confirmed that staff resolve incompatible trips before applying a route change. The specification keeps the existing trip sequence when only timing or metadata changes, including seeded inbound examples. For RF-053 the user approved an isolated worktree with both dependencies and the compatible outbox and consumer changes. See the [critical review](review.md) for additional findings.
 
-## Remaining verification
+## Release verification
 
-The RF-052 publication requires the merged PR #15 baseline and a rerun of local validation and CI. The group-wide Compose and Playwright scenarios also require the notification changes before the PR is promoted.
+The GitHub checks and review for the published release candidate are tracked in PR #21.

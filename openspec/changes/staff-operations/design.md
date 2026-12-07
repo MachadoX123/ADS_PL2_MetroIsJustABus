@@ -2,7 +2,7 @@
 
 ## Context
 
-The merged baseline is `4532011`. Core provides public network and schedule queries, the capacity editor and disruption management. Ticketing provides the public catalogue and freezes the amount when it claims a purchase. The frontend already has a protected staff dashboard. The report depends on accepted validation records from PR #15. The notification flow depends on the Core event contract and consumer agreed under issue #19.
+The release baseline is `fa1f457`, including ticket validation from PR #15 and notifications from PR #22. Core provides public network and schedule queries, the capacity editor and disruption management. Ticketing provides the public catalogue and freezes the amount when it claims a purchase. The frontend provides the protected staff dashboard. The report uses accepted validation records, and notifications use the Core outbox contract and the Notifications consumer.
 
 ## Goals and boundaries
 
@@ -59,6 +59,18 @@ RF-049 uses the same `isActive` default. A trip PATCH accepts the ordered `stopT
 Link the existing Network & Schedules card to `/staff/network`, with navigation to `/staff/schedules` and links to the trips identified in a conflict. Link Ticket Catalogue to `/staff/ticket-catalogue` and add a Validation Activity entry for `/staff/reports`. Use `RequireStaff`, the existing disruption and capacity entries, TanStack Query for server state, and Zod for response parsing.
 
 RF-051 adds `/staff/disruptions/{id}/edit` to the existing staff workflow from PR #17. The shared form pre-fills the active disruption and sends a partial PATCH for the message, time window and target fields allowed by its current scope. It keeps existing targets visible when they have been retired and sends a replacement trip ID after staff choose a line and trip. Form times use the browser's local time and are sent as UTC instants. Omitted times keep their stored values. Core checks the resulting time window and stop selection and uses the same row lock for updates and resolution. A PATCH arriving after resolution receives the existing 409 response.
+
+## RF-053 passenger propagation
+
+Passenger network, timetable, capacity and disruption queries refetch on return to the view or window focus. Staff disruption mutations also invalidate the affected public query families in the same browser session. Catalogue reads keep the existing refresh behavior.
+
+Core writes operational events to the same PostgreSQL transaction as the staff change. Schedule and planned-trip writes compare the published state and record the affected targets before and after the change. The legacy schedule PATCH delegates to the staff timetable service and checks ownership before mutation. Activating or retiring a line also records changes to its effective timetable. Disruption creation, changes and resolution record the affected scope, with both sides of a retargeted disruption. Repeated resolution and effective no-op edits produce no extra events. Fare and capacity changes propagate through refreshed public data.
+
+The version 2 event retains the legacy target fields and adds `lineIds`, `plannedTripIds`, `occurrenceImpact`, `sourceId` and `correlationId`. Each occurrence impact records the trip, published weekday and inclusive service-date bounds in Europe/Lisbon. Disruption bounds use the relevant old or new window. Notifications consumes old and new envelopes, matches the impact against active subscriptions created by the time of the change, applies the passenger preferences and uses the existing per-event, passenger and channel deduplication.
+
+The relay reads committed outbox rows in bounded batches under individual row locks. It sends persistent messages with a stable event ID and only marks a row published once RabbitMQ confirms routing. Unroutable and unconfirmed messages remain pending. A stopped Notifications consumer can recover messages from its durable queue.
+
+The Core migration sequence preserves the merged V17 outbox and applies the stop and trip active flags as V18 and V19. Verify a fresh schema and an upgrade from V17 with existing route, occurrence, occupancy and outbox data. The occurrence resolver uses the published trip, schedule and line state with the validation calendar and time window from PR #15. The report uses accepted history after a trip is retired.
 
 ## Cross-service flows
 

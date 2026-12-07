@@ -4,7 +4,11 @@ import com.metroisjustabus.core.domain.*;
 import com.metroisjustabus.core.dto.CreateDisruptionRequestDto;
 import com.metroisjustabus.core.dto.DisruptionResponseDto;
 import com.metroisjustabus.core.dto.UpdateDisruptionRequestDto;
+import com.metroisjustabus.core.event.OperationalEventPublisher;
+import com.metroisjustabus.core.event.OperationalImpact;
+import com.metroisjustabus.core.event.OperationalImpactResolver;
 import com.metroisjustabus.core.exception.DisruptionAlreadyResolvedException;
+import org.junit.jupiter.api.BeforeEach;
 import com.metroisjustabus.core.exception.DisruptionNotFoundException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,6 +25,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 /**
@@ -43,10 +48,18 @@ class DisruptionServiceTest {
     @Mock
     private UserRepository userRepository;
     @Mock
-    private com.metroisjustabus.core.event.DisruptionEventPublisher eventPublisher;
+    private OperationalEventPublisher eventPublisher;
+    @Mock
+    private OperationalImpactResolver affected;
 
     @InjectMocks
     private DisruptionService disruptionService;
+
+    @BeforeEach
+    void stubOperationalImpact() {
+        lenient().when(affected.disruption(any(Disruption.class), any(Instant.class)))
+                .thenReturn(OperationalImpact.EMPTY);
+    }
 
     private User staffUser() {
         User u = new User("staff@test.com", "hash", "Staff", "staff");
@@ -136,6 +149,9 @@ class DisruptionServiceTest {
         d.setType(DisruptionType.DELAY);
         d.setMessage("test");
         d.setScopeType(DisruptionScope.LINE);
+        Line line = new Line("Disrupted line", null);
+        line.setId(UUID.randomUUID());
+        d.setLine(line);
         d.setCreatedBy(staffUser());
 
         when(disruptionRepository.findByIdForUpdate(id)).thenReturn(Optional.of(d));

@@ -1,11 +1,15 @@
 package com.metroisjustabus.core.staff;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.metroisjustabus.core.staff.timetable.StaffTimetableDto.UpdateSchedule;
+import com.metroisjustabus.core.staff.timetable.StaffTimetableService;
 import com.metroisjustabus.core.domain.User;
 import com.metroisjustabus.core.domain.UserRepository;
 import com.metroisjustabus.core.security.JwtTokenProvider;
 import com.metroisjustabus.core.service.TripOccupancyService;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -22,6 +26,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -51,6 +57,7 @@ class StaffTimetableIntegrationTest {
 
     @DynamicPropertySource
     static void postgresProperties(DynamicPropertyRegistry registry) {
+        registry.add("core.outbox.relay.enabled", () -> false);
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
@@ -62,6 +69,8 @@ class StaffTimetableIntegrationTest {
     @Autowired private UserRepository users;
     @Autowired private JwtTokenProvider tokens;
     @Autowired private TripOccupancyService occupancy;
+    @Autowired private StaffTimetableService timetable;
+    @Autowired private PlatformTransactionManager transactions;
 
     private UUID line;
     private UUID firstStop;
@@ -101,6 +110,128 @@ class StaffTimetableIntegrationTest {
                 .andExpect(jsonPath("$[0].plannedTrips[0].id").value(trip.toString()))
                 .andExpect(jsonPath("$[0].plannedTrips[0].capacity").value(42))
                 .andExpect(jsonPath("$[0].plannedTrips[0].dailyOccurrences[0].expectedTime").value("08:05:00"));
+    }
+
+    @Test
+    void updateSchedule_publishedDayChange_recordsBothDaysAndSkipsNoOps() throws Exception {
+        UUID schedule = createSchedule();
+        UUID trip = createTrip(schedule);
+        String route = schedules() + "/" + schedule;
+        int previous = lineEvents("SCHEDULE_CHANGED").size();
+
+        mvc.perform(staffJson(patch(route), Map.of("dayOfWeek", "TUESDAY"))
+                        .header("X-Correlation-ID", "rf053-schedule"))
+                .andExpect(status().isOk());
+        mvc.perform(staffJson(patch(route), Map.of("dayOfWeek", "TUESDAY")))
+                .andExpect(status().isOk());
+        var events = lineEvents("SCHEDULE_CHANGED");
+        assertThat(events).hasSize(previous + 1);
+        JsonNode change = events.getLast();
+        assertThat(change.path("correlationId").asText()).isEqualTo("rf053-schedule");
+        assertThat(change.path("plannedTripIds").get(0).asText()).isEqualTo(trip.toString());
+        assertThat(change.path("occurrenceImpact").findValuesAsText("dayOfWeek"))
+                .containsExactlyInAnyOrder("MONDAY", "TUESDAY");
+        assertThat(change.path("stopIds").toString()).contains(firstStop.toString(), lastStop.toString());
+    }
+
+    @Test
+    void updateSchedule_rolledBackTransaction_preservesPublicDataAndOutbox() throws Exception {
+        UUID schedule = createSchedule();
+        int previous = lineEvents("SCHEDULE_CHANGED").size();
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            timetable.updateSchedule(line, schedule, new UpdateSchedule("Rolled back", null, null, null));
+            status.setRollbackOnly();
+        });
+
+        assertThat(lineEvents("SCHEDULE_CHANGED")).hasSize(previous);
+        mvc.perform(get(PUBLIC_LINES + "/" + line + "/schedules/" + schedule))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("RF049 timetable"));
+    }
+
+    @Test
+    void updateSchedule_legacyPathValidatesParentAndUsesTheSameEvent() throws Exception {
+        UUID schedule = createSchedule();
+        UUID otherLine = jdbc.queryForObject("INSERT INTO lines (name) VALUES ('RF053 other line') RETURNING id",
+                UUID.class);
+        int previous = lineEvents("SCHEDULE_CHANGED").size();
+
+        mvc.perform(staffJson(patch(PUBLIC_LINES + "/" + otherLine + "/schedules/" + schedule),
+                        Map.of("name", "Wrong parent"))).andExpect(status().isNotFound());
+        assertThat(lineEvents("SCHEDULE_CHANGED")).hasSize(previous);
+        mvc.perform(get(PUBLIC_LINES + "/" + line + "/schedules/" + schedule))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("RF049 timetable"));
+
+        mvc.perform(staffJson(patch(PUBLIC_LINES + "/" + line + "/schedules/" + schedule),
+                        Map.of("name", "Revised schedule")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Revised schedule"));
+        assertThat(lineEvents("SCHEDULE_CHANGED")).hasSize(previous + 1);
+    }
+
+    @Test
+    void updateTrip_draftActivationAndRetirement_emitsOnlyEffectiveChanges() throws Exception {
+        UUID schedule = createSchedule();
+        int previous = lineEvents("SCHEDULE_CHANGED").size();
+        var draft = new HashMap<>(tripBody("RF053 draft"));
+        draft.put("isActive", false);
+        UUID trip = createdId(post(trips(schedule)), draft);
+        String route = trips(schedule) + "/" + trip;
+
+        mvc.perform(staffJson(patch(route), Map.of("tripNumber", "RF053 revised draft")))
+                .andExpect(status().isOk());
+        assertThat(lineEvents("SCHEDULE_CHANGED")).hasSize(previous);
+
+        for (boolean active : List.of(true, false)) {
+            mvc.perform(staffJson(patch(route), Map.of("isActive", active))).andExpect(status().isOk());
+        }
+
+        var events = lineEvents("SCHEDULE_CHANGED");
+        assertThat(events).hasSize(previous + 2);
+        var changes = events.subList(previous, events.size());
+        assertThat(changes).allSatisfy(event ->
+                assertThat(event.path("plannedTripIds").get(0).asText()).isEqualTo(trip.toString()));
+    }
+
+    @Test
+    void updateDisruption_retargetAndRepeatedResolution_recordsEachEffectiveChange() throws Exception {
+        UUID schedule = createSchedule();
+        UUID trip = createTrip(schedule);
+        UUID otherLine = jdbc.queryForObject("INSERT INTO lines (name) VALUES ('RF053 disruption line') RETURNING id",
+                UUID.class);
+        String path = "/api/v1/disruptions";
+        UUID disruption = createdId(post(path), Map.of(
+                "type", "DELAY", "scopeType", "LINE", "lineId", line, "message", "RF053 disruption"));
+        mvc.perform(staffJson(patch(path + "/" + disruption), Map.of("lineId", otherLine)))
+                .andExpect(status().isOk());
+        mvc.perform(staffJson(patch(path + "/" + disruption), Map.of("lineId", otherLine)))
+                .andExpect(status().isOk());
+
+        assertThat(lineEvents("DISRUPTION_CREATED")).singleElement().satisfies(event ->
+                assertThat(event.path("plannedTripIds").toString()).contains(trip.toString()));
+        assertThat(lineEvents("DISRUPTION_UPDATED")).singleElement().satisfies(event ->
+                assertThat(event.path("lineIds").toString()).contains(line.toString(), otherLine.toString()));
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(staffJson(post(path + "/" + disruption + "/resolve"), Map.of()))
+                    .andExpect(status().isOk());
+        }
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM event_outbox WHERE event_type = 'DISRUPTION_RESOLVED'
+                    AND payload->>'sourceId' = ?
+                """, Long.class, disruption.toString())).isEqualTo(1);
+    }
+
+    private List<JsonNode> lineEvents(String type) {
+        return jdbc.query("""
+                SELECT payload FROM event_outbox
+                WHERE event_type = ? AND (payload->>'lineId' = ? OR jsonb_exists(payload->'lineIds', ?))
+                ORDER BY created_at, id
+                """, (row, index) -> {
+                    try {
+                        return json.readTree(row.getString("payload"));
+                    } catch (java.io.IOException exception) {
+                        throw new IllegalStateException(exception);
+                    }
+                }, type, line.toString(), line.toString());
     }
 
     @Test

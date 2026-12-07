@@ -10,6 +10,8 @@ import com.metroisjustabus.core.domain.ScheduleRepository;
 import com.metroisjustabus.core.domain.Stop;
 import com.metroisjustabus.core.domain.StopRepository;
 import com.metroisjustabus.core.domain.TripStopOrder;
+import com.metroisjustabus.core.event.OperationalEventPublisher;
+import com.metroisjustabus.core.event.OperationalImpactResolver;
 import com.metroisjustabus.core.exception.ResourceNotFoundException;
 import com.metroisjustabus.core.staff.timetable.StaffTimetableDto.CreateSchedule;
 import com.metroisjustabus.core.staff.timetable.StaffTimetableDto.CreateTrip;
@@ -39,14 +41,19 @@ public class StaffTimetableService {
     private final PlannedTripRepository trips;
     private final StopRepository stops;
     private final JdbcTemplate jdbc;
+    private final OperationalImpactResolver affected;
+    private final OperationalEventPublisher events;
 
     public StaffTimetableService(LineRepository lines, ScheduleRepository schedules, PlannedTripRepository trips,
-                                 StopRepository stops, JdbcTemplate jdbc) {
+                                 StopRepository stops, JdbcTemplate jdbc, OperationalImpactResolver affected,
+                                 OperationalEventPublisher events) {
         this.lines = lines;
         this.schedules = schedules;
         this.trips = trips;
         this.stops = stops;
         this.jdbc = jdbc;
+        this.affected = affected;
+        this.events = events;
     }
 
     public List<ScheduleView> listSchedules(UUID lineId) {
@@ -73,6 +80,7 @@ public class StaffTimetableService {
                 VALUES (?, ?, CAST(? AS day_of_week_enum), CAST(? AS operational_condition_enum), ?)
                 RETURNING id
                 """, UUID.class, lineId, name, request.dayOfWeek().name(), request.operationalCondition().name(), active);
+        events.scheduleChanged(id, affected.publishedSchedule(id), "Schedule added: " + name);
         return new ScheduleView(id, lineId, name, request.dayOfWeek(), request.operationalCondition(), active);
     }
 
@@ -96,12 +104,14 @@ public class StaffTimetableService {
             }
         }
         if (!updated.equals(current)) {
+            var before = affected.publishedSchedule(id);
             jdbc.update("""
                     UPDATE schedules SET name = ?, day_of_week = CAST(? AS day_of_week_enum),
                         operational_condition = CAST(? AS operational_condition_enum), is_active = ?
                     WHERE id = ?
                     """, updated.name(), updated.dayOfWeek().name(), updated.operationalCondition().name(),
                     updated.isActive(), id);
+            events.scheduleChanged(id, before.union(affected.publishedSchedule(id)), "Schedule changed: " + updated.name());
         }
         return updated;
     }
@@ -123,6 +133,7 @@ public class StaffTimetableService {
                 VALUES (?, ?, CAST(? AS direction_enum), ?, ?) RETURNING id
                 """, UUID.class, scheduleId, number, request.direction().name(), request.capacity(), active);
         storeStopTimes(id, List.of(), request.stopTimes());
+        events.scheduleChanged(id, affected.publishedTrip(id), "Planned trip added: " + number);
         return new TripView(id, scheduleId, number, request.direction(), request.capacity(), active, request.stopTimes());
     }
 
@@ -144,6 +155,7 @@ public class StaffTimetableService {
             validateStopOrder(lockActiveRouteStops(line), visits, direction, unchangedOrder);
         }
         if (!number.equals(current.tripNumber()) || directionChanged || active != current.isActive() || timesChanged) {
+            var before = affected.publishedTrip(id);
             // Capacity can be edited concurrently through its own operation.
             int capacity = jdbc.queryForObject("""
                     UPDATE planned_trips SET trip_number = ?, direction = CAST(? AS direction_enum), is_active = ?
@@ -152,6 +164,7 @@ public class StaffTimetableService {
             if (timesChanged) {
                 storeStopTimes(id, current.stopTimes(), times);
             }
+            events.scheduleChanged(id, before.union(affected.publishedTrip(id)), "Planned trip changed: " + number);
             return new TripView(id, scheduleId, number, direction, capacity, active, times);
         }
         return current;

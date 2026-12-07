@@ -7,6 +7,8 @@ import com.metroisjustabus.core.domain.Stop;
 import com.metroisjustabus.core.domain.StopRepository;
 import com.metroisjustabus.core.domain.TripStopOrder;
 import com.metroisjustabus.core.dto.LineStopDto;
+import com.metroisjustabus.core.event.OperationalEventPublisher;
+import com.metroisjustabus.core.event.OperationalImpactResolver;
 import com.metroisjustabus.core.exception.ResourceNotFoundException;
 import com.metroisjustabus.core.staff.network.StaffNetworkDto.ConflictingTrip;
 import com.metroisjustabus.core.staff.network.StaffNetworkDto.CreateLine;
@@ -35,11 +37,16 @@ public class StaffNetworkService {
     private final LineRepository lines;
     private final StopRepository stops;
     private final JdbcTemplate jdbc;
+    private final OperationalImpactResolver affected;
+    private final OperationalEventPublisher events;
 
-    public StaffNetworkService(LineRepository lines, StopRepository stops, JdbcTemplate jdbc) {
+    public StaffNetworkService(LineRepository lines, StopRepository stops, JdbcTemplate jdbc,
+                               OperationalImpactResolver affected, OperationalEventPublisher events) {
         this.lines = lines;
         this.stops = stops;
         this.jdbc = jdbc;
+        this.affected = affected;
+        this.events = events;
     }
 
     public List<LineView> listLines() {
@@ -70,8 +77,11 @@ public class StaffNetworkService {
         if (request.description() != null) {
             line.setDescription(normalizeDescription(request.description()));
         }
-        if (request.isActive() != null) {
+        if (request.isActive() != null && request.isActive() != line.isActive()) {
+            var before = affected.publishedLine(id);
             line.setActive(request.isActive());
+            lines.flush();
+            events.scheduleChanged(id, before.union(affected.publishedLine(id)), "Line service changed: " + line.getName());
         }
         return LineView.from(line);
     }

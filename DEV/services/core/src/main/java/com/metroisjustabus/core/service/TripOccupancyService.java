@@ -2,7 +2,7 @@ package com.metroisjustabus.core.service;
 
 import com.metroisjustabus.core.domain.TripOccurrence;
 import com.metroisjustabus.core.domain.TripOccupancyStatus;
-import com.metroisjustabus.core.event.DisruptionEventPublisher;
+import com.metroisjustabus.core.event.OperationalEventPublisher;
 import com.metroisjustabus.core.exception.ResourceNotFoundException;
 import com.metroisjustabus.core.exception.ValidationOccurrenceConflictException;
 import java.time.Clock;
@@ -23,9 +23,9 @@ public class TripOccupancyService {
 
     private final JdbcTemplate jdbc;
     private final ZoneId serviceZone;
-    private final DisruptionEventPublisher eventPublisher;
+    private final OperationalEventPublisher eventPublisher;
 
-    public TripOccupancyService(JdbcTemplate jdbc, Clock serviceClock, DisruptionEventPublisher eventPublisher) {
+    public TripOccupancyService(JdbcTemplate jdbc, Clock serviceClock, OperationalEventPublisher eventPublisher) {
         this.jdbc = jdbc;
         this.serviceZone = serviceClock.getZone();
         this.eventPublisher = eventPublisher;

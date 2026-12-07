@@ -27,8 +27,13 @@ import com.metroisjustabus.core.domain.Schedule;
 import com.metroisjustabus.core.domain.ScheduleRepository;
 import com.metroisjustabus.core.dto.ScheduleDto;
 import com.metroisjustabus.core.dto.UpdateScheduleRequestDto;
-import com.metroisjustabus.core.event.DisruptionEventPublisher;
 import com.metroisjustabus.core.exception.ResourceNotFoundException;
+import com.metroisjustabus.core.staff.timetable.StaffTimetableDto.UpdateSchedule;
+import com.metroisjustabus.core.staff.timetable.StaffTimetableService;
+import jakarta.persistence.EntityManager;
+
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
  * Unit tests for ScheduleService business logic.
@@ -48,7 +53,10 @@ class ScheduleServiceTest {
     private DisruptionService disruptionService;
 
     @Mock
-    private DisruptionEventPublisher eventPublisher;
+    private StaffTimetableService staffTimetable;
+
+    @Mock
+    private EntityManager entities;
 
     @InjectMocks
     private ScheduleService scheduleService;
@@ -120,30 +128,36 @@ class ScheduleServiceTest {
     }
 
     @Test
-    @DisplayName("updateSchedule applies changes and publishes ScheduleChanged event (RF-043)")
-    void updateSchedule_publishesScheduleChanged() {
+    @DisplayName("updateSchedule delegates to the staff timetable and refreshes the response")
+    void updateSchedule_legacyRequest_delegatesToStaffTimetable() {
         UUID lineId = UUID.randomUUID();
         UUID scheduleId = UUID.randomUUID();
         Schedule s = makeSchedule(scheduleId, lineId);
 
         when(scheduleRepository.findById(scheduleId)).thenReturn(Optional.of(s));
-        when(scheduleRepository.save(any(Schedule.class))).thenAnswer(inv -> inv.getArgument(0));
+        org.mockito.Mockito.doAnswer(invocation -> {
+            s.setDayOfWeek(DayOfWeek.SATURDAY);
+            return null;
+        }).when(entities).refresh(s);
         when(disruptionService.computeLineState(any(), any(Instant.class))).thenReturn(OperationalState.NORMAL);
 
         UpdateScheduleRequestDto dto = new UpdateScheduleRequestDto(null, DayOfWeek.SATURDAY, null, null);
-        ScheduleDto result = scheduleService.updateSchedule(scheduleId, dto);
+        ScheduleDto result = scheduleService.updateSchedule(lineId, scheduleId, dto);
 
         assertThat(result.dayOfWeek()).isEqualTo(DayOfWeek.SATURDAY);
-        verify(eventPublisher).publishScheduleChanged(eq(scheduleId), eq(lineId), any(String.class));
+        verify(staffTimetable).updateSchedule(lineId, scheduleId, new UpdateSchedule(null, DayOfWeek.SATURDAY, null, null));
     }
 
     @Test
     @DisplayName("updateSchedule throws when schedule not found")
-    void updateSchedule_throwsWhenNotFound() {
+    void updateSchedule_scheduleNotFound_skipsResponseLookup() {
+        UUID line = UUID.randomUUID();
         UUID id = UUID.randomUUID();
-        when(scheduleRepository.findById(id)).thenReturn(Optional.empty());
+        doThrow(new ResourceNotFoundException("SCHEDULE_NOT_FOUND", "Missing schedule"))
+                .when(staffTimetable).updateSchedule(eq(line), eq(id), any(UpdateSchedule.class));
 
-        assertThatThrownBy(() -> scheduleService.updateSchedule(id, new UpdateScheduleRequestDto("X", null, null, null)))
+        assertThatThrownBy(() -> scheduleService.updateSchedule(line, id, new UpdateScheduleRequestDto("X", null, null, null)))
             .isInstanceOf(ResourceNotFoundException.class);
+        verifyNoInteractions(scheduleRepository);
     }
 }

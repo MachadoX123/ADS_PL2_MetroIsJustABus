@@ -23,6 +23,10 @@ import { LineSchedules } from './features/network/LineSchedules';
 import { DisruptionsList } from './features/disruption/DisruptionsList';
 import { DisruptionForm } from './features/disruption/DisruptionForm';
 import { DisruptionDetail } from './features/disruption/DisruptionDetail';
+import { linesQueryKeys } from './features/network/useLinesApi';
+import { stopsQueryKeys } from './features/network/useStopsApi';
+import { schedulesQueryKeys } from './features/network/useSchedulesApi';
+import { disruptionsQueryKey } from './features/disruption/useDisruptionsApi';
 import { Subscriptions } from './pages/Subscriptions';
 import { Notifications } from './pages/Notifications';
 
@@ -45,6 +49,10 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+for (const key of [linesQueryKeys.all, stopsQueryKeys.all, schedulesQueryKeys.all, disruptionsQueryKey]) {
+  queryClient.setQueryDefaults(key, { refetchOnWindowFocus: true });
+}
 
 export function App() {
   const token = useAuthStore((state) => state.token);

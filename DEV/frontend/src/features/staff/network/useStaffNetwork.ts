@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { linesQueryKeys } from '../../network/useLinesApi';
+import { schedulesQueryKeys } from '../../network/useSchedulesApi';
 import { stopsQueryKeys } from '../../network/useStopsApi';
 
 const staffNetworkKey = ['staff', 'network'] as const;
@@ -23,7 +24,7 @@ export function useStaffNetworkMutation<TData, TInput>(mutationFn: (input: TInpu
         queryClient.invalidateQueries({ queryKey: staffNetworkKey }),
         queryClient.invalidateQueries({ queryKey: linesQueryKeys.all }),
         queryClient.invalidateQueries({ queryKey: stopsQueryKeys.all }),
-        queryClient.invalidateQueries({ queryKey: ['schedules'] }),
+        queryClient.invalidateQueries({ queryKey: schedulesQueryKeys.all }),
       ]);
     },
   });
