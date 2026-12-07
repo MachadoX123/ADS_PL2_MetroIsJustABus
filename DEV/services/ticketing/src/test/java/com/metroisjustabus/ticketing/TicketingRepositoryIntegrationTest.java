@@ -14,7 +14,11 @@ import com.metroisjustabus.ticketing.purchase.PurchaseRepository;
 import com.metroisjustabus.ticketing.ticket.Ticket;
 import com.metroisjustabus.ticketing.ticket.TicketRepository;
 import com.metroisjustabus.ticketing.ticket.TicketState;
+import com.metroisjustabus.ticketing.validation.TicketValidation;
+import com.metroisjustabus.ticketing.validation.TicketValidationRepository;
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -38,6 +42,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class TicketingRepositoryIntegrationTest {
 
+    private static final Instant VALIDATED_AT = Instant.parse("2026-11-28T15:00:00Z");
+    private static final LocalDate SERVICE_DATE = LocalDate.of(2026, 11, 28);
+
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
             .withDatabaseName("ticketing_db")
@@ -57,14 +64,17 @@ class TicketingRepositoryIntegrationTest {
     private final TicketTypeRepository types;
     private final PurchaseRepository purchases;
     private final TicketRepository tickets;
+    private final TicketValidationRepository validations;
 
     @Autowired
     TicketingRepositoryIntegrationTest(TestEntityManager entityManager, TicketTypeRepository types,
-                                       PurchaseRepository purchases, TicketRepository tickets) {
+                                       PurchaseRepository purchases, TicketRepository tickets,
+                                       TicketValidationRepository validations) {
         this.entityManager = entityManager;
         this.types = types;
         this.purchases = purchases;
         this.tickets = tickets;
+        this.validations = validations;
     }
 
     @Test
@@ -186,6 +196,65 @@ class TicketingRepositoryIntegrationTest {
         // Provisional DEC-TKP-01 is enforced by V1's UNIQUE(purchase_id).
         assertThrows(DataIntegrityViolationException.class,
                 () -> tickets.saveAndFlush(new Ticket(purchase, ticketType, passenger, 1)));
+    }
+
+    @Test
+    void validation_AcceptedHistory_RetainsIdentityAndReplayFields() {
+        UUID ticketId = issuedTicketId();
+        UUID occurrenceId = UUID.randomUUID();
+        UUID plannedTripId = UUID.randomUUID();
+        UUID operatorId = UUID.randomUUID();
+        TicketValidation saved = validations.saveAndFlush(new TicketValidation(
+                ticketId, occurrenceId, plannedTripId, SERVICE_DATE, operatorId, "accepted", VALIDATED_AT));
+
+        entityManager.clear();
+        TicketValidation reloaded = validations.findByOperatorIdAndIdempotencyKey(operatorId, "accepted")
+                .orElseThrow();
+
+        assertEquals(saved.getId(), reloaded.getId());
+        assertEquals(ticketId, reloaded.getTicketId());
+        assertEquals(occurrenceId, reloaded.getOccurrenceId());
+        assertEquals(plannedTripId, reloaded.getPlannedTripId());
+        assertEquals(SERVICE_DATE, reloaded.getServiceDate());
+        assertEquals(VALIDATED_AT, reloaded.getValidatedAt());
+        assertEquals("ACCEPTED", reloaded.getOutcome());
+        assertTrue(validations.existsByTicketIdAndOccurrenceId(ticketId, occurrenceId));
+        assertFalse(validations.existsByTicketIdAndOccurrenceId(ticketId, UUID.randomUUID()));
+        assertTrue(validations.findByOperatorIdAndIdempotencyKey(UUID.randomUUID(), "accepted").isEmpty());
+    }
+
+    @Test
+    void validation_SameTicketAndOccurrence_RejectsSecondHistoryEntry() {
+        UUID ticketId = issuedTicketId();
+        UUID occurrenceId = UUID.randomUUID();
+        UUID plannedTripId = UUID.randomUUID();
+        validations.saveAndFlush(new TicketValidation(
+                ticketId, occurrenceId, plannedTripId, SERVICE_DATE, UUID.randomUUID(), "first", VALIDATED_AT));
+
+        assertThrows(DataIntegrityViolationException.class,
+                () -> validations.saveAndFlush(new TicketValidation(ticketId, occurrenceId, plannedTripId,
+                        SERVICE_DATE, UUID.randomUUID(), "second", VALIDATED_AT)));
+    }
+
+    @Test
+    void validation_SameOperatorAndKey_RejectsHistoryForDifferentOccurrence() {
+        UUID ticketId = issuedTicketId();
+        UUID plannedTripId = UUID.randomUUID();
+        UUID operatorId = UUID.randomUUID();
+        validations.saveAndFlush(new TicketValidation(ticketId, UUID.randomUUID(), plannedTripId,
+                SERVICE_DATE, operatorId, "reused-key", VALIDATED_AT));
+
+        assertThrows(DataIntegrityViolationException.class,
+                () -> validations.saveAndFlush(new TicketValidation(ticketId, UUID.randomUUID(), plannedTripId,
+                        SERVICE_DATE.plusDays(1), operatorId, "reused-key", VALIDATED_AT)));
+    }
+
+    private UUID issuedTicketId() {
+        TicketType ticketType = types.findByCodeAndAvailableTrue("SINGLE_JOURNEY").orElseThrow();
+        UUID passengerId = UUID.randomUUID();
+        Purchase issuedPurchase = purchases.saveAndFlush(
+                purchase(passengerId, ticketType, "validation-fixture", UUID.randomUUID()));
+        return tickets.saveAndFlush(new Ticket(issuedPurchase, ticketType, passengerId, 1)).getId();
     }
 
     private TicketType type(String code, boolean available) {

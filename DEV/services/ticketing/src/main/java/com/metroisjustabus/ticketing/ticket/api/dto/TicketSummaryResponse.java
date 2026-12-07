@@ -14,9 +14,9 @@ public record TicketSummaryResponse(
         Instant firstValidatedAt,
         Instant expiresAt) {
 
-    public static TicketSummaryResponse from(Ticket ticket) {
+    public static TicketSummaryResponse from(Ticket ticket, Instant now) {
         return new TicketSummaryResponse(ticket.getId(), ticket.getTicketType().getId(),
-                ticket.getTicketType().getName(), ticket.getState().name(),
-                ticket.getRemainingJourneys(), ticket.getFirstValidatedAt(), ticket.getExpiresAt());
+                ticket.getTicketType().getName(), ticket.effectiveState(now).name(),
+                ticket.getRemainingJourneys(), ticket.getFirstValidatedAt(), ticket.effectiveExpiry());
     }
 }

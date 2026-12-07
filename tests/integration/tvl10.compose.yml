@@ -1,0 +1,33 @@
+services:
+  postgres:
+    container_name: !reset null
+    ports: !reset []
+  rabbitmq:
+    container_name: !reset null
+    ports: !reset []
+  mailpit:
+    container_name: !reset null
+    ports: !reset []
+  core:
+    container_name: !reset null
+    image: "${TVL10_PROJECT:?Run the TVL-10 test script}:core"
+    environment:
+      CORE_OCCUPANCY_EVENTS_ENABLED: "true"
+  ticketing:
+    container_name: !reset null
+    image: "${TVL10_PROJECT:?Run the TVL-10 test script}:ticketing"
+    environment:
+      TICKETING_VALIDATION_OUTBOX_ENABLED: "true"
+      PAYMENT_SIMULATOR_MODE: APPROVE
+  notifications:
+    container_name: !reset null
+    image: "${TVL10_PROJECT:?Run the TVL-10 test script}:notifications"
+  frontend:
+    container_name: !reset null
+    image: "${TVL10_PROJECT:?Run the TVL-10 test script}:frontend"
+  nginx:
+    container_name: !reset null
+    ports: !override
+      - target: 80
+        host_ip: 127.0.0.1
+        protocol: tcp

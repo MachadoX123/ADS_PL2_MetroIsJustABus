@@ -15,13 +15,17 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Issued ticket; validation/consumption transitions belong to a different feature. */
+/** An issued ticket and its state at the point of use. */
 @Entity
 @Table(name = "tickets")
 public class Ticket {
+
+    // Provisional RF-026 policy, pending team confirmation (RV-02).
+    private static final Duration JOURNEY_VALIDITY = Duration.ofDays(365);
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -70,6 +74,39 @@ public class Ticket {
         this.ticketType = ticketType;
         this.passengerId = passengerId;
         this.remainingJourneys = remainingJourneys;
+    }
+
+    void consumeJourney(Instant validatedAt) {
+        if (firstValidatedAt == null) {
+            firstValidatedAt = validatedAt;
+        }
+        remainingJourneys--;
+        state = remainingJourneys == 0 ? TicketState.ESGOTADO : TicketState.ATIVO;
+    }
+
+    void activatePass(Instant validatedAt, Instant expiry) {
+        firstValidatedAt = validatedAt;
+        expiresAt = expiry;
+        state = TicketState.ATIVO;
+    }
+
+    /** Stored deadlines take precedence; journey tickets without one expire from issuance. */
+    public Instant effectiveExpiry() {
+        if (expiresAt != null || remainingJourneys == null) {
+            return expiresAt;
+        }
+        return createdAt.plus(JOURNEY_VALIDITY);
+    }
+
+    /** Read projection only: terminal states retain priority and no state is persisted. */
+    public TicketState effectiveState(Instant at) {
+        if (state == TicketState.COMPRADO || state == TicketState.ATIVO) {
+            Instant expiry = effectiveExpiry();
+            if (expiry != null && !at.isBefore(expiry)) {
+                return TicketState.EXPIRADO;
+            }
+        }
+        return state;
     }
 
     @PrePersist

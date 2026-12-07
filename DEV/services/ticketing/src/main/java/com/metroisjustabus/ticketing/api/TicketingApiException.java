@@ -32,4 +32,16 @@ public final class TicketingApiException extends RuntimeException {
     public static TicketingApiException businessRule(String code, String message) {
         return new TicketingApiException(HttpStatus.UNPROCESSABLE_ENTITY, code, message);
     }
+
+    public static TicketingApiException unauthorized(String code, String message) {
+        return new TicketingApiException(HttpStatus.UNAUTHORIZED, code, message);
+    }
+
+    public static TicketingApiException forbidden(String code, String message) {
+        return new TicketingApiException(HttpStatus.FORBIDDEN, code, message);
+    }
+
+    public static TicketingApiException unavailable(String code, String message) {
+        return new TicketingApiException(HttpStatus.SERVICE_UNAVAILABLE, code, message);
+    }
 }
