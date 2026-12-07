@@ -40,11 +40,15 @@ public class TicketValidationRules {
             return;
         }
 
-        var type = ticket.getTicketType();
-        if (!FIRST_VALIDATION.equals(type.getValidityPolicy())) {
+        String validityPolicy = ticket.getValidityPolicySnapshot();
+        if (!FIRST_VALIDATION.equals(validityPolicy)) {
             throw unavailablePolicy();
         }
-        Duration validity = switch (type.getCode()) {
+        String typeCode = ticket.getTicketTypeCodeSnapshot();
+        if (typeCode == null) {
+            throw unavailablePolicy();
+        }
+        Duration validity = switch (typeCode) {
             case DAILY_PASS -> DAILY_PASS_VALIDITY;
             case MONTHLY_PASS -> MONTHLY_PASS_VALIDITY;
             default -> throw unavailablePolicy();
