@@ -119,6 +119,51 @@ class StaffTimetableIntegrationTest {
     }
 
     @Test
+    void listLineTrips_historicalParentsAndTrips_returnsReferencesWithEffectiveState() throws Exception {
+        UUID schedule = createSchedule();
+        UUID activeTrip = createTrip(schedule);
+        UUID retiredTrip = createdId(post(trips(schedule)), tripBody("RF052-2"));
+        UUID retiredSchedule = createdId(post(schedules()), Map.of("name", "RF052 retired schedule",
+                "dayOfWeek", "TUESDAY", "operationalCondition", "NORMAL"));
+        UUID tripOnRetiredSchedule = createTrip(retiredSchedule);
+        mvc.perform(staffJson(patch(trips(schedule) + "/" + retiredTrip), Map.of("isActive", false)))
+                .andExpect(status().isOk());
+        mvc.perform(staffJson(patch(schedules() + "/" + retiredSchedule), Map.of("isActive", false)))
+                .andExpect(status().isOk());
+
+        String path = STAFF_LINES + "/" + line + "/planned-trips";
+        mvc.perform(authorize(get(path), staffToken)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].id").value(activeTrip.toString()))
+                .andExpect(jsonPath("$[0].label").value("RF049 timetable — Trip RF049-1 (OUTBOUND)"))
+                .andExpect(jsonPath("$[0].isActive").value(true))
+                .andExpect(jsonPath("$[1].id").value(retiredTrip.toString()))
+                .andExpect(jsonPath("$[1].isActive").value(false))
+                .andExpect(jsonPath("$[2].id").value(tripOnRetiredSchedule.toString()))
+                .andExpect(jsonPath("$[2].isActive").value(false));
+
+        mvc.perform(staffJson(patch(STAFF_LINES + "/" + line), Map.of("isActive", false)))
+                .andExpect(status().isOk());
+        mvc.perform(authorize(get(path), staffToken)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].isActive").value(false));
+    }
+
+    @Test
+    void listLineTrips_guestsPassengersAndUnknownLines_enforcesAccessAndDistinguishesEmptyLine() throws Exception {
+        String path = STAFF_LINES + "/" + line + "/planned-trips";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(authorize(get(path), tokens.generateToken(newUser("passenger"))))
+                .andExpect(status().isForbidden());
+        mvc.perform(authorize(get(path), staffToken)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(authorize(get(STAFF_LINES + "/" + UUID.randomUUID() + "/planned-trips"), staffToken))
+                .andExpect(status().isNotFound());
+        mvc.perform(authorize(get(STAFF_LINES + "/invalid/planned-trips"), staffToken))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void updateTrip_invalidParentOrStopOrder_preservesPublishedTrip() throws Exception {
         UUID schedule = createSchedule();
         UUID trip = createTrip(schedule);
@@ -227,6 +272,25 @@ class StaffTimetableIntegrationTest {
                 """, line, staffUser.getId());
         mvc.perform(get(publicLine)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.operationalState").value("DIVERTED"));
+    }
+
+    @Test
+    void resolveScheduledOccurrence_retiredTrip_rejectsNewValidationAndKeepsOccupancy() throws Exception {
+        UUID schedule = createSchedule();
+        UUID trip = createTrip(schedule);
+        LocalDate serviceDate = LocalDate.of(2026, 12, 7);
+        String endpoint = "/api/v1/trip-occurrences/" + trip + "/" + serviceDate;
+        var active = mvc.perform(authorize(put(endpoint), staffToken)).andExpect(status().isOk())
+                .andReturn().getResponse();
+        UUID occurrence = UUID.fromString(json.readTree(active.getContentAsString()).get("occurrenceId").asText());
+        occupancy.recordAcceptedValidation(occurrence, UUID.randomUUID());
+
+        mvc.perform(staffJson(patch(trips(schedule) + "/" + trip), Map.of("isActive", false)))
+                .andExpect(status().isOk());
+
+        mvc.perform(authorize(put(endpoint), staffToken)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("TRIP_NOT_SCHEDULED"));
+        assertThat(occupancy.getOccupancy(occurrence)).isEqualTo(1);
     }
 
     @Test

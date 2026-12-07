@@ -21,7 +21,8 @@ public class StaffController {
         "network-and-schedules",
         "disruptions",
         "trip-capacity",
-        "ticket-catalogue"
+        "ticket-catalogue",
+        "validation-activity"
     );
 
     /**

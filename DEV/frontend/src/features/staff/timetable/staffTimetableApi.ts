@@ -26,6 +26,12 @@ const staffTripSchema = z.object({
   stopTimes: z.array(stopTimeSchema),
 });
 
+const tripReferenceSchema = z.object({
+  id: z.string().uuid(),
+  label: z.string(),
+  isActive: z.boolean(),
+});
+
 export type StaffSchedule = z.infer<typeof staffScheduleSchema>;
 export type ScheduleFields = Omit<StaffSchedule, 'id' | 'lineId'>;
 export type StaffTrip = z.infer<typeof staffTripSchema>;
@@ -36,6 +42,8 @@ const schedulesPath = (lineId: string) => `/lines/${lineId}/schedules`;
 const tripsPath = (lineId: string, scheduleId: string) => `${schedulesPath(lineId)}/${scheduleId}/planned-trips`;
 
 export const staffTimetableApi = {
+  listLineTrips: (token: string, lineId: string, signal?: AbortSignal) =>
+    requestStaffNetwork(`/lines/${lineId}/planned-trips`, token, z.array(tripReferenceSchema), { signal }),
   listSchedules: (token: string, lineId: string, signal?: AbortSignal) =>
     requestStaffNetwork(schedulesPath(lineId), token, z.array(staffScheduleSchema), { signal }),
   createSchedule: (token: string, lineId: string, fields: ScheduleFields) =>

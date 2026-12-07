@@ -15,6 +15,7 @@ import com.metroisjustabus.core.staff.timetable.StaffTimetableDto.CreateSchedule
 import com.metroisjustabus.core.staff.timetable.StaffTimetableDto.CreateTrip;
 import com.metroisjustabus.core.staff.timetable.StaffTimetableDto.ScheduleView;
 import com.metroisjustabus.core.staff.timetable.StaffTimetableDto.StopTime;
+import com.metroisjustabus.core.staff.timetable.StaffTimetableDto.TripReference;
 import com.metroisjustabus.core.staff.timetable.StaffTimetableDto.TripView;
 import com.metroisjustabus.core.staff.timetable.StaffTimetableDto.UpdateSchedule;
 import com.metroisjustabus.core.staff.timetable.StaffTimetableDto.UpdateTrip;
@@ -53,6 +54,13 @@ public class StaffTimetableService {
             throw lineNotFound(lineId);
         }
         return schedules.findByLineIdOrderByNameAscIdAsc(lineId).stream().map(ScheduleView::from).toList();
+    }
+
+    public List<TripReference> listLineTrips(UUID lineId) {
+        if (!lines.existsById(lineId)) {
+            throw lineNotFound(lineId);
+        }
+        return trips.findAllByLineId(lineId).stream().map(TripReference::from).toList();
     }
 
     @Transactional

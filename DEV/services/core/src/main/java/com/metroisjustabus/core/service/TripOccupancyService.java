@@ -37,7 +37,7 @@ public class TripOccupancyService {
         Objects.requireNonNull(serviceDate, "serviceDate");
 
         Boolean scheduled = jdbc.query("""
-                SELECT line.is_active AND schedule.is_active
+                SELECT line.is_active AND schedule.is_active AND trip.is_active
                        AND schedule.day_of_week = CAST(? AS day_of_week_enum) AS scheduled
                 FROM planned_trips AS trip
                 JOIN schedules AS schedule ON schedule.id = trip.schedule_id

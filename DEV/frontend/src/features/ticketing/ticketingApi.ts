@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { ApiErrorResponseSchema } from '../../types/auth';
 import {
-  TicketCatalogueSchema, PurchaseResponseSchema, MyTicketsSchema, StaffTicketTypeSchema,
+  TicketCatalogueSchema, PurchaseResponseSchema, MyTicketsSchema, StaffTicketTypeSchema, ValidationActivitySchema,
   type TicketType, type PurchaseResult, type TicketSummary, type StaffTicketType, type StaffTicketTypeFields,
+  type ValidationActivity,
 } from './ticketingSchemas';
 
 const ROOT = '/api/v1/ticketing';
@@ -65,6 +66,30 @@ export async function updateStaffTicketType(
       Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(changes),
+  });
+  return data;
+}
+
+export interface ValidationActivityParameters {
+  from: string;
+  to: string;
+  lineId?: string;
+  plannedTripId?: string;
+  ticketTypeId?: string;
+  page?: number;
+  size?: number;
+}
+
+export async function getValidationActivity(
+  token: string, filters: ValidationActivityParameters, signal?: AbortSignal,
+): Promise<ValidationActivity> {
+  const parameters = new URLSearchParams();
+  for (const [field, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== '') parameters.set(field, String(value));
+  }
+  const { data } = await request(`${ROOT}/staff/validation-activity?${parameters}`, ValidationActivitySchema, {
+    headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+    signal,
   });
   return data;
 }

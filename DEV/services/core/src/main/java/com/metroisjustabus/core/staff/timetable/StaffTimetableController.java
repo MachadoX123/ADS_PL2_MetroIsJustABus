@@ -5,6 +5,7 @@ import com.metroisjustabus.core.dto.ApiErrorResponse.ErrorDetails;
 import com.metroisjustabus.core.staff.timetable.StaffTimetableDto.CreateSchedule;
 import com.metroisjustabus.core.staff.timetable.StaffTimetableDto.CreateTrip;
 import com.metroisjustabus.core.staff.timetable.StaffTimetableDto.ScheduleView;
+import com.metroisjustabus.core.staff.timetable.StaffTimetableDto.TripReference;
 import com.metroisjustabus.core.staff.timetable.StaffTimetableDto.TripView;
 import com.metroisjustabus.core.staff.timetable.StaffTimetableDto.UpdateSchedule;
 import com.metroisjustabus.core.staff.timetable.StaffTimetableDto.UpdateTrip;
@@ -27,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestController
-@RequestMapping("/api/v1/staff/lines/{lineId}/schedules")
+@RequestMapping("/api/v1/staff/lines/{lineId}")
 @PreAuthorize("hasRole('STAFF')")
 public class StaffTimetableController {
 
@@ -37,36 +38,41 @@ public class StaffTimetableController {
         this.timetable = timetable;
     }
 
-    @GetMapping
+    @GetMapping("/schedules")
     public List<ScheduleView> listSchedules(@PathVariable UUID lineId) {
         return timetable.listSchedules(lineId);
     }
 
-    @PostMapping
+    @GetMapping("/planned-trips")
+    public List<TripReference> listLineTrips(@PathVariable UUID lineId) {
+        return timetable.listLineTrips(lineId);
+    }
+
+    @PostMapping("/schedules")
     @ResponseStatus(HttpStatus.CREATED)
     public ScheduleView createSchedule(@PathVariable UUID lineId, @Valid @RequestBody CreateSchedule request) {
         return timetable.createSchedule(lineId, request);
     }
 
-    @PatchMapping("/{scheduleId}")
+    @PatchMapping("/schedules/{scheduleId}")
     public ScheduleView updateSchedule(@PathVariable UUID lineId, @PathVariable UUID scheduleId,
                                        @Valid @RequestBody UpdateSchedule request) {
         return timetable.updateSchedule(lineId, scheduleId, request);
     }
 
-    @GetMapping("/{scheduleId}/planned-trips")
+    @GetMapping("/schedules/{scheduleId}/planned-trips")
     public List<TripView> listTrips(@PathVariable UUID lineId, @PathVariable UUID scheduleId) {
         return timetable.listTrips(lineId, scheduleId);
     }
 
-    @PostMapping("/{scheduleId}/planned-trips")
+    @PostMapping("/schedules/{scheduleId}/planned-trips")
     @ResponseStatus(HttpStatus.CREATED)
     public TripView createTrip(@PathVariable UUID lineId, @PathVariable UUID scheduleId,
                                @Valid @RequestBody CreateTrip request) {
         return timetable.createTrip(lineId, scheduleId, request);
     }
 
-    @PatchMapping("/{scheduleId}/planned-trips/{plannedTripId}")
+    @PatchMapping("/schedules/{scheduleId}/planned-trips/{plannedTripId}")
     public TripView updateTrip(@PathVariable UUID lineId, @PathVariable UUID scheduleId,
                                @PathVariable UUID plannedTripId, @Valid @RequestBody UpdateTrip request) {
         return timetable.updateTrip(lineId, scheduleId, plannedTripId, request);

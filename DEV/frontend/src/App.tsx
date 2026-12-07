@@ -34,6 +34,8 @@ const StaffTicketCataloguePage = lazy(() => import('./features/staff/catalogue/S
   .then(({ StaffTicketCataloguePage }) => ({ default: StaffTicketCataloguePage })));
 const DisruptionEditPage = lazy(() => import('./features/disruption/DisruptionEditPage')
   .then(({ DisruptionEditPage }) => ({ default: DisruptionEditPage })));
+const StaffValidationActivityPage = lazy(() => import('./features/staff/reports/StaffValidationActivityPage')
+  .then(({ StaffValidationActivityPage }) => ({ default: StaffValidationActivityPage })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -118,6 +120,13 @@ export function App() {
                 <RequireStaff>
                   <Suspense fallback={<p role="status" className="p-4 text-sm text-gray-600">Loading ticket catalogue…</p>}>
                     <StaffTicketCataloguePage />
+                  </Suspense>
+                </RequireStaff>
+              } />
+              <Route path="/staff/reports" element={
+                <RequireStaff>
+                  <Suspense fallback={<p role="status" className="p-4 text-sm text-gray-600">Loading validation activity…</p>}>
+                    <StaffValidationActivityPage />
                   </Suspense>
                 </RequireStaff>
               } />

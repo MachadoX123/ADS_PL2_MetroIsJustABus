@@ -25,6 +25,23 @@ export const StaffTicketTypeFieldsSchema = z.object({
 });
 export type StaffTicketTypeFields = z.infer<typeof StaffTicketTypeFieldsSchema>;
 
+export const ValidationActivitySchema = z.object({
+  items: z.array(z.object({
+    validationId: z.string().uuid(),
+    validatedAt: z.string().datetime({ offset: true }),
+    plannedTripId: z.string().uuid(),
+    serviceDate: z.string().date(),
+    ticketTypeId: z.string().uuid(),
+    ticketTypeCode: z.string(),
+    ticketTypeName: z.string(),
+  })),
+  page: z.number().int().nonnegative(),
+  size: z.number().int().min(1).max(100),
+  totalValidations: z.number().int().nonnegative(),
+  distinctTickets: z.number().int().nonnegative(),
+});
+export type ValidationActivity = z.infer<typeof ValidationActivitySchema>;
+
 export const PurchaseResponseSchema = z.object({
   purchaseId: z.string().uuid(),
   purchaseStatus: z.string(),

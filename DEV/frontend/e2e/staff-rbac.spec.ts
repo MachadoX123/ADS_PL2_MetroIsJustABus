@@ -25,8 +25,11 @@ test.describe('staff-rbac (RF-017, TASK-RBAC-05)', () => {
     await expect(page.getByTestId('not-found-page')).toBeVisible();
     await page.goto('/staff/ticket-catalogue');
     await expect(page.getByTestId('not-found-page')).toBeVisible();
+    await page.goto('/staff/reports');
+    await expect(page.getByTestId('not-found-page')).toBeVisible();
     expect((await request.get('/api/v1/staff/lines')).status()).toBe(401);
     expect((await request.get('/api/v1/ticketing/staff/ticket-types')).status()).toBe(401);
+    expect((await request.get('/api/v1/ticketing/staff/validation-activity')).status()).toBe(401);
   });
 
   test('visitStaffRoute_authenticatedPassenger_displaysNotFoundAndApiReturns403', async ({ page, request }) => {
@@ -48,7 +51,8 @@ test.describe('staff-rbac (RF-017, TASK-RBAC-05)', () => {
     // Navbar must NOT expose Staff Area to passenger
     await expect(page.getByTestId('nav-staff-link')).not.toBeVisible();
 
-    for (const route of ['/staff', '/staff/disruptions', '/staff/network', '/staff/schedules', '/staff/ticket-catalogue']) {
+    for (const route of ['/staff', '/staff/disruptions', '/staff/network', '/staff/schedules',
+      '/staff/ticket-catalogue', '/staff/reports']) {
       const [session] = await Promise.all([
         page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/auth/me'),
         page.goto(route),
@@ -65,7 +69,8 @@ test.describe('staff-rbac (RF-017, TASK-RBAC-05)', () => {
     });
     expect(token).toBeTruthy();
     const headers = { Authorization: `Bearer ${token}` };
-    for (const path of ['/api/v1/staff/overview', '/api/v1/staff/lines', '/api/v1/ticketing/staff/ticket-types']) {
+    for (const path of ['/api/v1/staff/overview', '/api/v1/staff/lines', '/api/v1/ticketing/staff/ticket-types',
+      '/api/v1/ticketing/staff/validation-activity']) {
       expect((await request.get(path, { headers })).status()).toBe(403);
     }
   });

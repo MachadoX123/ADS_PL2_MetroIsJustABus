@@ -26,6 +26,7 @@ NET-S01 was the first PL7 acceptance target. RF-048 was verified through the Cor
 | RF-049, PLAN-S03 | OPS-06 | `StaffTimetableIntegrationTest` | `updateTrip_legacyInboundTimeEdit_preservesStopSequenceAndVisitIdentity` | Pass |
 | RF-049, PLAN-S04 | OPS-06 | `StaffTimetableIntegrationTest` | `timetable_deactivateTripOrSchedule_hidesServiceAndPreservesHistory` | Pass |
 | RF-049, PLAN-S04 | OPS-06 | `StaffTimetableIntegrationTest` | `migration_upgradeFromV18_defaultActiveAndPreservesDatedOccurrence` | Pass |
+| RF-049, PLAN-S04 and RF-052, REP-S02 | OPS-06, OPS-12 | `StaffTimetableIntegrationTest` | `resolveScheduledOccurrence_retiredTrip_rejectsNewValidationAndKeepsOccupancy` | Pass |
 | RF-049, PLAN-S02 and RF-048, NET-S03 | OPS-06 | `StaffTimetableIntegrationTest` | `timetable_concurrentRouteAndTripWrites_keepsRouteAndTripsCompatible` | Pass |
 | RF-049, PLAN-S05 | OPS-07 | `StaffTimetableIntegrationTest` | `updateCapacity_existingOperation_updatesStaffAndPublicViewsWithFullStatus` | Pass |
 | RF-049, PLAN-S01, PLAN-S04, PLAN-S05 and RF-048, NET-S03 | OPS-07 | `staff-timetable.spec.ts` | `timetable_staffUpdatesTripAndResolvesRouteConflict_updatesPublicService` | Pass |
@@ -47,9 +48,18 @@ NET-S01 was the first PL7 acceptance target. RF-048 was verified through the Cor
 | RF-051, DIS-S01 | OPS-11 | `DisruptionWorkflowIntegrationTest` | `updateDisruption_resolutionAlreadyInProgress_rejectsEditAndKeepsResolvedState` | Pass |
 | RF-051, DIS-S02 | OPS-11 | `DisruptionWorkflowIntegrationTest` | `updateDisruption_invalidEffectivePeriod_preservesTheOriginalWindow`, `updateDisruption_emptyStopSelection_preservesTheExistingStops`, `updateDisruption_reorderedStops_returnsEachNameWithItsStopId` | Pass |
 | RF-051, DIS-S02 | OPS-11 | `DisruptionForm.test.tsx` | `submit_lineRetarget_sendsTheNewLineWithScopeAndTypeFixed`, `submit_historicalLineAndUnchangedTime_sendsOnlyTheMessage`, `submit_stopRetarget_rejectsEmptySelectionAndRetainsHistoricalStop`, `submit_tripRetarget_sendsOnlyTheReplacementTripIdentifier`, `submit_periodEdit_checksOrderAndSerializesTheChangedTime`, `submit_failedUpdate_keepsTheDraftForRetry` | Pass |
-| RF-052, REP-S01–REP-S03 | OPS-12–OPS-15 | Core, Ticketing and Frontend | Pending test derivation | Pending PR #15 integration |
+| RF-052, REP-S02 | OPS-12 | `StaffTimetableIntegrationTest` | `listLineTrips_historicalParentsAndTrips_returnsReferencesWithEffectiveState` | Pass |
+| RF-052, REP-S02 and STAFF-S01 | OPS-12 | `StaffTimetableIntegrationTest` | `listLineTrips_guestsPassengersAndUnknownLines_enforcesAccessAndDistinguishesEmptyLine` | Pass |
+| RF-052, REP-S01 | OPS-13 | `ValidationActivityIntegrationTest` | `getReport_combinedFiltersAndTiedTimes_preservesBoundariesOrderAndFullTotals` | Pass |
+| RF-052, REP-S02 | OPS-13 | `ValidationActivityIntegrationTest` | `getReport_retiredTripAndEmptyIntersection_returnsHistoricalAndEmptyPages` | Pass |
+| RF-052, REP-S03 | OPS-14 | `ValidationActivityIntegrationTest` | `getReport_invalidParameters_returnsBadRequestBeforeLookingUpLine`, `getReport_failedLineLookup_returns503AndDistinguishesUnknownLine` | Pass |
+| RF-052, STAFF-S01 | OPS-14 | `ValidationActivityIntegrationTest` | `getReport_guestAndPassenger_enforcesStaffAccess` | Pass |
+| RF-052, STAFF-S01 | OPS-15 | `StaffDashboard.test.tsx` | `render_staffOverviewResolved_displaysOperationalSections` | Pass |
+| RF-052, REP-S01 and REP-S03 | OPS-15 | `reportDates.test.ts` | `defaultReportDates_lisbonDayDiffersFromUtc_returnsSevenCalendarDays`, `reportPeriod_lisbonClockChange_convertsBothMidnightsFor%s`, `reportPeriod_invalidOrReversedDates_returnsNoPeriod` | Pass |
+| RF-052, REP-S01–REP-S03 | OPS-15 | `StaffValidationActivityPage.test.tsx` | `applyFilters_historicalTripAndNewLine_appliesUtcFiltersAndResetsPageAndTrip`, `applyFilters_reversedDates_keepsThePreviousReport`, `retryReport_dependencyFailure_recoversToAnEmptyResult` | Pass |
+| RF-052, REP-S01 and REP-S02 | OPS-15 | `staff-validation-activity.spec.ts` | `validationActivity_acceptedValidationAfterTripRetirement_appearsInStaffReport` | Pass |
+| RF-052, STAFF-S01 | OPS-15 | `staff-rbac.spec.ts` | `visitStaffRoute_unauthenticatedVisitor_displaysNotFoundWithoutRedirect`, `visitStaffRoute_authenticatedPassenger_displaysNotFoundAndApiReturns403` | Pass |
 | RF-053, PROP-S01–PROP-S03 | OPS-16–OPS-18 | Core, Ticketing, Frontend and Notifications | Pending test derivation | Pending issue #19 integration |
-| STAFF-S01, later operational endpoints | OPS-01 | Core, Ticketing and Frontend | Pending test derivation | Pending |
 
 ## Execution evidence
 
@@ -114,10 +124,25 @@ The browser regression exposed a login verification request that was aborted by 
 
 The lifecycle test opened the editor from the dashboard, reloaded to confirm the saved message, resolved the disruption and observed a 409 and the resolved detail in a second tab with an open draft. The write authorization test verified 401 and 403 for guests and passengers and confirmed the public read preserved the original record.
 
+### RF-052
+
+The local integration combines `d650118` from the staff operations branch with PR #15 at `6017a3681a7f8ad0e65e77ee9248ebce7113027a`. The branch publication is pending the merge of PR #15 into `main`.
+
+| Check | Command in the working directory or container | Observed result |
+|---|---|---|
+| Dependency baseline | `mvn -o -B verify` for Ticketing after the provisional merge | 221 passed, including validation acceptance and the V3-to-latest migration. |
+| Initial API tests | Targeted `listLineTrips_historicalParentsAndTrips_returnsReferencesWithEffectiveState` and `getReport_combinedFiltersAndTiedTimes_preservesBoundariesOrderAndFullTotals` in the integrated baseline | The historical lookup returned 500 and Ticketing returned 403 because the report routes were absent. |
+| Final Core suite | `mvn -o -B verify org.apache.maven.plugins:maven-checkstyle-plugin:3.3.1:check` with PostgreSQL and RabbitMQ Testcontainers | 228 passed. Checkstyle reported zero violations. |
+| Final Ticketing suite | `mvn -o -B verify org.apache.maven.plugins:maven-checkstyle-plugin:3.3.1:check` with PostgreSQL and RabbitMQ Testcontainers | 226 passed, including five report tests. Checkstyle reported zero violations. |
+| Final frontend suite | `npm run lint -- --max-warnings=0`, `NODE_OPTIONS=--no-experimental-webstorage npm run test:unit` and `npm run build` on local Node 26 | Lint and build passed. 109 Vitest tests passed. |
+| Browser checks | Chromium Playwright with `BASE_URL=http://nginx` and one worker for the report, staff access, network, timetable, catalogue and purchases | 11 passed in isolated Compose with the verified Core and Ticketing JARs and frontend build mounted read-only. |
+
+The end-to-end report test bought a ticket, accepted a validation via the integrated PR #15 API, then retired its planned trip. The staff dashboard returned that validation after applying the line, trip and ticket type filters and showed one accepted validation and one distinct ticket.
+
 ## AI assistance and human decisions
 
 The user confirmed that staff resolve incompatible trips before applying a route change. The specification keeps the existing trip sequence when only timing or metadata changes, including seeded inbound examples. See the [critical review](review.md) for additional findings.
 
 ## Remaining verification
 
-The group-wide Compose and Playwright scenarios still depend on the merged validation and notification changes before the PR is promoted.
+The RF-052 publication requires the merged PR #15 baseline and a rerun of local validation and CI. The group-wide Compose and Playwright scenarios also require the notification changes before the PR is promoted.

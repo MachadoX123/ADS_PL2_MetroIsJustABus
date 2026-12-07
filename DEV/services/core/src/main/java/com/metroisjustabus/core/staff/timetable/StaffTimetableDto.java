@@ -78,4 +78,13 @@ public final class StaffTimetableDto {
                     trip.getDirection(), trip.getCapacity(), trip.isActive(), times);
         }
     }
+
+    public record TripReference(UUID id, String label, boolean isActive) {
+        static TripReference from(PlannedTrip trip) {
+            Schedule schedule = trip.getSchedule();
+            String label = "%s — Trip %s (%s)".formatted(schedule.getName(), trip.getTripNumber(), trip.getDirection());
+            return new TripReference(trip.getId(), label,
+                    schedule.getLine().isActive() && schedule.isActive() && trip.isActive());
+        }
+    }
 }

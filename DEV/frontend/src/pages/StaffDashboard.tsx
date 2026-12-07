@@ -37,6 +37,12 @@ const SECTION_LABELS: Record<string, SectionMeta> = {
     to: '/staff/ticket-catalogue',
     actionLabel: 'Manage ticket catalogue →',
   },
+  'validation-activity': {
+    title: 'Validation Activity',
+    description: 'View ticket usage and accepted validations.',
+    to: '/staff/reports',
+    actionLabel: 'Open validation report →',
+  },
 };
 
 export function StaffDashboard() {
