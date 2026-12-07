@@ -21,7 +21,7 @@ Incrementos RF-033 a RF-037. As evidências seguintes são registadas por tarefa
 | OCC-S3 | CAP-T6 | `recordAcceptedValidation_replayOrConflictingOccurrence_preservesBothCounts` | Passou em PostgreSQL |
 | OCC-S4 | CAP-T6 | `resolveOrRecordOrRead_unknownIds_rejectsWithoutCreatingRecords` | Passou em PostgreSQL |
 | OCC-S5 | CAP-T6 | `resolveAndRecord_concurrentRequests_deduplicatesOccurrencesAndValidations` | Passou em PostgreSQL |
-| OCC-S6 | CAP-T6 | `migration_freshPostgres_appliesV16AndValidatesHistory` | Passou em PostgreSQL |
+| OCC-S6 | CAP-T6 | `migration_freshPostgres_appliesV17AndValidatesHistory` | Passou em PostgreSQL |
 | OCC-S6 | CAP-T6 | `migration_upgradeFromV15_preservesCapacityAndPlannedStopTimes` | Passou em PostgreSQL |
 | OCC-S7 | CAP-T6 | `getOccupancy_capacityChangeOrParentDeletion_preservesRecordedValidation` | Passou em PostgreSQL |
 | EVT-S1, EVT-S3 | CAP-T8 | `consume_distinctValidationsAndDuplicate_countsEachValidationOnce` | Passou |
@@ -49,6 +49,7 @@ Incrementos RF-033 a RF-037. As evidências seguintes são registadas por tarefa
 | VIS-S5 | CAP-T13 | `readOccupancy_publicChangesDateAndRefreshes_showsOnlyAvailability` | Passou em Vitest |
 | VIS-S5 | CAP-T13 | `readOccupancy_staffSignsOutOnPastDate_resetsToPublicDateAndHidesExactCount` | Passou em Vitest |
 | VIS-S5 | CAP-T13 | `readOccupancy_failedRequest_keepsSchedulesVisibleAndAllowsRetry` | Passou em Vitest |
+| VIS-S5 | CAP-T13 | `readOccupancy_activeDisruption_displaysOperationalStateAndAvailability` | Passou em Vitest |
 | VIS-S6 | CAP-T13 | `saveCapacity_staffSubmitsCapacity_preventsDuplicateAndRefreshesSchedule` | Passou em Vitest |
 | VIS-S6 | CAP-T13 | `consultOccupancy_eventAndCapacityEditOnRealStack_refreshesPublicAvailabilityAndStaffCount` | Passou em Chromium com Compose |
 | VIS-S7 | CAP-T15 | `render_staffOverviewResolved_displaysOperationalSections` | Passou em Vitest |
@@ -58,7 +59,7 @@ Incrementos RF-033 a RF-037. As evidências seguintes são registadas por tarefa
 | Entradas | CAP-T14 | `resolve_invalidIdentityOrServiceDate_returnsBadRequest`, `resolve_unknownTrip_returnsResolverError` | Passaram com PostgreSQL e JWT |
 | EVT-S1 a EVT-S3, FULL-S6, TVL-10 | CAP-T14 | `tvl10_validation_occupancy.py` | Passou com o PR #15 no Compose |
 
-## Evidência de execução
+## Evidência de execução histórica
 
 - **Baseline PL6** — Core em Java 21 com `mvn -o -B -ntp -Dmaven.repo.local=/m2/repository verify`, 134 testes aprovados. O contentor permitiu executar o Mockito após uma falha de inicialização no sandbox. No frontend com Node 20, `npm run lint`, `npm run test:unit` (54 testes) e `npm run build` passaram.
 - **Teste inicial** — `mvn -o -B -ntp -Dmaven.repo.local=/m2/repository '-Dtest=PlannedTripCapacityIntegrationTest#updateCapacity_staffSetsInitialCapacity_persistsAndAppearsInPublicSchedule' test` antes do código de produção. O teste esperava HTTP 200 e observou HTTP 404, pela ausência da operação.
@@ -130,3 +131,16 @@ O teste dedicado usa o [script de integração](../../../../tests/integration/rf
 - **Teste inicial** — `npm run test:unit -- StaffDashboard.test.tsx` falhou com a nova asserção de navegação antes de ativar o cartão **Trip Capacity & Occupancy**. O cartão ainda não era um link.
 - **Frontend** — `npm run lint`, `npm run test:unit` (92 testes) e `npm run build` passaram em Node 20.
 - **Percurso de staff em Compose** — `bash tests/integration/rf037-occupancy-on-schedules.sh mjb-rf037-dashboard13 /tmp/mjb-pr13-dashboard.5gKjg4/compose.isolated.yml` passou em Chromium. O staff seguiu os links da dashboard, linha e horário, viu a contagem exata e gravou a capacidade 3. Os lugares disponíveis passaram a dois. O cenário também verificou a vista do passageiro, associada ao RF-014.
+
+### Verificação da documentação OpenSpec
+
+A revalidação usou a base integrada `fa1f457` da `main`, com os PRs #13 e #15 e a migração V17 do outbox de Notificações. A migração de ocupação permanece identificada como V16. O teste de instalação limpa usa o identificador atual `migration_freshPostgres_appliesV17AndValidatesHistory`.
+
+| Verificação | Comando e resultado |
+|---|---|
+| Core | `mvn -o -B -Dtest=PlannedTripCapacityIntegrationTest,TripOccupancyIntegrationTest,TripOccurrenceControllerTest,TripOccupancyQueryIntegrationTest,ValidationAcceptedListenerIntegrationTest test` em Java 21 com PostgreSQL e RabbitMQ Testcontainers. Passaram 49 testes. O Surefire encerrou a JVM de testes após ultrapassar o tempo de saída e o Maven concluiu com sucesso. |
+| Ticketing | `mvn -o -B -Dtest=ValidationOutboxIntegrationTest test` no mesmo ambiente. Passaram os 4 testes. |
+| Frontend | `NODE_OPTIONS=--no-experimental-webstorage npm run test:unit -- LineSchedules.test.tsx StaffDashboard.test.tsx` em Node 26. Passaram os 9 testes. |
+| OpenSpec | `openspec validate trip-occupancy-and-capacity --strict` passou. Os 32 cenários da especificação delta correspondem aos identificadores existentes do SDD e à matriz de evidência. |
+
+Os resultados Playwright e TVL-10 acima correspondem às execuções históricas identificadas nesta página. Ao gerar as instruções dos artefactos, o OpenSpec 2.3.0 assinalou três chaves da configuração partilhada fora do esquema `spec-driven`. A validação estrita do novo pacote passou.
