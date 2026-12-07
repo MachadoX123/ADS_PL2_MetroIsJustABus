@@ -2,6 +2,7 @@ package com.metroisjustabus.core.service;
 
 import com.metroisjustabus.core.domain.*;
 import com.metroisjustabus.core.dto.CreateDisruptionRequestDto;
+import com.metroisjustabus.core.dto.DisruptionHistoryEntryDto;
 import com.metroisjustabus.core.dto.DisruptionResponseDto;
 import com.metroisjustabus.core.dto.UpdateDisruptionRequestDto;
 import com.metroisjustabus.core.event.DisruptionEventPublisher;
@@ -29,6 +30,7 @@ import java.util.stream.Collectors;
 public class DisruptionService {
 
     private final DisruptionRepository disruptionRepository;
+    private final DisruptionHistoryRepository disruptionHistoryRepository;
     private final LineRepository lineRepository;
     private final StopRepository stopRepository;
     private final PlannedTripRepository plannedTripRepository;
@@ -37,12 +39,14 @@ public class DisruptionService {
 
     public DisruptionService(
             DisruptionRepository disruptionRepository,
+            DisruptionHistoryRepository disruptionHistoryRepository,
             LineRepository lineRepository,
             StopRepository stopRepository,
             PlannedTripRepository plannedTripRepository,
             UserRepository userRepository,
             DisruptionEventPublisher eventPublisher) {
         this.disruptionRepository = disruptionRepository;
+        this.disruptionHistoryRepository = disruptionHistoryRepository;
         this.lineRepository = lineRepository;
         this.stopRepository = stopRepository;
         this.plannedTripRepository = plannedTripRepository;
@@ -87,6 +91,9 @@ public class DisruptionService {
         }
 
         Disruption saved = disruptionRepository.save(disruption);
+        disruptionHistoryRepository.save(DisruptionHistory.snapshot(
+                saved, 1, DisruptionHistoryEventType.CREATED, staff,
+                saved.getCreatedAt() != null ? saved.getCreatedAt() : Instant.now()));
         // Publish DisruptionCreated event for Notifications service (RF-043, RF-053)
         eventPublisher.publishDisruptionCreated(
                 saved.getId(), saved.getScopeType().name(),
@@ -98,9 +105,16 @@ public class DisruptionService {
     }
 
     /**
-     * Updates an existing ACTIVE disruption (RF-009).
+     * Updates an existing ACTIVE disruption (RF-009, RF-055).
      */
     public DisruptionResponseDto updateDisruption(UUID id, UpdateDisruptionRequestDto dto) {
+        return updateDisruption(id, dto, null);
+    }
+
+    /**
+     * Updates an existing ACTIVE disruption and appends an immutable history snapshot (RF-009, RF-055).
+     */
+    public DisruptionResponseDto updateDisruption(UUID id, UpdateDisruptionRequestDto dto, UUID staffUserId) {
         Disruption disruption = disruptionRepository.findById(id)
                 .orElseThrow(() -> new DisruptionNotFoundException("Disruption not found: " + id));
 
@@ -135,6 +149,10 @@ public class DisruptionService {
         }
 
         Disruption saved = disruptionRepository.save(disruption);
+        int nextVersion = disruptionHistoryRepository.findMaxVersionByDisruptionId(saved.getId()) + 1;
+        disruptionHistoryRepository.save(DisruptionHistory.snapshot(
+                saved, nextVersion, DisruptionHistoryEventType.UPDATED,
+                resolveActor(staffUserId, saved), Instant.now()));
         // Publish DisruptionUpdated event (RF-043, RF-053)
         eventPublisher.publishDisruptionUpdated(
                 saved.getId(), saved.getScopeType().name(),
@@ -146,10 +164,18 @@ public class DisruptionService {
     }
 
     /**
-     * Resolves an ACTIVE disruption, transitioning it to RESOLVED (RF-009).
+     * Resolves an ACTIVE disruption, transitioning it to RESOLVED (RF-009, RF-055).
      * Idempotent: resolving an already-resolved disruption returns it unchanged.
      */
     public DisruptionResponseDto resolveDisruption(UUID id) {
+        return resolveDisruption(id, null);
+    }
+
+    /**
+     * Resolves an ACTIVE disruption and appends an immutable RESOLVED revision snapshot (RF-009, RF-055).
+     * Idempotent: resolving an already-resolved disruption returns it unchanged without duplicating history.
+     */
+    public DisruptionResponseDto resolveDisruption(UUID id, UUID staffUserId) {
         Disruption disruption = disruptionRepository.findById(id)
                 .orElseThrow(() -> new DisruptionNotFoundException("Disruption not found: " + id));
 
@@ -157,9 +183,14 @@ public class DisruptionService {
             return DisruptionResponseDto.fromEntity(disruption, stopRepository);
         }
 
+        Instant resolvedAt = Instant.now();
         disruption.setStatus(DisruptionStatus.RESOLVED);
-        disruption.setResolvedAt(Instant.now());
+        disruption.setResolvedAt(resolvedAt);
         Disruption saved = disruptionRepository.save(disruption);
+        int nextVersion = disruptionHistoryRepository.findMaxVersionByDisruptionId(saved.getId()) + 1;
+        disruptionHistoryRepository.save(DisruptionHistory.snapshot(
+                saved, nextVersion, DisruptionHistoryEventType.RESOLVED,
+                resolveActor(staffUserId, saved), resolvedAt));
         // Publish DisruptionResolved event (RF-043, RF-053)
         eventPublisher.publishDisruptionResolved(
                 saved.getId(), saved.getScopeType().name(),
@@ -168,6 +199,26 @@ public class DisruptionService {
                 saved.getStopIds(), saved.getPlannedTrip() != null ? saved.getPlannedTrip().getId() : null,
                 saved.getMessage());
         return DisruptionResponseDto.fromEntity(saved, stopRepository);
+    }
+
+    /**
+     * Retrieves the immutable chronological revision history of a disruption (RF-055).
+     */
+    @Transactional(readOnly = true)
+    public List<DisruptionHistoryEntryDto> getDisruptionHistory(UUID id) {
+        if (!disruptionRepository.existsById(id)) {
+            throw new DisruptionNotFoundException("Disruption not found: " + id);
+        }
+        return disruptionHistoryRepository.findByDisruptionIdOrderByVersionAsc(id).stream()
+                .map(DisruptionHistoryEntryDto::fromEntity)
+                .toList();
+    }
+
+    private User resolveActor(UUID staffUserId, Disruption disruption) {
+        if (staffUserId == null) {
+            return disruption.getCreatedBy();
+        }
+        return userRepository.findById(staffUserId).orElse(disruption.getCreatedBy());
     }
 
     /**

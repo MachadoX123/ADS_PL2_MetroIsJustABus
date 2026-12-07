@@ -150,8 +150,8 @@ class TripOccupancyIntegrationTest {
     }
 
     @Test
-    void migration_freshPostgres_appliesV17AndValidatesHistory() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("17");
+    void migration_freshPostgres_appliesV18AndValidatesHistory() {
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("18");
         flyway.validate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
     }
@@ -173,8 +173,8 @@ class TripOccupancyIntegrationTest {
         Flyway latest = Flyway.configure()
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .defaultSchema(MIGRATED_SCHEMA).load();
-        assertThat(latest.migrate().migrationsExecuted).isEqualTo(2);
-        assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("17");
+        assertThat(latest.migrate().migrationsExecuted).isEqualTo(3);
+        assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("18");
         assertThat(legacy.queryForObject("SELECT capacity FROM planned_trips WHERE id = ?", Integer.class, tripId))
                 .isEqualTo(48);
         assertThat(legacy.queryForObject("""
