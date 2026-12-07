@@ -11,6 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class NotificationService {
 
+    // The in-app inbox only ever shows IN_APP rows; EMAIL rows are delivery records, not inbox items.
+    private static final String INBOX_CHANNEL = "IN_APP";
+
     private final NotificationRepository notificationRepository;
 
     public NotificationService(NotificationRepository notificationRepository) {
@@ -20,8 +23,8 @@ public class NotificationService {
     @Transactional(readOnly = true)
     public List<NotificationResponse> listNotifications(UUID passengerId, boolean unreadOnly) {
         List<Notification> notifications = unreadOnly
-            ? notificationRepository.findUnreadByPassengerId(passengerId)
-            : notificationRepository.findByPassengerIdOrderByCreatedAtDesc(passengerId);
+            ? notificationRepository.findUnreadByPassengerIdAndChannel(passengerId, INBOX_CHANNEL)
+            : notificationRepository.findByPassengerIdAndChannelOrderByCreatedAtDesc(passengerId, INBOX_CHANNEL);
         return notifications.stream().map(NotificationResponse::from).collect(Collectors.toList());
     }
 

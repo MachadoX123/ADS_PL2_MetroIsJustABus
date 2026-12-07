@@ -11,8 +11,12 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
 
     List<Notification> findByPassengerIdOrderByCreatedAtDesc(UUID passengerId);
 
-    @Query("SELECT n FROM Notification n WHERE n.passengerId = :passengerId AND n.readAt IS NULL ORDER BY n.createdAt DESC")
-    List<Notification> findUnreadByPassengerId(@Param("passengerId") UUID passengerId);
+    // Inbox queries: only IN_APP rows are surfaced to the app; EMAIL rows exist in this
+    // table solely as FK targets for notification_deliveries and must not appear in the inbox.
+    List<Notification> findByPassengerIdAndChannelOrderByCreatedAtDesc(UUID passengerId, String channel);
+
+    @Query("SELECT n FROM Notification n WHERE n.passengerId = :passengerId AND n.channel = :channel AND n.readAt IS NULL ORDER BY n.createdAt DESC")
+    List<Notification> findUnreadByPassengerIdAndChannel(@Param("passengerId") UUID passengerId, @Param("channel") String channel);
 
     Optional<Notification> findByIdAndPassengerId(UUID id, UUID passengerId);
 

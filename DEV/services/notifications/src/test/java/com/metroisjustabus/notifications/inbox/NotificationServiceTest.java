@@ -26,18 +26,19 @@ class NotificationServiceTest {
     @Test
     void listNotifications_ReturnsOwnOnly() {
         UUID passengerId = UUID.randomUUID();
-        when(repository.findByPassengerIdOrderByCreatedAtDesc(passengerId)).thenReturn(List.of());
+        when(repository.findByPassengerIdAndChannelOrderByCreatedAtDesc(passengerId, "IN_APP")).thenReturn(List.of());
         var result = service.listNotifications(passengerId, false);
         assertTrue(result.isEmpty());
+        verify(repository).findByPassengerIdAndChannelOrderByCreatedAtDesc(passengerId, "IN_APP");
     }
 
     @Test
     void filterUnread_ReturnsOnlyUnread() {
         UUID passengerId = UUID.randomUUID();
-        when(repository.findUnreadByPassengerId(passengerId)).thenReturn(List.of());
+        when(repository.findUnreadByPassengerIdAndChannel(passengerId, "IN_APP")).thenReturn(List.of());
         var result = service.listNotifications(passengerId, true);
         assertTrue(result.isEmpty());
-        verify(repository).findUnreadByPassengerId(passengerId);
+        verify(repository).findUnreadByPassengerIdAndChannel(passengerId, "IN_APP");
     }
 
     @Test

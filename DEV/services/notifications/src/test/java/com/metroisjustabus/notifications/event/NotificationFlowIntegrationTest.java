@@ -146,6 +146,12 @@ class NotificationFlowIntegrationTest {
         assertThat(notifications).hasSize(2);
         assertThat(notifications.stream().map(Notification::getChannel))
                 .containsExactlyInAnyOrder("IN_APP", "EMAIL");
+        // Regression: the inbox (IN_APP channel) must show exactly one item even when EMAIL
+        // is also active — the EMAIL row is a delivery record, not an inbox entry.
+        assertThat(notificationRepository
+                .findByPassengerIdAndChannelOrderByCreatedAtDesc(passengerId, "IN_APP")).hasSize(1);
+        assertThat(notificationRepository
+                .findUnreadByPassengerIdAndChannel(passengerId, "IN_APP")).hasSize(1);
         List<NotificationDelivery> deliveries = deliveriesFor(passengerId);
         assertThat(deliveries).hasSize(2);
         assertThat(deliveries.stream().map(NotificationDelivery::getStatus)).containsOnly("SENT");
