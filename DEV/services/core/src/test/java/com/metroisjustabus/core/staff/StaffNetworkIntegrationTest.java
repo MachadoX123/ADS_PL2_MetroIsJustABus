@@ -72,10 +72,10 @@ class StaffNetworkIntegrationTest {
     }
 
     @Test
-    void migration_upgradeFromV16_keepsStopsActiveAndPreservesRouteLinks() {
+    void migration_upgradeFromV17_keepsStopsActiveAndPreservesRouteLinks() {
         String schema = "rf048_upgrade";
         Flyway.configure().dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
-                .defaultSchema(schema).target("16").load().migrate();
+                .defaultSchema(schema).target("17").load().migrate();
         String url = POSTGRES.getJdbcUrl();
         JdbcTemplate legacy = new JdbcTemplate(new DriverManagerDataSource(
                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
@@ -88,7 +88,7 @@ class StaffNetworkIntegrationTest {
         legacy.update("INSERT INTO line_stops (line_id, stop_id, sequence_number) VALUES (?, ?, 1)", line, stop);
 
         Flyway upgrade = Flyway.configure().dataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword())
-                .defaultSchema(schema).target("17").load();
+                .defaultSchema(schema).target("18").load();
         assertThat(upgrade.migrate().migrationsExecuted).isEqualTo(1);
         assertThat(legacy.queryForObject("SELECT is_active FROM stops WHERE id = ?", Boolean.class, stop)).isTrue();
         assertThat(legacy.queryForObject("""

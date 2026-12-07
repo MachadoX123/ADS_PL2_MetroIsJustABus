@@ -274,11 +274,11 @@ class StaffTimetableIntegrationTest {
     }
 
     @Test
-    void migration_upgradeFromV17_defaultActiveAndPreservesDatedOccurrence() {
+    void migration_upgradeFromV18_defaultActiveAndPreservesDatedOccurrence() {
         String schema = "rf049_upgrade";
         String url = POSTGRES.getJdbcUrl();
         Flyway.configure().dataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword())
-                .defaultSchema(schema).target("17").load().migrate();
+                .defaultSchema(schema).target("18").load().migrate();
         JdbcTemplate legacy = new JdbcTemplate(new DriverManagerDataSource(
                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                 POSTGRES.getUsername(), POSTGRES.getPassword()));
@@ -288,7 +288,7 @@ class StaffTimetableIntegrationTest {
                 VALUES (?, DATE '2099-01-01') RETURNING id
                 """, UUID.class, trip);
         Flyway upgraded = Flyway.configure().dataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword())
-                .defaultSchema(schema).target("18").load();
+                .defaultSchema(schema).target("19").load();
         assertThat(upgraded.migrate().migrationsExecuted).isEqualTo(1);
         assertThat(legacy.queryForObject("SELECT is_active FROM planned_trips WHERE id = ?", Boolean.class, trip)).isTrue();
         assertThat(legacy.queryForObject("SELECT planned_trip_id FROM trip_occurrences WHERE id = ?",

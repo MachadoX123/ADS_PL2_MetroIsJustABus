@@ -55,8 +55,13 @@ public class ValidationOutboxPublisher {
                 WHERE published_at IS NULL AND next_attempt_at <= CURRENT_TIMESTAMP
                 ORDER BY next_attempt_at, created_at, id
                 LIMIT 1 FOR UPDATE SKIP LOCKED
-                """, rows -> rows.next() ? new Pending(rows.getObject("id", UUID.class),
-                rows.getObject("occurrence_id", UUID.class), rows.getString("correlation_id")) : null);
+                """, rows -> {
+                    if (rows.next()) {
+                        return new Pending(rows.getObject("id", UUID.class),
+                                rows.getObject("occurrence_id", UUID.class), rows.getString("correlation_id"));
+                    }
+                    return null;
+                });
         if (event == null) {
             return false;
         }

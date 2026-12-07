@@ -14,7 +14,7 @@ import { RequirePassenger } from './features/ticketing/components/RequirePasseng
 import { RequireStaff } from './features/auth/components/RequireStaff';
 import { RequireAuth } from './features/auth/components/RequireAuth';
 import { useAuthStore } from './features/auth/useAuthStore';
-import { validateSession } from './features/auth/authApi';
+import { AuthApiError, validateSession } from './features/auth/authApi';
 import { LinesList } from './features/network/LinesList';
 import { LineDetail } from './features/network/LineDetail';
 import { StopsList } from './features/network/StopsList';
@@ -23,6 +23,8 @@ import { LineSchedules } from './features/network/LineSchedules';
 import { DisruptionsList } from './features/disruption/DisruptionsList';
 import { DisruptionForm } from './features/disruption/DisruptionForm';
 import { DisruptionDetail } from './features/disruption/DisruptionDetail';
+import { Subscriptions } from './pages/Subscriptions';
+import { Notifications } from './pages/Notifications';
 
 const StaffNetworkPage = lazy(() => import('./features/staff/network/StaffNetworkPage')
   .then(({ StaffNetworkPage }) => ({ default: StaffNetworkPage })));
@@ -44,21 +46,37 @@ const queryClient = new QueryClient({
 
 export function App() {
   const token = useAuthStore((state) => state.token);
+  const user = useAuthStore((state) => state.user);
   const setAuth = useAuthStore((state) => state.setAuth);
   const logout = useAuthStore((state) => state.logout);
 
   useEffect(() => {
-    if (token) {
-      validateSession(token)
-        .then((user) => {
-          setAuth(token, user);
-        })
-        .catch(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    validateSession(token, controller.signal)
+      .then((validatedUser) => {
+        if (!controller.signal.aborted) {
+          setAuth(token, validatedUser);
+        }
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        if (err instanceof AuthApiError && (err.status === 401 || err.status === 403)) {
           logout();
           queryClient.clear();
-        });
-    }
+        }
+      });
+    return () => controller.abort();
   }, [token, setAuth, logout]);
+
+  // When the authenticated user changes (login as a different account), drop all
+  // cached queries so no cross-account data is ever displayed.
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) {
+      queryClient.invalidateQueries();
+    }
+  }, [userId]);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -119,6 +137,8 @@ export function App() {
               <Route path="/lines/:lineId/schedules/:scheduleId" element={<LineSchedules />} />
               <Route path="/stops" element={<StopsList />} />
               <Route path="/stops/:stopId" element={<StopDetail />} />
+              <Route path="/subscriptions" element={<RequirePassenger><Subscriptions /></RequirePassenger>} />
+              <Route path="/notifications" element={<RequirePassenger><Notifications /></RequirePassenger>} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </main>

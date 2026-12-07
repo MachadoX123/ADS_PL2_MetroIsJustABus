@@ -17,7 +17,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 import org.flywaydb.core.Flyway;
-import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -151,9 +150,8 @@ class TripOccupancyIntegrationTest {
     }
 
     @Test
-    void migration_freshPostgres_appliesV16AndValidatesHistory() {
-        assertThat(flyway.info().applied())
-                .anyMatch(migration -> MigrationVersion.fromVersion("16").equals(migration.getVersion()));
+    void migration_freshPostgres_appliesV19AndValidatesHistory() {
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("19");
         flyway.validate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
     }
@@ -183,6 +181,50 @@ class TripOccupancyIntegrationTest {
                 SELECT expected_time FROM daily_occurrences WHERE planned_trip_id = ? AND stop_id = ?
                 """, LocalTime.class, tripId, SEEDED_STOP)).isEqualTo(LocalTime.of(8, 15));
         assertThat(legacy.queryForObject("SELECT COUNT(*) FROM trip_occurrences", Long.class)).isZero();
+    }
+
+    @Test
+    void migration_upgradeFromMainV17_preservesOperationalData() {
+        String schema = "staff_upgrade_from_main";
+        String url = POSTGRES.getJdbcUrl();
+        Flyway.configure().dataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword())
+                .defaultSchema(schema).target("17").load().migrate();
+        JdbcTemplate legacy = new JdbcTemplate(new DriverManagerDataSource(
+                url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
+                POSTGRES.getUsername(), POSTGRES.getPassword()));
+        UUID trip = seedTrip(legacy);
+        UUID routeStop = legacy.queryForObject("""
+                SELECT stop_id FROM line_stops WHERE line_id = ? ORDER BY sequence_number LIMIT 1
+                """, UUID.class, SEEDED_LINE);
+        UUID occurrence = legacy.queryForObject("""
+                INSERT INTO trip_occurrences (planned_trip_id, service_date) VALUES (?, ?) RETURNING id
+                """, UUID.class, trip, SERVICE_DATE);
+        UUID validation = UUID.randomUUID();
+        legacy.update("INSERT INTO trip_occupancy_validations (id, occurrence_id) VALUES (?, ?)", validation, occurrence);
+        UUID event = UUID.randomUUID();
+        legacy.update("""
+                INSERT INTO event_outbox (event_id, event_type, payload)
+                VALUES (?, 'SCHEDULE_CHANGED', jsonb_build_object('eventId', CAST(? AS text)))
+                """, event, event);
+
+        Flyway latest = Flyway.configure().dataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword())
+                .defaultSchema(schema).load();
+        assertThat(latest.migrate().migrationsExecuted).isEqualTo(2);
+        assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("19");
+        latest.validate();
+        assertThat(legacy.queryForObject("""
+                SELECT stop_id FROM line_stops WHERE line_id = ? ORDER BY sequence_number LIMIT 1
+                """, UUID.class, SEEDED_LINE)).isEqualTo(routeStop);
+        assertThat(legacy.queryForObject("SELECT is_active FROM stops WHERE id = ?", Boolean.class, routeStop))
+                .isTrue();
+        assertThat(legacy.queryForMap("SELECT capacity, is_active FROM planned_trips WHERE id = ?", trip))
+                .containsEntry("capacity", 48).containsEntry("is_active", true);
+        assertThat(legacy.queryForObject("SELECT service_date FROM trip_occurrences WHERE id = ?",
+                LocalDate.class, occurrence)).isEqualTo(SERVICE_DATE);
+        assertThat(legacy.queryForObject("SELECT occurrence_id FROM trip_occupancy_validations WHERE id = ?",
+                UUID.class, validation)).isEqualTo(occurrence);
+        assertThat(legacy.queryForObject("SELECT payload->>'eventId' FROM event_outbox WHERE event_id = ?",
+                String.class, event)).isEqualTo(event.toString());
     }
 
     @Test

@@ -68,9 +68,14 @@ jobs:
           export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
           if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
           # Rolling update: bring up each service individually
+          # Force-recreate nginx so bind-mounted nginx.conf changes and upstream IPs are always picked up
           for svc in postgres rabbitmq core ticketing notifications frontend nginx; do
             echo "=== Rolling update: $svc ==="
-            $DC up -d --no-deps "$svc" || { echo "FAILED: $svc"; exit 1; }
+            if [ "$svc" = "nginx" ]; then
+              $DC up -d --no-deps --force-recreate "$svc" || { echo "FAILED: $svc"; exit 1; }
+            else
+              $DC up -d --no-deps "$svc" || { echo "FAILED: $svc"; exit 1; }
+            fi
             sleep 3
           done
 

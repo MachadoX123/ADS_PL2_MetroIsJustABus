@@ -78,6 +78,8 @@ public class SecurityConfig {
                     "/api/v1/schedules", "/api/v1/schedules/**").permitAll()
                 // Allow unauthenticated GET on disruptions (public read, RF-011, RF-013, AS-19)
                 .requestMatchers(HttpMethod.GET, "/api/v1/disruptions", "/api/v1/disruptions/**").permitAll()
+                // Internal service-to-service API (secret checked in controller)
+                .requestMatchers("/api/v1/internal/**").permitAll()
                 // Staff-only write endpoints on disruptions require authentication (role check via @PreAuthorize)
                 .requestMatchers(HttpMethod.POST, "/api/v1/disruptions", "/api/v1/disruptions/**").authenticated()
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/disruptions/**").authenticated()

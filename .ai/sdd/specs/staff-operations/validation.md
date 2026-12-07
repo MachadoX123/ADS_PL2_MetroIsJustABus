@@ -9,7 +9,7 @@ NET-S01 was the first PL7 acceptance target. RF-048 was verified through the Cor
 | STAFF-S01, network APIs | OPS-01 | `StaffNetworkIntegrationTest` | `network_guestAndPassengerReceiveUnauthorizedAndForbidden_keepsPublicReadsAvailable` | Pass |
 | STAFF-S01, guest routes | OPS-01 | `staff-rbac.spec.ts` | `visitStaffRoute_unauthenticatedVisitor_displaysNotFoundWithoutRedirect` | Pass |
 | STAFF-S01, passenger routes | OPS-01 | `staff-rbac.spec.ts` | `visitStaffRoute_authenticatedPassenger_displaysNotFoundAndApiReturns403` | Pass |
-| RF-048, NET-S01 | OPS-02 | `StaffNetworkIntegrationTest` | `migration_upgradeFromV16_keepsStopsActiveAndPreservesRouteLinks` | Pass |
+| RF-048, NET-S01 | OPS-02 | `StaffNetworkIntegrationTest` | `migration_upgradeFromV17_keepsStopsActiveAndPreservesRouteLinks` | Pass |
 | RF-048, NET-S01 | OPS-02 | `StaffNetworkIntegrationTest` | `network_createEditAndDeactivate_keepsIdsAndFiltersPublicReads` | Pass |
 | RF-048, NET-S01 and NET-S03 | OPS-02 | `StaffNetworkIntegrationTest` | `updateLine_reactivateWithIncompatibleTrip_keepsLineInactiveUntilRouteIsRepaired` | Pass |
 | RF-048, NET-S04 | OPS-02 | `StaffNetworkIntegrationTest` | `updateStop_activeLineUsesSharedStop_rejectsDeactivationUntilLineReferencesAreRemoved` | Pass |
@@ -25,7 +25,7 @@ NET-S01 was the first PL7 acceptance target. RF-048 was verified through the Cor
 | RF-049, PLAN-S02 | OPS-06 | `StaffTimetableIntegrationTest` | `updateTrip_invalidParentOrStopOrder_preservesPublishedTrip` | Pass |
 | RF-049, PLAN-S03 | OPS-06 | `StaffTimetableIntegrationTest` | `updateTrip_legacyInboundTimeEdit_preservesStopSequenceAndVisitIdentity` | Pass |
 | RF-049, PLAN-S04 | OPS-06 | `StaffTimetableIntegrationTest` | `timetable_deactivateTripOrSchedule_hidesServiceAndPreservesHistory` | Pass |
-| RF-049, PLAN-S04 | OPS-06 | `StaffTimetableIntegrationTest` | `migration_upgradeFromV17_defaultActiveAndPreservesDatedOccurrence` | Pass |
+| RF-049, PLAN-S04 | OPS-06 | `StaffTimetableIntegrationTest` | `migration_upgradeFromV18_defaultActiveAndPreservesDatedOccurrence` | Pass |
 | RF-049, PLAN-S02 and RF-048, NET-S03 | OPS-06 | `StaffTimetableIntegrationTest` | `timetable_concurrentRouteAndTripWrites_keepsRouteAndTripsCompatible` | Pass |
 | RF-049, PLAN-S05 | OPS-07 | `StaffTimetableIntegrationTest` | `updateCapacity_existingOperation_updatesStaffAndPublicViewsWithFullStatus` | Pass |
 | RF-049, PLAN-S01, PLAN-S04, PLAN-S05 and RF-048, NET-S03 | OPS-07 | `staff-timetable.spec.ts` | `timetable_staffUpdatesTripAndResolvesRouteConflict_updatesPublicService` | Pass |

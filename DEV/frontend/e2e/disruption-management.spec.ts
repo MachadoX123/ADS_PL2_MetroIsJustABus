@@ -119,10 +119,13 @@ test.describe('disruption-management: Staff CRUD via UI (RF-007, RF-009)', () =>
 
     await page.getByTestId('submit-button').click();
     await page.waitForURL('**/staff/disruptions', { timeout: 10000 });
-    const row = page.getByTestId('disruption-row').filter({ hasText: message });
-    await expect(row).toBeVisible();
-    await row.getByTestId('resolve-button').click();
-    await expect(row.getByText('RESOLVED', { exact: true })).toBeVisible();
+    await expect(page.getByText(message)).toBeVisible();
+
+    // Clean up so stops[0] is not left CANCELLED for subsequent tests
+    await page.getByText(message).click();
+    await page.waitForURL(/\/staff\/disruptions\/[a-f0-9-]+$/, { timeout: 10000 });
+    await page.getByTestId('detail-resolve-button').click();
+    await expect(page.getByTestId('detail-status')).toHaveText(/RESOLVED/i);
   });
 
   test('viewDetail_staffSeesTypeMessageAndStatus', async ({ page }) => {

@@ -4,6 +4,7 @@ import com.metroisjustabus.core.domain.*;
 import com.metroisjustabus.core.dto.CreateDisruptionRequestDto;
 import com.metroisjustabus.core.dto.DisruptionResponseDto;
 import com.metroisjustabus.core.dto.UpdateDisruptionRequestDto;
+import com.metroisjustabus.core.event.DisruptionEventPublisher;
 import com.metroisjustabus.core.exception.DisruptionAlreadyResolvedException;
 import com.metroisjustabus.core.exception.DisruptionNotFoundException;
 import org.springframework.stereotype.Service;
@@ -32,18 +33,21 @@ public class DisruptionService {
     private final StopRepository stopRepository;
     private final PlannedTripRepository plannedTripRepository;
     private final UserRepository userRepository;
+    private final DisruptionEventPublisher eventPublisher;
 
     public DisruptionService(
             DisruptionRepository disruptionRepository,
             LineRepository lineRepository,
             StopRepository stopRepository,
             PlannedTripRepository plannedTripRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            DisruptionEventPublisher eventPublisher) {
         this.disruptionRepository = disruptionRepository;
         this.lineRepository = lineRepository;
         this.stopRepository = stopRepository;
         this.plannedTripRepository = plannedTripRepository;
         this.userRepository = userRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     /**
@@ -83,6 +87,13 @@ public class DisruptionService {
         }
 
         Disruption saved = disruptionRepository.save(disruption);
+        // Publish DisruptionCreated event for Notifications service (RF-043, RF-053)
+        eventPublisher.publishDisruptionCreated(
+                saved.getId(), saved.getScopeType().name(),
+                saved.getLine() != null ? saved.getLine().getId() : null,
+                saved.getLine() != null ? saved.getLine().getId() : null,
+                saved.getStopIds(), saved.getPlannedTrip() != null ? saved.getPlannedTrip().getId() : null,
+                saved.getMessage());
         return DisruptionResponseDto.fromEntity(saved, stopRepository);
     }
 
@@ -131,6 +142,13 @@ public class DisruptionService {
         }
 
         Disruption saved = disruptionRepository.save(disruption);
+        // Publish DisruptionUpdated event (RF-043, RF-053)
+        eventPublisher.publishDisruptionUpdated(
+                saved.getId(), saved.getScopeType().name(),
+                saved.getLine() != null ? saved.getLine().getId() : null,
+                saved.getLine() != null ? saved.getLine().getId() : null,
+                saved.getStopIds(), saved.getPlannedTrip() != null ? saved.getPlannedTrip().getId() : null,
+                saved.getMessage());
         return DisruptionResponseDto.fromEntity(saved, stopRepository);
     }
 
@@ -148,6 +166,13 @@ public class DisruptionService {
         disruption.setStatus(DisruptionStatus.RESOLVED);
         disruption.setResolvedAt(Instant.now());
         Disruption saved = disruptionRepository.save(disruption);
+        // Publish DisruptionResolved event (RF-043, RF-053)
+        eventPublisher.publishDisruptionResolved(
+                saved.getId(), saved.getScopeType().name(),
+                saved.getLine() != null ? saved.getLine().getId() : null,
+                saved.getLine() != null ? saved.getLine().getId() : null,
+                saved.getStopIds(), saved.getPlannedTrip() != null ? saved.getPlannedTrip().getId() : null,
+                saved.getMessage());
         return DisruptionResponseDto.fromEntity(saved, stopRepository);
     }
 
