@@ -1,0 +1,6 @@
+# Registo de Interações de IA — Historical Data Preservation (RF-055)
+
+| Timestamp | Parte do SDLC | LLM e Agente Usados | Prompt Fornecido pelo Utilizador | Prompt Devolvido pelo Agente |
+| --- | --- | --- | --- | --- |
+| 2026-12-07 22:17 | Governação & Processo | Gemini 4 Neon (Medium) / Antigravity | Rever o plano de RF-055/RF-056/RF-052 e validar a convenção de nomenclatura da branch antes de iniciar o RF-055. | Auditadas as branches remotas e `.ai/steering/conventions.md`; identificada a convenção `<nº-issue>-feat-<nome>` e recomendada a branch `25-feat-history-preservation`. |
+| 2026-12-07 23:39 | Implementação & Testes | Gemini 4 Neon (High) / Antigravity | Implementar e validar o RF-055 na branch `25-feat-history-preservation` com regras de segurança Git e testes locais. | Implementadas migrações Flyway (`core` V18, `ticketing` V6, `notifications` V6), tabela imutável `disruption_history` + endpoint staff `GET /api/v1/disruptions/{id}/history`, snapshots de tipo de bilhete em `tickets`, substituição de `ON DELETE CASCADE` por `ON DELETE RESTRICT` e triggers anti-mutação/eliminação; criados testes unitários e de integração Testcontainers PostgreSQL 16 (496/496 testes OK, 0 violações Checkstyle) e documentação OpenSpec em `openspec/changes/history-preservation/`. |
