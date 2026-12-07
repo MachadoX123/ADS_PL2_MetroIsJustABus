@@ -1,24 +1,16 @@
-# Technical Design: Ticket Purchase and Issuance
+# Technical Design: Ticket Purchase & Issuance (RF-018, RF-020 to RF-026)
 
-## Context
+## 1. Architecture & Boundaries
 
-This specification records the implementation already merged in PR #9 and the My Tickets read contract visible in `main` at `ff60663`. See [the proposal](proposal.md) for scope and traceability. The separate boarding validation flow owns state transitions and validity rules after issuance.
+- **Ticketing (`DEV/services/ticketing`)** owns the catalogue, purchase, simulated payment and issuance. It serves My Tickets from its PostgreSQL database.
+- **Core** verifies the passenger's current identity and role.
+- **Frontend (`DEV/frontend`)** uses the Nginx gateway to reach Ticketing. Checkout and My Tickets operate independently of Notifications.
 
-## Goals / Non-Goals
+This design records the purchase flow merged in PR #9 and the My Tickets read contract in `main` at `ff60663`. See [the proposal](proposal.md) for scope and traceability. Boarding validation owns state transitions and validity rules after issuance.
 
-- Describe the ownership boundaries, HTTP contracts and consistency guarantees used by the merged implementation.
-- Capture the operational limit of the simulated gateway around process restarts. The proposal's out-of-scope items remain outside this design.
+## 2. Database Design (Flyway migrations in `ticketing_db`)
 
-## Decisions
-
-- **Authoritative identity.** Ticketing verifies the bearer JWT locally and checks the current identity and role with Core. The verified UUID supplies the owner for the purchase and ticket query. This honors revoked sessions and current roles. Checkout and My Tickets require the passenger role. The catalogue GET is public.
-- **Durable purchase claim.** `PurchaseOperationService` claims one operation for each passenger and idempotency key. A request fingerprint detects a different selected type. The persisted price, currency and stable payment operation ID survive a client retry, including when catalogue prices change. A replay reads the existing outcome without invoking authorization again.
-- **Local issuance transaction and compensation.** The gateway call runs outside the database transaction. After approval, `PurchaseIssuanceService` locks the purchase and commits the ticket insert and purchase completion together. `PurchaseRecoveryService` handles pending outcomes and technical reversal using the original payment operation. Confirmed reversal marks the purchase compensated. An uncertain outcome stays pending.
-- **Independent checkout.** The React pages `/tickets/catalogue`, `/tickets/checkout/:ticketTypeId` and `/tickets` call Ticketing through Nginx. Pending or network-failed checkout attempts keep their purchase key. The purchase flow has no Notifications or RabbitMQ dependency.
-
-## Data Model
-
-Ticketing owns its PostgreSQL database. The Java service uses packages by feature, constructor injection and records for HTTP DTOs. The tables use plural snake_case names, UUID IDs and creation/update timestamps.
+Ticketing uses plural snake_case tables, UUID IDs and creation/update timestamps.
 
 | Table | Data and constraints |
 |---|---|
@@ -30,7 +22,15 @@ Ticketing owns its PostgreSQL database. The Java service uses packages by featur
 
 The `Ticket` starts in `COMPRADO`. Its My Tickets projection exposes the effective state and expiry computed using the current clock. An expired deadline can project `EXPIRADO` for purchased or active tickets while preserving the database row and existing terminal states.
 
-## API Contracts
+## 3. Backend Design (Ticketing Service)
+
+The Java service uses packages by feature, constructor injection and records for HTTP DTOs.
+
+- **Authoritative identity.** Ticketing verifies the bearer JWT locally and checks the current identity and role with Core. The verified UUID supplies the owner for the purchase and ticket query. This honors revoked sessions and current roles. Checkout and My Tickets require the passenger role. The catalogue GET is public.
+- **Durable purchase claim.** `PurchaseOperationService` claims one operation for each passenger and idempotency key. A request fingerprint detects a different selected type. The persisted price, currency and stable payment operation ID survive a client retry, including when catalogue prices change. A replay reads the existing outcome without invoking authorization again.
+- **Local issuance transaction and compensation.** The gateway call runs outside the database transaction. After approval, `PurchaseIssuanceService` locks the purchase and commits the ticket insert and purchase completion together. `PurchaseRecoveryService` handles pending outcomes and technical reversal using the original payment operation. Confirmed reversal marks the purchase compensated. An uncertain outcome stays pending.
+
+## 4. API Conventions
 
 | Route | Request | Result |
 |---|---|---|
@@ -40,9 +40,7 @@ The `Ticket` starts in `COMPRADO`. Its My Tickets projection exposes the effecti
 
 Purchase results expose purchase ID, purchase status, ticket ID and state when present, and the saved amount and currency. My Tickets exposes ticket ID, type ID and name, effective state, remaining journeys, first-validation time and effective expiry. The ticket list excludes owner identifiers and payment data.
 
-Errors use `{"error":{"code":"...","message":"..."}}`. Purchase responses use `400` for invalid input, `401` for invalid or missing authentication, `403` for a forbidden role, `404` for a missing or unavailable type, `409` for incompatible key reuse, and `422` for confirmed rejection or compensation. Core identity unavailability returns `503` on protected routes. Unexpected failures use the standard `500` envelope.
-
-## Purchase Sequence
+## 5. Sequence Diagram: Purchase and Issuance
 
 ```mermaid
 sequenceDiagram
@@ -79,7 +77,19 @@ sequenceDiagram
     end
 ```
 
-## Risks / Trade-offs
+## 6. Frontend Design (`DEV/frontend`)
+
+- `/tickets/catalogue` lists the available types and configured fares.
+- `/tickets/checkout/:ticketTypeId` submits the selected type and purchase key. Pending requests and requests interrupted by a network failure reuse that key.
+- `/tickets` displays the passenger's owned tickets and their effective state and validity.
+
+The React pages access Ticketing through Nginx. The catalogue is public. Checkout and My Tickets are protected by the passenger role in the UI and in Ticketing.
+
+## 7. Error Handling
+
+Errors use `{"error":{"code":"...","message":"..."}}`. Purchase responses use `400` for invalid input, `401` for invalid or missing authentication, `403` for a forbidden role, `404` for a missing or unavailable type, `409` for incompatible key reuse, and `422` for confirmed rejection or compensation. Core identity unavailability returns `503` on protected routes. Unexpected failures use the standard `500` envelope.
+
+## 8. Recovery Guarantees & Operational Limitations
 
 - **Simulator restart.** Payment-operation status is held in process memory. A restart can leave an uncertain payment without a definitive simulator result. Reconciliation preserves the original operation and avoids a second authorization. Background reconciliation defaults to disabled. The historical tests establish recovery while the simulator has the outcome and persistence for completed tickets, as recorded in [the validation log](../../../.ai/sdd/specs/ticket-purchase/validation.md).
 - **Catalogue configuration.** The seeded fares are illustrative. The deployed catalogue is authoritative for displayed prices, and a purchase preserves its initial fare snapshot.

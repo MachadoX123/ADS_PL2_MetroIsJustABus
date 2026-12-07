@@ -1,4 +1,4 @@
-# Ticket Purchase and Issuance
+# Spec Delta: Ticket Purchase & Issuance
 
 ## Purpose
 
@@ -6,7 +6,7 @@ Define how passengers browse available ticket types, complete simulated purchase
 
 ## ADDED Requirements
 
-### Requirement: Ticket catalogue
+### Requirement: Ticket catalogue (RF-018)
 The system SHALL support single-journey, ten-journey, 24-hour and monthly ticket types. The read-only catalogue SHALL return available entries with their configured price, currency and applicable conditions.
 
 - **Priority** — Must. **Traceability** — RF-018, AS-06.
@@ -19,7 +19,7 @@ The system SHALL support single-journey, ten-journey, 24-hour and monthly ticket
 - **WHEN** a visitor requests the catalogue after a type has been made unavailable
 - **THEN** the system omits that type from the results
 
-### Requirement: Authenticated passenger purchase
+### Requirement: Authenticated passenger purchase (RF-020)
 The system SHALL restrict checkout to authenticated passengers. The system SHALL obtain the passenger identity from the verified session and the fare from the selected available ticket type.
 
 - **Priority** — Must. **Traceability** — RF-020, RNF-009.
@@ -32,7 +32,7 @@ The system SHALL restrict checkout to authenticated passengers. The system SHALL
 - **WHEN** an authenticated passenger submits a purchase for an unavailable ticket type
 - **THEN** the system returns `404` without attempting payment
 
-### Requirement: Simulated payment
+### Requirement: Simulated payment (RF-021)
 The system SHALL use simulated payment and support server-configured approval, rejection and timeout. The system SHALL issue a ticket only after payment approval is confirmed.
 
 - **Priority** — Must. **Traceability** — RF-021, RF-023, RNF-006, AS-05.
@@ -49,7 +49,7 @@ The system SHALL use simulated payment and support server-configured approval, r
 - **WHEN** the simulator returns a timeout with an unknown payment result
 - **THEN** the system returns `202` without a ticket and a same-key retry does not initiate a second payment
 
-### Requirement: Purchase idempotency
+### Requirement: Purchase idempotency (RF-022)
 The system SHALL require an `Idempotency-Key` for purchase requests and scope the key to the authenticated passenger. The system SHALL return the existing outcome for the same operation and reject reuse of the key for a different ticket type.
 
 - **Priority** — Must. **Traceability** — RF-022, RNF-007, AS-18.
@@ -66,7 +66,7 @@ The system SHALL require an `Idempotency-Key` for purchase requests and scope th
 - **WHEN** an authenticated passenger submits a purchase without an idempotency key
 - **THEN** the system returns `400` and does not attempt payment
 
-### Requirement: Purchase compensation and recovery
+### Requirement: Purchase compensation and recovery (RF-023)
 The system SHALL attempt to reverse a confirmed approval if issuance fails. The system SHALL report compensation only after reversal is confirmed and retain a recoverable outcome when payment or reversal remains uncertain. Reconciliation SHALL use the original payment operation's result without a second authorization.
 
 - **Priority** — Must. **Traceability** — RF-023, RNF-008, AS-18.
@@ -83,7 +83,7 @@ The system SHALL attempt to reverse a confirmed approval if issuance fails. The 
 - **WHEN** recovery confirms approval of the original timed-out payment and issuance succeeds
 - **THEN** the system completes the original purchase and issues exactly one ticket without a second payment authorization
 
-### Requirement: Initial ticket state and pass activation
+### Requirement: Initial ticket state and pass activation (RF-025, RF-026)
 The system SHALL issue new tickets in `COMPRADO` with the full configured balance for journey-limited types. For a time-based pass the system SHALL defer the validity start until the first accepted validation.
 
 - **Priority** — Must. **Traceability** — RF-025, RF-026, AS-07, AS-08.
@@ -96,7 +96,7 @@ The system SHALL issue new tickets in `COMPRADO` with the full configured balanc
 - **WHEN** a passenger completes a purchase of a 24-hour pass
 - **THEN** the pass is `COMPRADO` with no journey balance, first-validation date or expiry date
 
-### Requirement: My Tickets
+### Requirement: My Tickets (RF-024, RF-025, RF-026)
 The system SHALL allow an authenticated passenger to consult only tickets associated with their own account, with the type, effective state, remaining journeys where applicable and validity data where available.
 
 - **Priority** — Must for ownership and list contents. **Traceability** — RF-024, RF-025, RF-026, RNF-010 (Should).
@@ -109,7 +109,7 @@ The system SHALL allow an authenticated passenger to consult only tickets associ
 - **WHEN** a passenger lists a purchased or active ticket at or after its effective expiry
 - **THEN** My Tickets reports `EXPIRADO` without persisting a state change during the read
 
-### Requirement: Purchase isolation from Notifications
+### Requirement: Purchase isolation from Notifications (RNF-004)
 The system SHALL keep checkout and My Tickets available during a Notifications outage when the services required by Ticketing are healthy.
 
 - **Priority** — Must. **Traceability** — RNF-004, AS-17.
