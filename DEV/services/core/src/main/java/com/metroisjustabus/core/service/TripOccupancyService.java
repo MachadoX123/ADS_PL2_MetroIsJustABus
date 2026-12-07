@@ -2,6 +2,7 @@ package com.metroisjustabus.core.service;
 
 import com.metroisjustabus.core.domain.TripOccurrence;
 import com.metroisjustabus.core.domain.TripOccupancyStatus;
+import com.metroisjustabus.core.event.DisruptionEventPublisher;
 import com.metroisjustabus.core.exception.ResourceNotFoundException;
 import com.metroisjustabus.core.exception.ValidationOccurrenceConflictException;
 import java.time.Clock;
@@ -22,10 +23,12 @@ public class TripOccupancyService {
 
     private final JdbcTemplate jdbc;
     private final ZoneId serviceZone;
+    private final DisruptionEventPublisher eventPublisher;
 
-    public TripOccupancyService(JdbcTemplate jdbc, Clock serviceClock) {
+    public TripOccupancyService(JdbcTemplate jdbc, Clock serviceClock, DisruptionEventPublisher eventPublisher) {
         this.jdbc = jdbc;
         this.serviceZone = serviceClock.getZone();
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -122,6 +125,7 @@ public class TripOccupancyService {
                 ON CONFLICT (id) DO NOTHING
                 """, validationId, occurrenceId);
         if (inserted == 1) {
+            publishOccupancyAlertIfNeeded(occurrenceId);
             return true;
         }
 
@@ -164,5 +168,33 @@ public class TripOccupancyService {
 
     private static ResourceNotFoundException occurrenceNotFound() {
         return new ResourceNotFoundException("TRIP_OCCURRENCE_NOT_FOUND", "Trip occurrence was not found");
+    }
+
+    /**
+     * Publishes an OccupancyChanged event when occupancy reaches HIGH (>=80%) or FULL (RF-044, Could).
+     */
+    private void publishOccupancyAlertIfNeeded(UUID occurrenceId) {
+        try {
+            TripOccupancyStatus status = getOccupancyStatus(occurrenceId);
+            if (status.full()) {
+                UUID tripId = jdbc.queryForObject(
+                    "SELECT planned_trip_id FROM trip_occurrences WHERE id = ?", UUID.class, occurrenceId);
+                UUID lineId = jdbc.queryForObject(
+                    "SELECT s.line_id FROM planned_trips t JOIN schedules s ON s.id = t.schedule_id WHERE t.id = ?",
+                    UUID.class, tripId);
+                eventPublisher.publishOccupancyChanged(tripId, lineId,
+                    "FULL: occupancy " + status.occupancy() + "/" + status.capacity());
+            } else if (status.capacity() > 0 && status.occupancy() * 10 >= status.capacity() * 8) {
+                UUID tripId = jdbc.queryForObject(
+                    "SELECT planned_trip_id FROM trip_occurrences WHERE id = ?", UUID.class, occurrenceId);
+                UUID lineId = jdbc.queryForObject(
+                    "SELECT s.line_id FROM planned_trips t JOIN schedules s ON s.id = t.schedule_id WHERE t.id = ?",
+                    UUID.class, tripId);
+                eventPublisher.publishOccupancyChanged(tripId, lineId,
+                    "HIGH: occupancy " + status.occupancy() + "/" + status.capacity());
+            }
+        } catch (Exception e) {
+            // Occupancy alert is best-effort; never block validation recording
+        }
     }
 }

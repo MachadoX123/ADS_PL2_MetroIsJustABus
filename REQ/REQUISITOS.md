@@ -114,16 +114,16 @@ O MetroIsJustABus gere uma rede urbana de autocarros (linhas, paragens, horário
 
 | ID | Requisito | Ator | Prio | AS | Fonte / Citação | Estado / Branch |
 |---|---|---|---|---|---|---|
-| RF-038 | O passageiro pode subscrever uma linha, uma paragem ou uma viagem planeada recorrente. | Passageiro | M | AS-12 | "a passenger may be interested in a particular line, stop, or scheduled trip" (*Technical Description*) | Pendente |
-| RF-039 | Subscrição de uma ocorrência diária pontual. | Passageiro | C | AS-12 | idem | Pendente |
-| RF-040 | O passageiro pode criar, listar e cancelar as suas subscrições. | Passageiro | M | AS-25 | "Passengers should be able to control their subscriptions and notification preferences." (*Technical Description*) | Pendente |
-| RF-041 | O passageiro pode definir preferências de notificação (canais e tipos de evento). | Passageiro | M | AS-25 | idem | Pendente |
-| RF-042 | Ao ocorrer uma alteração relevante, o sistema determina os passageiros afetados e notifica-os. | Sistema | M | AS-25 | "MetroIsJustABus should determine which passengers are affected and notify them." (*Technical Description*) | Pendente |
-| RF-043 | Os eventos notificáveis são criação, atualização e resolução de disrupções e alterações de horário que afetem o alvo subscrito. | Sistema | M | AS-13 | "Changes made by operational staff may affect information already being used by passengers and may result in notifications being generated." (*Technical Description*) | Pendente |
-| RF-044 | Notificações por ocupação ALTA/CHEIA. | Sistema | C | AS-13 | idem | Pendente |
-| RF-045 | Canais: in-app (obrigatório) e email simulado (SMTP de teste); sem push/SMS. | Sistema | M | AS-14 | "A notification capability implemented across an independent application boundary;" (*Application and Architecture*) | Pendente |
-| RF-046 | O passageiro pode consultar as notificações recebidas in-app. | Passageiro | M | AS-14 | "Passengers should be able to control their subscriptions and notification preferences." (*Technical Description*) | Pendente |
-| RF-047 | A entrega é at-least-once com deduplicação por (evento, passageiro, canal); retries limitados e dead-letter. | Sistema | M | AS-15 | "sending the same notification multiple times" (*Technical Description*) | Pendente |
+| RF-038 | O passageiro pode subscrever uma linha, uma paragem ou uma viagem planeada recorrente. | Passageiro | M | AS-12 | "a passenger may be interested in a particular line, stop, or scheduled trip" (*Technical Description*) | **Implementado** (`notifications-and-subscriptions`) |
+| RF-039 | Subscrição de uma ocorrência diária pontual. | Passageiro | C | AS-12 | idem | **Implementado** (`notifications-and-subscriptions`) |
+| RF-040 | O passageiro pode criar, listar e cancelar as suas subscrições. | Passageiro | M | AS-25 | "Passengers should be able to control their subscriptions and notification preferences." (*Technical Description*) | **Implementado** (`notifications-and-subscriptions`) |
+| RF-041 | O passageiro pode definir preferências de notificação (canais e tipos de evento). | Passageiro | M | AS-25 | idem | **Implementado** (`notifications-and-subscriptions`) |
+| RF-042 | Ao ocorrer uma alteração relevante, o sistema determina os passageiros afetados e notifica-os. | Sistema | M | AS-25 | "MetroIsJustABus should determine which passengers are affected and notify them." (*Technical Description*) | **Implementado** (`notifications-and-subscriptions`) |
+| RF-043 | Os eventos notificáveis são criação, atualização e resolução de disrupções e alterações de horário que afetem o alvo subscrito. | Sistema | M | AS-13 | "Changes made by operational staff may affect information already being used by passengers and may result in notifications being generated." (*Technical Description*) | **Implementado** (`notifications-and-subscriptions`) |
+| RF-044 | Notificações por ocupação ALTA/CHEIA. | Sistema | C | AS-13 | idem | **Implementado** (`notifications-and-subscriptions`) |
+| RF-045 | Canais: in-app (obrigatório) e email simulado (SMTP de teste); sem push/SMS. | Sistema | M | AS-14 | "A notification capability implemented across an independent application boundary;" (*Application and Architecture*) | **Implementado** (`notifications-and-subscriptions`) |
+| RF-046 | O passageiro pode consultar as notificações recebidas in-app. | Passageiro | M | AS-14 | "Passengers should be able to control their subscriptions and notification preferences." (*Technical Description*) | **Implementado** (`notifications-and-subscriptions`) |
+| RF-047 | A entrega é at-least-once com deduplicação por (evento, passageiro, canal); retries limitados e dead-letter. | Sistema | M | AS-15 | "sending the same notification multiple times" (*Technical Description*) | **Implementado** (`notifications-and-subscriptions`) |
 
 ### 1.9 Gestão operacional (staff)
 

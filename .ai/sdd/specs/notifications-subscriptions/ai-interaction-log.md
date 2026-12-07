@@ -1,0 +1,4 @@
+| Timestamp | Parte do SDLC | LLM e Agente Usados | Prompt Fornecido pelo Utilizador | Prompt Devolvido pelo Agente |
+|---|---|---|---|---|
+| 2026-12-03T15:00:00Z | Proposta (propose) | Mistral Vibe (openspec-propose) | /openspec-propose Notifications and subscriptions, functional requirements rf-38 to rf-47 (inclusive) | Change `notifications-and-subscriptions` criado com proposal.md, spec delta, design.md e tasks.md cobrindo RF-038 a RF-047 |
+| 2026-12-03T15:30:00Z | Implementação (apply) | Mistral Vibe (openspec-apply-change) | /openspec-apply-change | 19 tarefas implementadas: serviço Notifications (Spring Boot, 5 migrações Flyway, subscrições, preferências, event consumer, dispatcher com DLQ, inbox), publicação de eventos no Core (outbox + RabbitMQ), frontend (páginas Subscriptions/Notifications, hooks, navbar), 16 testes unitários (todos passando), E2E Playwright, teste de isolamento de falhas, atualização REQUISITOS.md |

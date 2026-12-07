@@ -23,6 +23,8 @@ import { LineSchedules } from './features/network/LineSchedules';
 import { DisruptionsList } from './features/disruption/DisruptionsList';
 import { DisruptionForm } from './features/disruption/DisruptionForm';
 import { DisruptionDetail } from './features/disruption/DisruptionDetail';
+import { Subscriptions } from './pages/Subscriptions';
+import { Notifications } from './pages/Notifications';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -35,14 +37,15 @@ const queryClient = new QueryClient({
 
 export function App() {
   const token = useAuthStore((state) => state.token);
+  const user = useAuthStore((state) => state.user);
   const setAuth = useAuthStore((state) => state.setAuth);
   const logout = useAuthStore((state) => state.logout);
 
   useEffect(() => {
     if (token) {
       validateSession(token)
-        .then((user) => {
-          setAuth(token, user);
+        .then((validatedUser) => {
+          setAuth(token, validatedUser);
         })
         .catch(() => {
           logout();
@@ -50,6 +53,15 @@ export function App() {
         });
     }
   }, [token, setAuth, logout]);
+
+  // When the authenticated user changes (login as a different account), drop all
+  // cached queries so no cross-account data is ever displayed.
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) {
+      queryClient.invalidateQueries();
+    }
+  }, [userId]);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -82,6 +94,8 @@ export function App() {
               <Route path="/lines/:lineId/schedules/:scheduleId" element={<LineSchedules />} />
               <Route path="/stops" element={<StopsList />} />
               <Route path="/stops/:stopId" element={<StopDetail />} />
+              <Route path="/subscriptions" element={<RequirePassenger><Subscriptions /></RequirePassenger>} />
+              <Route path="/notifications" element={<RequirePassenger><Notifications /></RequirePassenger>} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </main>

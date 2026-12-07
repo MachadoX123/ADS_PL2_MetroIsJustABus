@@ -8,6 +8,8 @@ import com.metroisjustabus.core.domain.Schedule;
 import com.metroisjustabus.core.domain.ScheduleRepository;
 import com.metroisjustabus.core.dto.PlannedTripDto;
 import com.metroisjustabus.core.dto.ScheduleDto;
+import com.metroisjustabus.core.dto.UpdateScheduleRequestDto;
+import com.metroisjustabus.core.event.DisruptionEventPublisher;
 import com.metroisjustabus.core.exception.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +21,8 @@ import java.util.UUID;
 /**
  * Service for Schedule business logic.
  * Computes operationalState from active disruptions on the parent line (RF-011).
+ * Schedule mutations publish a ScheduleChanged event so subscribed passengers
+ * are notified (RF-043).
  */
 @Service
 @Transactional(readOnly = true)
@@ -26,10 +30,13 @@ public class ScheduleService {
 
     private final ScheduleRepository scheduleRepository;
     private final DisruptionService disruptionService;
+    private final DisruptionEventPublisher eventPublisher;
 
-    public ScheduleService(ScheduleRepository scheduleRepository, DisruptionService disruptionService) {
+    public ScheduleService(ScheduleRepository scheduleRepository, DisruptionService disruptionService,
+                           DisruptionEventPublisher eventPublisher) {
         this.scheduleRepository = scheduleRepository;
         this.disruptionService = disruptionService;
+        this.eventPublisher = eventPublisher;
     }
 
     public List<ScheduleDto> getSchedulesByLineId(UUID lineId) {
@@ -76,5 +83,29 @@ public class ScheduleService {
                 .stream()
                 .map(s -> ScheduleDto.fromEntity(s, lineState))
                 .toList();
+    }
+
+    /**
+     * Updates a schedule (staff operation). Publishes a ScheduleChanged event
+     * within the same transaction via the outbox, so subscribers are notified (RF-043).
+     */
+    @Transactional
+    public ScheduleDto updateSchedule(UUID scheduleId, UpdateScheduleRequestDto dto) {
+        Schedule schedule = scheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new ResourceNotFoundException("SCHEDULE_NOT_FOUND", "Schedule with id " + scheduleId + " not found"));
+
+        if (dto.name() != null) schedule.setName(dto.name());
+        if (dto.dayOfWeek() != null) schedule.setDayOfWeek(dto.dayOfWeek());
+        if (dto.operationalCondition() != null) schedule.setOperationalCondition(dto.operationalCondition());
+        if (dto.isActive() != null) schedule.setActive(dto.isActive());
+
+        Schedule saved = scheduleRepository.save(schedule);
+        String details = String.format(
+                "Schedule '%s' changed: day=%s, condition=%s, active=%s",
+                saved.getName(), saved.getDayOfWeek(), saved.getOperationalCondition(), saved.isActive());
+        eventPublisher.publishScheduleChanged(saved.getId(), saved.getLine().getId(), details);
+
+        OperationalState lineState = disruptionService.computeLineState(saved.getLine().getId(), Instant.now());
+        return ScheduleDto.fromEntity(saved, lineState);
     }
 }
