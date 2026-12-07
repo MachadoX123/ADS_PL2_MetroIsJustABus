@@ -110,13 +110,14 @@ export async function logoutUser(token?: string | null): Promise<void> {
   }
 }
 
-export async function validateSession(token: string): Promise<UserSummary> {
+export async function validateSession(token: string, signal?: AbortSignal): Promise<UserSummary> {
   const response = await fetch('/api/v1/auth/me', {
     method: 'GET',
     headers: {
       Accept: 'application/json',
       Authorization: `Bearer ${token}`,
     },
+    signal,
   });
 
   if (!response.ok) {

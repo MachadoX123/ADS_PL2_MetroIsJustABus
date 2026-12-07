@@ -85,6 +85,15 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
 
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorResponse> handleNotReadable(
+            org.springframework.http.converter.HttpMessageNotReadableException ex) {
+        ApiErrorResponse response = new ApiErrorResponse(
+            new ApiErrorResponse.ErrorDetails("VALIDATION_ERROR", "Malformed or invalid request payload")
+        );
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+    }
+
     @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
     public ResponseEntity<ApiErrorResponse> handleAccessDenied(org.springframework.security.access.AccessDeniedException ex) {
         ApiErrorResponse response = new ApiErrorResponse(

@@ -48,8 +48,8 @@ test.describe('disruption-management: Staff Access Control (RF-051)', () => {
     await page.goto('/staff/disruptions');
     await page.evaluate(() => localStorage.clear());
     await page.reload();
-    // ProtectedRoute should redirect to login
-    await expect(page).toHaveURL(/\/login/);
+    // RequireStaff renders generic 404 Not Found for unauthenticated visitors
+    await expect(page.getByTestId('not-found-page')).toBeVisible();
   });
 
   test('staffDisruptions_passengerUser_redirectsAway', async ({ page, request }) => {
@@ -66,9 +66,9 @@ test.describe('disruption-management: Staff Access Control (RF-051)', () => {
     await page.getByTestId('login-submit-button').click();
     await page.waitForURL('**/dashboard', { timeout: 10000 });
 
-    // Try to access staff disruptions — should be redirected
+    // Try to access staff disruptions — RequireStaff renders generic 404 Not Found
     await page.goto('/staff/disruptions');
-    await expect(page).not.toHaveURL(/\/staff\/disruptions/);
+    await expect(page.getByTestId('not-found-page')).toBeVisible();
   });
 
   test('staffDisruptions_staffUser_seesManagementPage', async ({ page }) => {
@@ -109,6 +109,12 @@ test.describe('disruption-management: Staff CRUD via UI (RF-007, RF-009)', () =>
     await page.getByTestId('submit-button').click();
     await page.waitForURL('**/staff/disruptions', { timeout: 10000 });
     await expect(page.getByText(message)).toBeVisible();
+
+    // Clean up so stops[0] is not left CANCELLED for subsequent tests
+    await page.getByText(message).click();
+    await page.waitForURL(/\/staff\/disruptions\/[a-f0-9-]+$/, { timeout: 10000 });
+    await page.getByTestId('detail-resolve-button').click();
+    await expect(page.getByTestId('detail-status')).toHaveText(/RESOLVED/i);
   });
 
   test('viewDetail_staffSeesTypeMessageAndStatus', async ({ page }) => {
