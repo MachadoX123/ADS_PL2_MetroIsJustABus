@@ -226,6 +226,7 @@ class TicketAndValidationHistoryIntegrationTest {
         Flyway upgraded = Flyway.configure()
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .defaultSchema(UPGRADE_SCHEMA)
+                .target("6")
                 .load();
         assertThat(upgraded.migrate().migrationsExecuted).isEqualTo(1);
         assertThat(upgraded.info().current().getVersion().getVersion()).isEqualTo("6");

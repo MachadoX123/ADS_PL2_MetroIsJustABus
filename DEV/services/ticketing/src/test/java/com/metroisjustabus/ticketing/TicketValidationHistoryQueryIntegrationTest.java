@@ -2,6 +2,7 @@ package com.metroisjustabus.ticketing;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -202,6 +203,20 @@ class TicketValidationHistoryQueryIntegrationTest {
                         .param("ticketId", "not-a-uuid"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void migrationV7_applied_createsHistoryQueryIndexesOnTicketValidations() {
+        Integer count = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM pg_indexes
+                 WHERE tablename = 'ticket_validations'
+                   AND indexname IN (
+                       'idx_ticket_validations_validated_at_id_desc',
+                       'idx_ticket_validations_service_date_validated_at_desc',
+                       'idx_ticket_validations_planned_trip_validated_at_desc'
+                   )
+                """, Integer.class);
+        assertEquals(3, count);
     }
 
     private UUID insertIssuedTicket(String typeCode) {

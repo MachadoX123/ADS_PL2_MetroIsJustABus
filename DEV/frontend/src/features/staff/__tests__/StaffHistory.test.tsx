@@ -83,12 +83,34 @@ describe('StaffHistory (RF-056)', () => {
     await waitFor(() => {
       expect(staffApi.getStaffDisruptionHistory).toHaveBeenCalledWith('staff-token', {
         eventType: 'UPDATED',
+        from: undefined,
+        to: undefined,
+        limit: 100,
+      });
+    });
+
+    const tab = screen.getByTestId('history-tab-disruptions');
+    expect(tab).toHaveAttribute('aria-controls', 'history-panel-disruptions');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'history-tab-disruptions');
+
+    fireEvent.change(screen.getByTestId('disruption-from-input'), {
+      target: { value: '2026-12-08T08:00' },
+    });
+    fireEvent.change(screen.getByTestId('disruption-to-input'), {
+      target: { value: '2026-12-08T12:00' },
+    });
+
+    await waitFor(() => {
+      expect(staffApi.getStaffDisruptionHistory).toHaveBeenLastCalledWith('staff-token', {
+        eventType: 'UPDATED',
+        from: new Date('2026-12-08T08:00').toISOString(),
+        to: new Date('2026-12-08T12:00').toISOString(),
         limit: 100,
       });
     });
   });
 
-  it('switchTab_validationsTab_displaysPreservedTicketValidationHistoryAndFiltersByDate', async () => {
+  it('switchTab_validationsTab_displaysPreservedTicketValidationHistoryAndFiltersByDateAndRange', async () => {
     vi.mocked(staffApi.getStaffDisruptionHistory).mockResolvedValue([]);
     vi.mocked(staffApi.getStaffValidationHistory).mockResolvedValue([
       {
@@ -112,6 +134,7 @@ describe('StaffHistory (RF-056)', () => {
     await waitFor(() => {
       expect(screen.getByTestId('validation-history-table')).toBeInTheDocument();
     });
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'history-tab-validations');
     expect(screen.getByText('Monthly Pass')).toBeInTheDocument();
     expect(screen.getByText('MONTHLY_PASS')).toBeInTheDocument();
     expect(screen.getByText('ACCEPTED')).toBeInTheDocument();
@@ -120,13 +143,54 @@ describe('StaffHistory (RF-056)', () => {
     fireEvent.change(screen.getByTestId('validation-service-date-input'), {
       target: { value: '2026-12-07' },
     });
+    fireEvent.change(screen.getByTestId('validation-from-input'), {
+      target: { value: '2026-12-07T07:00' },
+    });
+    fireEvent.change(screen.getByTestId('validation-to-input'), {
+      target: { value: '2026-12-07T20:00' },
+    });
 
     await waitFor(() => {
-      expect(staffApi.getStaffValidationHistory).toHaveBeenCalledWith('staff-token', {
+      expect(staffApi.getStaffValidationHistory).toHaveBeenLastCalledWith('staff-token', {
         serviceDate: '2026-12-07',
+        from: new Date('2026-12-07T07:00').toISOString(),
+        to: new Date('2026-12-07T20:00').toISOString(),
         limit: 100,
       });
     });
+  });
+
+  it('render_whenResultsReachLimit_displaysDiscreetTruncationNotice', async () => {
+    const entries = Array.from({ length: 100 }, (_, i) => ({
+      id: `11111111-1111-4111-8111-${String(i + 1).padStart(12, '0')}`,
+      disruptionId: '22222222-2222-4222-8222-222222222222',
+      version: i + 1,
+      eventType: 'UPDATED' as const,
+      type: 'DELAY' as const,
+      message: `Update ${i + 1}`,
+      scopeType: 'LINE' as const,
+      lineId: '33333333-3333-4333-8333-333333333333',
+      lineName: 'Blue Line',
+      stopIds: null,
+      plannedTripId: null,
+      plannedTripLabel: null,
+      startTime: null,
+      endTime: null,
+      status: 'ACTIVE' as const,
+      resolvedAt: null,
+      changedBy: 'a0e8400e-29b4-41d4-a716-446655440099',
+      changedAt: '2026-12-08T11:00:00Z',
+    }));
+    vi.mocked(staffApi.getStaffDisruptionHistory).mockResolvedValue(entries);
+
+    renderStaffHistory();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('disruption-history-limit-notice')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('disruption-history-limit-notice')).toHaveTextContent(
+      /Showing the most recent 100 entries/
+    );
   });
 
   it('render_apiForbiddenError_showsErrorAlert', async () => {

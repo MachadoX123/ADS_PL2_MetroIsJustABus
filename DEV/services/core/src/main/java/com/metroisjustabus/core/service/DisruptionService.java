@@ -9,7 +9,6 @@ import com.metroisjustabus.core.event.DisruptionEventPublisher;
 import com.metroisjustabus.core.exception.DisruptionAlreadyResolvedException;
 import com.metroisjustabus.core.exception.DisruptionNotFoundException;
 import jakarta.persistence.criteria.Predicate;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -279,15 +278,12 @@ public class DisruptionService {
             return cb.and(predicates.toArray(new Predicate[0]));
         };
 
-        PageRequest pageable = PageRequest.of(
-                0,
-                limit,
-                Sort.by(
-                        Sort.Order.desc("changedAt"),
-                        Sort.Order.desc("version"),
-                        Sort.Order.desc("id")));
+        Sort sort = Sort.by(
+                Sort.Order.desc("changedAt"),
+                Sort.Order.desc("version"),
+                Sort.Order.desc("id"));
 
-        return disruptionHistoryRepository.findAll(spec, pageable).getContent().stream()
+        return disruptionHistoryRepository.findBy(spec, query -> query.sortBy(sort).limit(limit).all()).stream()
                 .map(DisruptionHistoryEntryDto::fromEntity)
                 .toList();
     }

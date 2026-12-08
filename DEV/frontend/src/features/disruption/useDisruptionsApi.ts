@@ -38,6 +38,7 @@ export function useCreateDisruption() {
     mutationFn: (dto: CreateDisruptionRequest) => createDisruption(dto),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['disruptions'] });
+      queryClient.invalidateQueries({ queryKey: ['staff', 'history', 'disruptions'] });
     },
   });
 }
@@ -48,6 +49,7 @@ export function useUpdateDisruption() {
     mutationFn: ({ id, dto }: { id: string; dto: UpdateDisruptionRequest }) => updateDisruption(id, dto),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['disruptions'] });
+      queryClient.invalidateQueries({ queryKey: ['staff', 'history', 'disruptions'] });
     },
   });
 }
@@ -58,6 +60,7 @@ export function useResolveDisruption() {
     mutationFn: (id: string) => resolveDisruption(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['disruptions'] });
+      queryClient.invalidateQueries({ queryKey: ['staff', 'history', 'disruptions'] });
     },
   });
 }

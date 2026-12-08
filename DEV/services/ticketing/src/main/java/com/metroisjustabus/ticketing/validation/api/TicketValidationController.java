@@ -82,7 +82,7 @@ public class TicketValidationController {
     }
 
     private static void requireStaff(TicketingPrincipal operator) {
-        if (operator == null || !"staff".equals(operator.role())) {
+        if (operator == null || !"staff".equalsIgnoreCase(operator.role())) {
             throw TicketingApiException.forbidden("FORBIDDEN", "Staff permission is required");
         }
     }

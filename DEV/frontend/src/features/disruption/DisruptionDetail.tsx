@@ -1,6 +1,7 @@
 import React from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useDisruption, useDisruptionHistory, useResolveDisruption } from './useDisruptionsApi';
+import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import type {
   DisruptionHistoryEventType,
@@ -171,9 +172,11 @@ export function DisruptionDetail() {
         )}
 
         {historyError && (
-          <p className="text-sm text-red-600">
-            Unable to load revision history: {historyError.message}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>
+              Unable to load revision history: {historyError.message}
+            </AlertDescription>
+          </Alert>
         )}
 
         {history && history.length === 0 && (

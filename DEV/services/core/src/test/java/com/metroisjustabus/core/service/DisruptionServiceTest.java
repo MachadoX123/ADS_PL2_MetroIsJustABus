@@ -14,14 +14,15 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.repository.query.FluentQuery;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -584,9 +585,20 @@ class DisruptionServiceTest {
         DisruptionHistory entry = DisruptionHistory.snapshot(
                 disruption, 1, DisruptionHistoryEventType.CREATED, staff, Instant.parse("2026-12-08T10:00:00Z"));
 
-        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
-        when(disruptionHistoryRepository.findAll(any(Specification.class), pageableCaptor.capture()))
-                .thenReturn(new PageImpl<>(List.of(entry)));
+        FluentQuery.FetchableFluentQuery<DisruptionHistory> fluentQuery =
+                org.mockito.Mockito.mock(FluentQuery.FetchableFluentQuery.class);
+        ArgumentCaptor<Sort> sortCaptor = ArgumentCaptor.forClass(Sort.class);
+        ArgumentCaptor<Integer> limitCaptor = ArgumentCaptor.forClass(Integer.class);
+        when(fluentQuery.sortBy(sortCaptor.capture())).thenReturn(fluentQuery);
+        when(fluentQuery.limit(limitCaptor.capture())).thenReturn(fluentQuery);
+        when(fluentQuery.all()).thenReturn(List.of(entry));
+
+        when(disruptionHistoryRepository.findBy(any(Specification.class), any()))
+                .thenAnswer(invocation -> {
+                    Function<FluentQuery.FetchableFluentQuery<DisruptionHistory>, List<DisruptionHistory>> queryFn =
+                            invocation.getArgument(1);
+                    return queryFn.apply(fluentQuery);
+                });
 
         List<DisruptionHistoryEntryDto> results = disruptionService.queryDisruptionHistory(
                 null, DisruptionHistoryEventType.CREATED, null, null, 25);
@@ -595,7 +607,7 @@ class DisruptionServiceTest {
         assertThat(results.get(0).eventType()).isEqualTo(DisruptionHistoryEventType.CREATED);
         assertThat(results.get(0).message()).isEqualTo("Signal fault");
         assertThat(results.get(0).lineName()).isEqualTo("Blue Line");
-        assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(25);
-        assertThat(pageableCaptor.getValue().getSort().getOrderFor("changedAt").isDescending()).isTrue();
+        assertThat(limitCaptor.getValue()).isEqualTo(25);
+        assertThat(sortCaptor.getValue().getOrderFor("changedAt").isDescending()).isTrue();
     }
 }

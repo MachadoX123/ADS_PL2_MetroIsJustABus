@@ -23,7 +23,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -166,11 +165,9 @@ public class TicketValidationService {
             return cb.and(predicates.toArray(new Predicate[0]));
         };
 
-        PageRequest pageable = PageRequest.of(
-                0,
-                query.limit(),
-                Sort.by(Sort.Order.desc("validatedAt"), Sort.Order.desc("id")));
-        List<TicketValidation> records = validations.findAll(spec, pageable).getContent();
+        Sort sort = Sort.by(Sort.Order.desc("validatedAt"), Sort.Order.desc("id"));
+        List<TicketValidation> records = validations.findBy(
+                spec, fluentQuery -> fluentQuery.sortBy(sort).limit(query.limit()).all());
         if (records.isEmpty()) {
             return List.of();
         }

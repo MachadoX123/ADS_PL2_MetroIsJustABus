@@ -60,11 +60,13 @@ Nginx API Gateway
 
 ## Query & Persistence Considerations
 
-- Both `DisruptionService.queryDisruptionHistory` and `TicketValidationService.queryHistory` build dynamic JPA `Specification` predicates strictly for non-null filter parameters, avoiding PostgreSQL's `could not determine data type of parameter` failure on nullable JPQL parameters.
+- Both `DisruptionService.queryDisruptionHistory` and `TicketValidationService.queryHistory` build dynamic JPA `Specification` predicates strictly for non-null filter parameters (avoiding PostgreSQL's `could not determine data type of parameter` failure on nullable JPQL parameters) and execute via Spring Data's fluent `findBy(spec, q -> q.sortBy(sort).limit(limit).all())` to eliminate redundant `SELECT COUNT(*)` queries.
+- Ticketing adds Flyway `V7__add_ticket_validations_history_indexes.sql` creating composite indexes `(validated_at DESC, id DESC)`, `(service_date, validated_at DESC)`, and `(planned_trip_id, validated_at DESC)` on `ticket_validations`.
 - All responses are bounded (`1..200`) and return `Cache-Control: no-store` to prevent shared browser/proxy caching of protected staff operational data.
 
 ## Frontend UI Design
 
 - Reuses the exact existing Tailwind utility classes, typography, card borders (`bg-white rounded-xl shadow-sm border border-gray-200`), badges, and shadcn/ui primitives (`Button`, `Input`, `Label`, `Alert`, `AlertDescription`) already used in `StaffDashboard.tsx`, `DisruptionsList.tsx`, and `DisruptionDetail.tsx`.
+- Exposes optional `from`/`to` date/time range filters on both tabs, displays a discreet truncation notice when returned rows reach the UI limit (`100`), and implements full ARIA `tablist`/`tab`/`tabpanel` wiring (`id`, `aria-controls`, `aria-labelledby`).
 - Protected by `<RequireStaff>` on `/staff/history` (non-staff users see `NotFound`, matching `/staff` and `/staff/disruptions`).
 - Server state is managed exclusively via TanStack Query (`useQuery`) with Zod runtime validation on all API payloads (`DisruptionHistoryEntrySchema`, `TicketValidationHistoryItemSchema`).
