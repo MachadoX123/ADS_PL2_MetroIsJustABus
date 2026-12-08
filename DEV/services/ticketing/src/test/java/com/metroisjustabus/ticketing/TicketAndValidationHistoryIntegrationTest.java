@@ -161,6 +161,31 @@ class TicketAndValidationHistoryIntegrationTest {
                 validation.getId()))
                 .isInstanceOf(DataIntegrityViolationException.class);
 
+        // Immutable ticket identity and snapshot columns cannot be mutated via UPDATE (B3).
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE tickets SET ticket_type_name_snapshot = 'Tampered' WHERE id = ?", ticket.getId()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE tickets SET ticket_type_code_snapshot = 'TAMPERED' WHERE id = ?", ticket.getId()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE tickets SET validity_policy_snapshot = 'TAMPERED' WHERE id = ?", ticket.getId()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE tickets SET passenger_id = ? WHERE id = ?", UUID.randomUUID(), ticket.getId()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE tickets SET purchase_id = ? WHERE id = ?", UUID.randomUUID(), ticket.getId()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE tickets SET ticket_type_id = ? WHERE id = ?", UUID.randomUUID(), ticket.getId()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+
+        // Legitimate ticket lifecycle transitions remain allowed.
+        jdbc.update("UPDATE tickets SET state = 'ATIVO', remaining_journeys = 9 WHERE id = ?", ticket.getId());
+        assertThat(jdbc.queryForObject("SELECT state FROM tickets WHERE id = ?", String.class, ticket.getId()))
+                .isEqualTo("ATIVO");
+
         assertThat(tickets.findById(ticket.getId())).isPresent();
         assertThat(validations.findById(validation.getId())).isPresent();
     }

@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS disruption_history (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     disruption_id UUID NOT NULL REFERENCES disruptions(id) ON DELETE RESTRICT,
     version INTEGER NOT NULL CHECK (version >= 1),
-    event_type VARCHAR(20) NOT NULL CHECK (event_type IN ('CREATED', 'UPDATED', 'RESOLVED')),
+    event_type VARCHAR(20) NOT NULL CHECK (event_type IN ('CREATED', 'UPDATED', 'RESOLVED', 'BASELINE')),
     type VARCHAR(20) NOT NULL CHECK (type IN ('DELAY', 'CANCELLATION', 'DIVERSION', 'OTHER')),
     message TEXT NOT NULL,
     scope_type VARCHAR(20) NOT NULL CHECK (scope_type IN ('LINE', 'STOPS', 'TRIPS', 'PERIOD')),
@@ -56,7 +56,8 @@ CREATE INDEX IF NOT EXISTS idx_disruption_history_disruption_version
 CREATE INDEX IF NOT EXISTS idx_disruption_history_changed_at
     ON disruption_history (changed_at DESC);
 
--- 3. Backfill any pre-existing disruptions so upgrades from V17 retain their baseline revision
+-- 3. Backfill any pre-existing disruptions so upgrades from V17 retain their baseline revision.
+-- Uses dedicated BASELINE event_type; changed_by is NULL when the author of a later edit/resolution is unknown.
 INSERT INTO disruption_history (
     disruption_id,
     version,
@@ -81,7 +82,7 @@ INSERT INTO disruption_history (
 SELECT
     d.id,
     1,
-    CASE WHEN d.status = 'RESOLVED' THEN 'RESOLVED' ELSE 'CREATED' END,
+    'BASELINE',
     d.type,
     d.message,
     d.scope_type,
@@ -98,7 +99,10 @@ SELECT
     d.end_time,
     d.status,
     d.resolved_at,
-    d.created_by,
+    CASE
+        WHEN d.status = 'ACTIVE' AND d.updated_at = d.created_at THEN d.created_by
+        ELSE NULL
+    END,
     COALESCE(d.resolved_at, d.updated_at, d.created_at),
     d.created_at,
     d.updated_at

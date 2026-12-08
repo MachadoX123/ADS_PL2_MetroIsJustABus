@@ -81,3 +81,26 @@ CREATE TRIGGER trg_prevent_purchase_delete
     BEFORE DELETE ON purchases
     FOR EACH ROW
     EXECUTE FUNCTION prevent_ticketing_history_loss();
+
+-- Protect immutable ticket identity and snapshot columns against UPDATE while allowing lifecycle transitions
+CREATE OR REPLACE FUNCTION prevent_ticket_immutable_columns_mutation()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.purchase_id IS DISTINCT FROM OLD.purchase_id
+       OR NEW.passenger_id IS DISTINCT FROM OLD.passenger_id
+       OR NEW.ticket_type_id IS DISTINCT FROM OLD.ticket_type_id
+       OR NEW.ticket_type_code_snapshot IS DISTINCT FROM OLD.ticket_type_code_snapshot
+       OR NEW.ticket_type_name_snapshot IS DISTINCT FROM OLD.ticket_type_name_snapshot
+       OR NEW.validity_policy_snapshot IS DISTINCT FROM OLD.validity_policy_snapshot THEN
+        RAISE EXCEPTION 'Immutable ticket identity or snapshot columns cannot be modified (RF-055)'
+            USING ERRCODE = '23001';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_prevent_ticket_immutable_columns_mutation ON tickets;
+CREATE TRIGGER trg_prevent_ticket_immutable_columns_mutation
+    BEFORE UPDATE ON tickets
+    FOR EACH ROW
+    EXECUTE FUNCTION prevent_ticket_immutable_columns_mutation();

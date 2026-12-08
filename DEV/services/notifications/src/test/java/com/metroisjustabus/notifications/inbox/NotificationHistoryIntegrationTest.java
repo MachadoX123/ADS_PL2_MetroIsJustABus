@@ -165,10 +165,33 @@ class NotificationHistoryIntegrationTest {
         assertThatThrownBy(() -> jdbc.update(
                 "UPDATE notifications SET body = 'Tampered body' WHERE id = ?", notificationId))
                 .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE dead_letter_queue SET failure_reason = 'Tampered' WHERE id = ?", dlqId))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE notification_deliveries SET notification_id = ? WHERE id = ?",
+                UUID.randomUUID(), deliveryId))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE notification_deliveries SET channel = 'EMAIL' WHERE id = ?", deliveryId))
+                .isInstanceOf(DataIntegrityViolationException.class);
 
-        // Marking as read remains allowed.
+        // Legitimate delivery retry status updates remain allowed.
+        jdbc.update("UPDATE notification_deliveries SET attempts = 2 WHERE id = ?", deliveryId);
+        assertThat(jdbc.queryForObject(
+                "SELECT attempts FROM notification_deliveries WHERE id = ?", Integer.class, deliveryId))
+                .isEqualTo(2);
+
+        // Marking as read once is allowed; clearing or modifying read_at afterward is rejected.
         NotificationResponse marked = notificationService.markAsRead(passengerId, notificationId);
         assertThat(marked.readAt()).isNotNull();
         assertThat(marked.body()).isEqualTo("Original body");
+
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE notifications SET read_at = NULL WHERE id = ?", notificationId))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE notifications SET read_at = NOW() + INTERVAL '1 hour' WHERE id = ?", notificationId))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

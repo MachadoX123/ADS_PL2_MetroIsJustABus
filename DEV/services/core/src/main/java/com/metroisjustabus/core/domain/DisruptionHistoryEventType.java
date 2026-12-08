@@ -6,5 +6,6 @@ package com.metroisjustabus.core.domain;
 public enum DisruptionHistoryEventType {
     CREATED,
     UPDATED,
-    RESOLVED
+    RESOLVED,
+    BASELINE
 }

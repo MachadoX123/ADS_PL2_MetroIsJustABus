@@ -113,9 +113,11 @@ public class DisruptionService {
 
     /**
      * Updates an existing ACTIVE disruption and appends an immutable history snapshot (RF-009, RF-055).
+     * Acquires a pessimistic write lock to serialize concurrent version increments, and skips
+     * revision creation / event emission when the patch makes no effective change.
      */
     public DisruptionResponseDto updateDisruption(UUID id, UpdateDisruptionRequestDto dto, UUID staffUserId) {
-        Disruption disruption = disruptionRepository.findById(id)
+        Disruption disruption = disruptionRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new DisruptionNotFoundException("Disruption not found: " + id));
 
         if (disruption.getStatus() == DisruptionStatus.RESOLVED) {
@@ -125,27 +127,46 @@ public class DisruptionService {
         // Validate that only fields matching the current scopeType are modified (RF-008)
         validateUpdateScopeFields(disruption.getScopeType(), dto);
 
-        if (dto.message() != null && !dto.message().isBlank()) {
+        boolean changed = false;
+
+        if (dto.message() != null && !dto.message().isBlank()
+                && !Objects.equals(dto.message(), disruption.getMessage())) {
             disruption.setMessage(dto.message());
+            changed = true;
         }
-        if (dto.startTime() != null) {
+        if (dto.startTime() != null && !Objects.equals(dto.startTime(), disruption.getStartTime())) {
             disruption.setStartTime(dto.startTime());
+            changed = true;
         }
-        if (dto.endTime() != null) {
+        if (dto.endTime() != null && !Objects.equals(dto.endTime(), disruption.getEndTime())) {
             disruption.setEndTime(dto.endTime());
+            changed = true;
         }
-        if (dto.stopIds() != null) {
+        if (dto.stopIds() != null && !Objects.equals(dto.stopIds(), disruption.getStopIds())) {
             disruption.setStopIds(dto.stopIds());
+            changed = true;
         }
         if (dto.lineId() != null) {
             Line line = lineRepository.findById(dto.lineId())
                     .orElseThrow(() -> new DisruptionNotFoundException("Line not found: " + dto.lineId()));
-            disruption.setLine(line);
+            UUID currentLineId = disruption.getLine() != null ? disruption.getLine().getId() : null;
+            if (!Objects.equals(dto.lineId(), currentLineId)) {
+                disruption.setLine(line);
+                changed = true;
+            }
         }
         if (dto.plannedTripId() != null) {
             PlannedTrip trip = plannedTripRepository.findById(dto.plannedTripId())
                     .orElseThrow(() -> new DisruptionNotFoundException("Planned trip not found: " + dto.plannedTripId()));
-            disruption.setPlannedTrip(trip);
+            UUID currentTripId = disruption.getPlannedTrip() != null ? disruption.getPlannedTrip().getId() : null;
+            if (!Objects.equals(dto.plannedTripId(), currentTripId)) {
+                disruption.setPlannedTrip(trip);
+                changed = true;
+            }
+        }
+
+        if (!changed) {
+            return DisruptionResponseDto.fromEntity(disruption, stopRepository);
         }
 
         Disruption saved = disruptionRepository.save(disruption);
@@ -173,10 +194,11 @@ public class DisruptionService {
 
     /**
      * Resolves an ACTIVE disruption and appends an immutable RESOLVED revision snapshot (RF-009, RF-055).
-     * Idempotent: resolving an already-resolved disruption returns it unchanged without duplicating history.
+     * Acquires a pessimistic write lock so concurrent resolves remain strictly idempotent without
+     * duplicating history revisions or colliding on version numbers.
      */
     public DisruptionResponseDto resolveDisruption(UUID id, UUID staffUserId) {
-        Disruption disruption = disruptionRepository.findById(id)
+        Disruption disruption = disruptionRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new DisruptionNotFoundException("Disruption not found: " + id));
 
         if (disruption.getStatus() == DisruptionStatus.RESOLVED) {

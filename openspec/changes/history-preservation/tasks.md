@@ -14,4 +14,4 @@
   - **Completion:** Replaces `ON DELETE CASCADE` on `notification_deliveries` with `ON DELETE RESTRICT` and blocks deletion or content tampering on `notifications`, `notification_deliveries`, and `dead_letter_queue`.
 - [x] **TASK-HIS-05** — Automated unit, integration (Testcontainers PostgreSQL), and static analysis verification
   - **Type:** Verification | **Repository:** `core`, `ticketing`, `notifications` | **Area:** Tests & Quality Gate | **Traceability:** RF-055, RP-005, RP-006, RP-009 | **Dependencies:** TASK-HIS-01..04
-  - **Completion:** Verified locally: `core` 223/223 tests + 0 Checkstyle violations + PMD OK; `ticketing` 229/229 tests + 0 Checkstyle violations; `notifications` 44/44 tests (including Testcontainers PostgreSQL 16 + Flyway V18/V6/V6).
+  - **Completion:** Verified locally: `core` 226/226 tests + 0 Checkstyle violations + PMD OK; `ticketing` 229/229 tests + 0 Checkstyle violations; `notifications` 44/44 tests (including Testcontainers PostgreSQL 16 + Flyway V18/V6/V6, concurrency, no-op PATCH, and immutability triggers).

@@ -18,8 +18,16 @@ import com.metroisjustabus.core.dto.DisruptionResponseDto;
 import com.metroisjustabus.core.dto.UpdateDisruptionRequestDto;
 import com.metroisjustabus.core.security.JwtTokenProvider;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.function.IntFunction;
+import java.util.stream.IntStream;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -181,7 +189,8 @@ class DisruptionHistoryIntegrationTest {
 
         UUID staffId = UUID.randomUUID();
         UUID lineId = UUID.randomUUID();
-        UUID disruptionId = UUID.randomUUID();
+        UUID untouchedActiveId = UUID.randomUUID();
+        UUID resolvedDisruptionId = UUID.randomUUID();
         legacy.update(
                 "INSERT INTO users (id, email, password_hash, name, role) VALUES (?, ?, 'hash', 'Staff', 'staff')",
                 staffId, "legacy-staff@metro.pt");
@@ -190,8 +199,12 @@ class DisruptionHistoryIntegrationTest {
                 lineId);
         legacy.update("""
                 INSERT INTO disruptions (id, type, message, scope_type, line_id, status, created_by)
-                VALUES (?, 'DELAY', 'Pre-V18 disruption', 'LINE', ?, 'ACTIVE', ?)
-                """, disruptionId, lineId, staffId);
+                VALUES (?, 'DELAY', 'Pre-V18 active disruption', 'LINE', ?, 'ACTIVE', ?)
+                """, untouchedActiveId, lineId, staffId);
+        legacy.update("""
+                INSERT INTO disruptions (id, type, message, scope_type, line_id, status, resolved_at, created_by)
+                VALUES (?, 'CANCELLATION', 'Pre-V18 resolved disruption', 'LINE', ?, 'RESOLVED', NOW(), ?)
+                """, resolvedDisruptionId, lineId, staffId);
 
         Flyway upgraded = Flyway.configure()
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
@@ -200,14 +213,87 @@ class DisruptionHistoryIntegrationTest {
         assertThat(upgraded.migrate().migrationsExecuted).isEqualTo(1);
         assertThat(upgraded.info().current().getVersion().getVersion()).isEqualTo("18");
 
-        String backfilledMsg = legacy.queryForObject(
+        assertThat(legacy.queryForObject(
+                "SELECT event_type FROM disruption_history WHERE disruption_id = ? AND version = 1",
+                String.class, untouchedActiveId)).isEqualTo("BASELINE");
+        assertThat(legacy.queryForObject(
                 "SELECT message FROM disruption_history WHERE disruption_id = ? AND version = 1",
-                String.class, disruptionId);
-        String backfilledLineName = legacy.queryForObject(
+                String.class, untouchedActiveId)).isEqualTo("Pre-V18 active disruption");
+        assertThat(legacy.queryForObject(
                 "SELECT line_name FROM disruption_history WHERE disruption_id = ? AND version = 1",
-                String.class, disruptionId);
-        assertThat(backfilledMsg).isEqualTo("Pre-V18 disruption");
-        assertThat(backfilledLineName).isEqualTo("Legacy Line");
+                String.class, untouchedActiveId)).isEqualTo("Legacy Line");
+        assertThat(legacy.queryForObject(
+                "SELECT changed_by FROM disruption_history WHERE disruption_id = ? AND version = 1",
+                UUID.class, untouchedActiveId)).isEqualTo(staffId);
+
+        assertThat(legacy.queryForObject(
+                "SELECT event_type FROM disruption_history WHERE disruption_id = ? AND version = 1",
+                String.class, resolvedDisruptionId)).isEqualTo("BASELINE");
+        assertThat(legacy.queryForObject(
+                "SELECT changed_by FROM disruption_history WHERE disruption_id = ? AND version = 1",
+                UUID.class, resolvedDisruptionId)).isNull();
+    }
+
+    @Test
+    void updateDisruption_noOpPatch_doesNotAppendHistoryOrEmitOutboxEvent() {
+        User staff = createUser("staff-noop-" + UUID.randomUUID() + "@metro.pt", "staff");
+        UUID lineId = seedLine("NoOp Line " + UUID.randomUUID());
+
+        DisruptionResponseDto created = disruptionService.createDisruption(
+                new CreateDisruptionRequestDto(
+                        DisruptionType.DELAY,
+                        "Unchanged message",
+                        DisruptionScope.LINE,
+                        lineId, null, null, null, null),
+                staff.getId());
+
+        Long outboxBefore = jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox", Long.class);
+
+        disruptionService.updateDisruption(
+                created.id(),
+                new UpdateDisruptionRequestDto("Unchanged message", null, lineId, null, null, null),
+                staff.getId());
+        disruptionService.updateDisruption(
+                created.id(),
+                new UpdateDisruptionRequestDto("   ", null, null, null, null, null),
+                staff.getId());
+
+        assertThat(disruptionService.getDisruptionHistory(created.id())).hasSize(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox", Long.class)).isEqualTo(outboxBefore);
+    }
+
+    @Test
+    void updateAndResolveDisruption_concurrentRequests_serializesVersionsAndPreservesIdempotency() throws Exception {
+        User staff = createUser("staff-conc-" + UUID.randomUUID() + "@metro.pt", "staff");
+        UUID lineId = seedLine("Concurrent Line " + UUID.randomUUID());
+
+        DisruptionResponseDto created = disruptionService.createDisruption(
+                new CreateDisruptionRequestDto(
+                        DisruptionType.DELAY,
+                        "Initial concurrent message",
+                        DisruptionScope.LINE,
+                        lineId, null, null, null, null),
+                staff.getId());
+
+        concurrently(4, index -> disruptionService.updateDisruption(
+                created.id(),
+                new UpdateDisruptionRequestDto("Concurrent update #" + index, null, null, null, null, null),
+                staff.getId()));
+
+        List<DisruptionResponseDto> resolvedResponses = concurrently(4,
+                index -> disruptionService.resolveDisruption(created.id(), staff.getId()));
+
+        assertThat(resolvedResponses).allSatisfy(r -> assertThat(r.status()).isEqualTo(DisruptionStatus.RESOLVED));
+
+        List<DisruptionHistoryEntryDto> history = disruptionService.getDisruptionHistory(created.id());
+        // 1 CREATED + 4 serialized UPDATED + exactly 1 RESOLVED
+        assertThat(history).hasSize(6);
+        assertThat(history.stream().map(DisruptionHistoryEntryDto::version).toList())
+                .containsExactly(1, 2, 3, 4, 5, 6);
+        assertThat(history.get(0).eventType()).isEqualTo(DisruptionHistoryEventType.CREATED);
+        assertThat(history.subList(1, 5)).allSatisfy(
+                entry -> assertThat(entry.eventType()).isEqualTo(DisruptionHistoryEventType.UPDATED));
+        assertThat(history.get(5).eventType()).isEqualTo(DisruptionHistoryEventType.RESOLVED);
     }
 
     @Test
@@ -258,5 +344,21 @@ class DisruptionHistoryIntegrationTest {
                 "INSERT INTO planned_trips (id, schedule_id, trip_number, capacity) VALUES (?, ?, ?, 40)",
                 tripId, SEEDED_SCHEDULE, "HIST-" + tripId.toString().substring(0, 8));
         return tripId;
+    }
+
+    private static <T> List<T> concurrently(int workers, IntFunction<T> action) throws Exception {
+        CyclicBarrier barrier = new CyclicBarrier(workers);
+        try (ExecutorService executor = Executors.newFixedThreadPool(workers)) {
+            List<Future<T>> tasks = IntStream.range(0, workers)
+                    .mapToObj(index -> executor.submit(() -> {
+                        barrier.await(10, TimeUnit.SECONDS);
+                        return action.apply(index);
+                    })).toList();
+            List<T> results = new ArrayList<>(workers);
+            for (Future<T> task : tasks) {
+                results.add(task.get(15, TimeUnit.SECONDS));
+            }
+            return results;
+        }
     }
 }
