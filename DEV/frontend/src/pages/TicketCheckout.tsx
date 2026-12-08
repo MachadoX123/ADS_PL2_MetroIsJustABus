@@ -18,22 +18,30 @@ export function TicketCheckout() {
   const [result, setResult] = useState<PurchaseResult | null>(null);
   const [failure, setFailure] = useState<TicketingApiError | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [reconfirmKey, setReconfirmKey] = useState<string | null>(null);
+  const [refreshingFare, setRefreshingFare] = useState(false);
   const type = catalogue.data?.find((item) => item.id === ticketTypeId);
   const savedKey = user && ticketTypeId ? getPurchaseIntent(user.id, ticketTypeId) : null;
   const validityLabel = formatValidityPolicy(type?.validityPolicy ?? null);
   const completed = result?.purchaseStatus === 'COMPLETED' && Boolean(result.ticketId);
   const pending = result?.httpStatus === 202 || (result !== null && !completed);
   const definiteFailure = failure?.code === 'PAYMENT_REJECTED' || failure?.code === 'PAYMENT_COMPENSATED';
+  const expectedFare = type && catalogue.isSuccess && (!savedKey || savedKey === reconfirmKey)
+    ? { amount: type.price, currency: type.currency } : null;
   const fare = result ? formatFare(result.amount, result.currency)
-    : type && !savedKey ? formatFare(type.price, type.currency) : null;
+    : expectedFare ? formatFare(expectedFare.amount, expectedFare.currency) : null;
+  const busy = mutation.isPending || refreshingFare;
 
   const submit = async () => {
-    if (!ticketTypeId || !user || (!type && !savedKey) || mutation.isPending || completed || definiteFailure) return;
+    if (!ticketTypeId || !user || (!expectedFare && !savedKey) || busy || completed || definiteFailure) return;
     const key = savedKey ?? getOrCreatePurchaseIntent(user.id, ticketTypeId);
+    setReconfirmKey(null);
     setFailure(null);
     setToast(null);
     try {
-      const response = await mutation.mutateAsync({ ticketTypeId, idempotencyKey: key });
+      const response = await mutation.mutateAsync(expectedFare
+        ? { ticketTypeId, idempotencyKey: key, mode: 'CONFIRM', expectedFare }
+        : { ticketTypeId, idempotencyKey: key, mode: 'REPLAY' });
       setResult(response);
       if (response.purchaseStatus === 'COMPLETED' && response.ticketId) {
         clearPurchaseIntent(user.id, ticketTypeId);
@@ -44,14 +52,23 @@ export function TicketCheckout() {
     } catch (error) {
       const apiError = error instanceof TicketingApiError
         ? error : new TicketingApiError('UNKNOWN_ERROR', 'The purchase could not be confirmed.', 0);
+      const purchaseMissing = !expectedFare && apiError.status === 404 && apiError.code === 'PURCHASE_NOT_FOUND';
+      const fareChanged = expectedFare && apiError.status === 409 && apiError.code === 'FARE_CHANGED';
       setFailure(apiError);
       setToast({
         text: apiError.code === 'PAYMENT_REJECTED' ? 'Payment was rejected. No ticket was issued.'
           : apiError.code === 'PAYMENT_COMPENSATED' ? 'Payment was reversed. No ticket was issued.'
             : apiError.code === 'NETWORK_ERROR' ? 'Connection lost. The payment outcome is unknown.'
               : apiError.message,
-        variant: apiError.code === 'NETWORK_ERROR' ? 'default' : 'destructive',
+        variant: purchaseMissing || apiError.code === 'NETWORK_ERROR' ? 'default' : 'destructive',
       });
+      if (purchaseMissing || fareChanged) {
+        setResult(null);
+        setRefreshingFare(true);
+        const refreshed = await catalogue.refetch();
+        if (refreshed.isSuccess) setReconfirmKey(key);
+        setRefreshingFare(false);
+      }
     }
   };
 
@@ -102,7 +119,7 @@ export function TicketCheckout() {
                   {failure.code === 'PAYMENT_REJECTED' ? 'Payment was rejected. No ticket was issued.'
                     : failure.code === 'PAYMENT_COMPENSATED' ? 'Payment was reversed. No ticket was issued.'
                       : failure.code === 'NETWORK_ERROR'
-                        ? 'The connection failed, so the payment outcome is unknown. Retry this same purchase to check it safely.'
+                        ? 'The connection failed, so the payment outcome is unknown. Check the purchase to see its status.'
                         : failure.message}
                 </AlertDescription>
               </Alert>
@@ -112,9 +129,9 @@ export function TicketCheckout() {
             ) : definiteFailure ? (
               type && <Button type="button" className="w-full" onClick={startNewPurchase}>Start a new purchase</Button>
             ) : (
-              (type || savedKey) && (
-                <Button type="button" className="w-full" disabled={mutation.isPending} onClick={() => void submit()}>
-                  {mutation.isPending ? 'Processing...' : savedKey ? 'Retry same purchase' : 'Confirm purchase'}
+              (expectedFare || savedKey) && (
+                <Button type="button" className="w-full" disabled={busy} onClick={() => void submit()}>
+                  {busy ? 'Processing...' : expectedFare ? 'Confirm purchase' : 'Check purchase'}
                 </Button>
               )
             )}

@@ -4,11 +4,13 @@ import com.metroisjustabus.ticketing.catalogue.TicketType;
 import com.metroisjustabus.ticketing.catalogue.TicketTypeUnavailableException;
 import com.metroisjustabus.ticketing.catalogue.TicketTypeRepository;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -62,26 +64,30 @@ public class PurchaseOperationService {
      */
     public PurchaseClaimResult claim(UUID verifiedPassengerId, UUID ticketTypeId,
                                      String idempotencyKey) {
-        Objects.requireNonNull(verifiedPassengerId, "verifiedPassengerId is required");
-        Objects.requireNonNull(ticketTypeId, "ticketTypeId is required");
-        if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyKey.length() > 255) {
-            throw new IllegalArgumentException(
-                    "Idempotency-Key must be non-blank and at most 255 characters");
-        }
+        return claim(verifiedPassengerId, ticketTypeId, idempotencyKey, null);
+    }
 
-        String fingerprint = PurchaseRequestFingerprint.forTicketType(ticketTypeId);
+    PurchaseClaimResult claim(UUID verifiedPassengerId, UUID ticketTypeId, String idempotencyKey,
+                              PurchaseFare expectedFare) {
+        String fingerprint = validatedFingerprint(verifiedPassengerId, ticketTypeId, idempotencyKey);
         return Objects.requireNonNull(claimTransaction.execute(status -> {
             // Existing successful/pending/failed operations always take priority
             // over current catalogue availability and price changes.
-            var existing = purchases.findByPassengerIdAndIdempotencyKey(
-                    verifiedPassengerId, idempotencyKey);
+            var existing = findExisting(verifiedPassengerId, idempotencyKey, fingerprint);
             if (existing.isPresent()) {
-                return replay(existing.orElseThrow(), fingerprint);
+                return existing.orElseThrow();
             }
 
-            TicketType type = ticketTypes.findById(ticketTypeId)
-                    .filter(TicketType::isAvailable)
-                    .orElseThrow(() -> new TicketTypeUnavailableException());
+            TicketType type = ticketTypes.findForPurchase(ticketTypeId).filter(TicketType::isAvailable).orElse(null);
+            // An earlier attempt may have committed while this claim waited for the catalogue lock.
+            if (type == null) {
+                return findExisting(verifiedPassengerId, idempotencyKey, fingerprint)
+                        .orElseThrow(TicketTypeUnavailableException::new);
+            }
+            if (expectedFare != null && !expectedFare.matches(type.getPriceAmount(), type.getCurrencyCode())) {
+                return findExisting(verifiedPassengerId, idempotencyKey, fingerprint)
+                        .orElseThrow(PurchaseFareChangedException::new);
+            }
 
             UUID newPurchaseId = UUID.randomUUID();
             UUID newPaymentOperationId = UUID.randomUUID();
@@ -100,6 +106,28 @@ public class PurchaseOperationService {
             }
             return snapshot(durable, true);
         }));
+    }
+
+    @Transactional(readOnly = true)
+    public PurchaseClaimResult replay(UUID verifiedPassengerId, UUID ticketTypeId, String idempotencyKey) {
+        String fingerprint = validatedFingerprint(verifiedPassengerId, ticketTypeId, idempotencyKey);
+        return findExisting(verifiedPassengerId, idempotencyKey, fingerprint)
+                .orElseThrow(PurchaseNotFoundException::new);
+    }
+
+    private Optional<PurchaseClaimResult> findExisting(UUID passengerId, String key, String fingerprint) {
+        return purchases.findByPassengerIdAndIdempotencyKey(passengerId, key)
+                .map(purchase -> replay(purchase, fingerprint));
+    }
+
+    private static String validatedFingerprint(UUID passengerId, UUID ticketTypeId, String idempotencyKey) {
+        Objects.requireNonNull(passengerId, "verifiedPassengerId is required");
+        Objects.requireNonNull(ticketTypeId, "ticketTypeId is required");
+        if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyKey.length() > 255) {
+            throw new IllegalArgumentException(
+                    "Idempotency-Key must be non-blank and at most 255 characters");
+        }
+        return PurchaseRequestFingerprint.forTicketType(ticketTypeId);
     }
 
     private PurchaseClaimResult replay(Purchase purchase, String requestedFingerprint) {

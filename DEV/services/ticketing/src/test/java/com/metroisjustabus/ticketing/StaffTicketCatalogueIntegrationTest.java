@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -68,6 +69,7 @@ class StaffTicketCatalogueIntegrationTest {
     private static final String SECRET = "0123456789abcdef0123456789abcdef";
     private static final String PUBLIC = "/api/v1/ticketing/ticket-types";
     private static final String STAFF = "/api/v1/ticketing/staff/ticket-types";
+    private static final String CHECKOUT = "/api/v1/ticketing/purchases/checkout";
     private static final UUID SINGLE = UUID.fromString("00000000-0000-4000-8000-000000000101");
 
     @Container
@@ -224,6 +226,70 @@ class StaffTicketCatalogueIntegrationTest {
         assertEquals(2, tickets.count());
     }
 
+    @Test
+    void checkout_requestLostBeforeClaim_requiresCurrentFareBeforeCharging() throws Exception {
+        String passenger = token("passenger");
+        String key = UUID.randomUUID().toString();
+        // The first browser request never reached Ticketing, so only the browser has the key.
+        edit(token("staff"), SINGLE, "{\"price\":\"2.00\"}").andExpect(status().isOk());
+
+        checkout(passenger, key, "\"mode\":\"REPLAY\"").andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("PURCHASE_NOT_FOUND"));
+        checkout(passenger, key, confirmFare("1.00", "EUR")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("FARE_CHANGED"));
+        checkout(passenger, key, confirmFare("2.00", "USD")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("FARE_CHANGED"));
+        assertEquals(0, purchases.count());
+        assertEquals(0, tickets.count());
+        verifyNoInteractions(gateway);
+
+        when(gateway.authorize(any(PaymentRequest.class))).thenReturn(PaymentResult.approved("CONFIRMED-FARE"));
+        checkout(passenger, key, confirmFare("2.0", "EUR")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.amount").value("2.00"));
+        checkout(passenger, key, "\"mode\":\"REPLAY\"").andExpect(status().isOk())
+                .andExpect(jsonPath("$.amount").value("2.00"));
+        checkout(token("passenger"), key, "\"mode\":\"REPLAY\"").andExpect(status().isNotFound());
+        var payment = ArgumentCaptor.forClass(PaymentRequest.class);
+        verify(gateway).authorize(payment.capture());
+        assertEquals(new BigDecimal("2.00"), payment.getValue().amount());
+        assertEquals(1, tickets.count());
+    }
+
+    @Test
+    void checkout_catalogueChangesAfterClaim_usesRecordedFare() throws Exception {
+        String passenger = token("passenger");
+        String key = UUID.randomUUID().toString();
+        when(gateway.authorize(any(PaymentRequest.class))).thenReturn(PaymentResult.unknown());
+        var first = checkout(passenger, key, confirmFare("1.00", "EUR")).andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.amount").value("1.00")).andReturn();
+        String purchaseId = json.readTree(first.getResponse().getContentAsString()).get("purchaseId").asText();
+
+        edit(token("staff"), SINGLE, "{\"price\":\"2.00\",\"available\":false}").andExpect(status().isOk());
+        checkout(passenger, key, "\"mode\":\"REPLAY\"").andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.purchaseId").value(purchaseId))
+                .andExpect(jsonPath("$.amount").value("1.00"));
+        checkout(passenger, key, confirmFare("2.00", "EUR")).andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.purchaseId").value(purchaseId))
+                .andExpect(jsonPath("$.amount").value("1.00"));
+        verify(gateway).authorize(any(PaymentRequest.class));
+        assertEquals(1, purchases.count());
+    }
+
+    @Test
+    void checkout_invalidModeOrFare_rejectsBeforeCreatingPurchase() throws Exception {
+        String passenger = token("passenger");
+        String key = UUID.randomUUID().toString();
+        for (String request : List.of("\"mode\":\"CONFIRM\"", "\"mode\":\"OTHER\"",
+                "\"mode\":\"REPLAY\",\"expectedFare\":{\"amount\":\"1.00\",\"currency\":\"EUR\"}",
+                confirmFare("1.001", "EUR"), confirmFare("1.00", "INVALID"))) {
+            checkout(passenger, key, request).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+        }
+        checkout(token("staff"), key, confirmFare("1.00", "EUR")).andExpect(status().isForbidden());
+        assertEquals(0, purchases.count());
+        verifyNoInteractions(gateway);
+    }
+
     private String token(String role) {
         UUID id = UUID.randomUUID();
         String jwt = Jwts.builder().subject(id.toString()).claim("role", role)
@@ -247,5 +313,16 @@ class StaffTicketCatalogueIntegrationTest {
         return mvc.perform(post("/api/v1/ticketing/purchases").header(HttpHeaders.AUTHORIZATION, auth)
                 .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"ticketTypeId\":\"" + SINGLE + "\"}"));
+    }
+
+    private ResultActions checkout(String auth, String key, String checkoutFields) throws Exception {
+        return mvc.perform(post(CHECKOUT).header(HttpHeaders.AUTHORIZATION, auth)
+                .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"ticketTypeId\":\"" + SINGLE + "\"," + checkoutFields + "}"));
+    }
+
+    private static String confirmFare(String amount, String currency) {
+        return "\"mode\":\"CONFIRM\",\"expectedFare\":{\"amount\":\"%s\",\"currency\":\"%s\"}"
+                .formatted(amount, currency);
     }
 }

@@ -81,6 +81,13 @@ Ticketing SHALL allow staff to list the four supported ticket types and edit the
 - **WHEN** staff submits a negative fare, excess decimal precision or a blank display name
 - **THEN** Ticketing returns HTTP 400 and preserves the previous catalogue entry
 
+#### Scenario: CAT-S04 Confirm the current fare after an interrupted checkout
+
+- **GIVEN** a passenger confirmed a fare and the request was lost before Ticketing recorded the purchase
+- **WHEN** staff changes the fare and the passenger checks the purchase using the saved key
+- **THEN** the check finds no purchase, the checkout displays the refreshed fare, and a new explicit confirmation is required to create the purchase
+- **AND** if the fare changes again before the claim, Ticketing rejects that confirmation before authorizing payment
+
 ### Requirement: Staff uses the existing disruption workflow (RF-051, Must)
 
 The application SHALL keep disruption listing, registration, updates and resolution accessible from the staff dashboard using the existing disruption lifecycle and authorization.

@@ -16,6 +16,10 @@ public interface TicketTypeRepository extends JpaRepository<TicketType, UUID> {
     List<TicketType> findByAvailableTrueOrderByCodeAsc();
     List<TicketType> findByCodeInOrderByCodeAsc(Set<String> codes);
 
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select t from TicketType t where t.id = :id")
+    Optional<TicketType> findForPurchase(@Param("id") UUID id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from TicketType t where t.id = :id and t.code in :codes")
     Optional<TicketType> findManagedForUpdate(@Param("id") UUID id, @Param("codes") Set<String> codes);

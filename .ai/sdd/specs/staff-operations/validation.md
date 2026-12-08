@@ -39,8 +39,11 @@ NET-S01 was the first PL7 acceptance target. RF-048 was verified through the Cor
 | RF-050, STAFF-S01 | OPS-10 | `StaffDashboard.test.tsx` | `render_staffOverviewResolved_displaysOperationalSections` | Pass |
 | RF-050, CAT-S03 | OPS-10 | `StaffTicketCatalogue.test.tsx` | `saveTicketType_serverRejectsEdit_keepsFieldsAndAppliesSuccessfulRetry` | Pass |
 | RF-050, CAT-S02 | OPS-10 | `ticketingPages.test.tsx` | `checkout_typeUnavailableAfterClaim_reloadsAndRetriesAtOriginalFare` | Pass |
-| RF-050, CAT-S02 | OPS-10 | `ticketingPages.test.tsx` | `checkout_purchaseAmountDiffersFromDisplayedFare_showsRecordedPurchaseAmount` | Pass |
+| RF-050, CAT-S02 | OPS-10 | `ticketingPages.test.tsx` | `checkout_replayedPurchaseAfterFareChange_showsRecordedPurchaseAmount` | Pass |
 | RF-050, CAT-S01 and CAT-S03 | OPS-10 | `staff-ticket-catalogue.spec.ts` | `catalogue_staffEditsFromDashboard_publicCatalogueReflectsChanges` | Pass |
+| RF-050, CAT-S04 | OPS-20 | `StaffTicketCatalogueIntegrationTest` | `checkout_requestLostBeforeClaim_requiresCurrentFareBeforeCharging`, `checkout_invalidModeOrFare_rejectsBeforeCreatingPurchase` | Pass |
+| RF-050, CAT-S02 | OPS-20 | `StaffTicketCatalogueIntegrationTest` | `checkout_catalogueChangesAfterClaim_usesRecordedFare` | Pass |
+| RF-050, CAT-S04 | OPS-20 | `ticketingPages.test.tsx` | `checkout_requestLostBeforeClaim_requiresConfirmationAtCurrentFare`, `checkout_fareChangedBeforeClaim_requiresConfirmationAgain` | Pass |
 | RF-051, DIS-S01 | OPS-11 | `disruption-management.spec.ts` | `manageDisruption_staffStartsFromDashboard_editsAndResolves` | Pass |
 | RF-051, STAFF-S01 and DIS-S01 | OPS-11 | `disruption-management.spec.ts` | `staffDisruptions_unauthenticated_showsNotFound`, `staffDisruptions_passengerUser_showsNotFound`, `writeDisruption_guestOrPassenger_returns401Or403AndPreservesDisruption` | Pass |
 | RF-051, DIS-S01 | OPS-11 | `DisruptionWorkflowIntegrationTest` | `createDisruption_unknownType_returnsValidationError` | Pass |
@@ -189,3 +192,7 @@ The user confirmed that staff resolve incompatible trips before applying a route
 ## Release verification
 
 The GitHub checks and review for the published release candidate are tracked in PR #21.
+
+### Checkout review fixes (2026-12-08)
+
+The new checkout regressions failed on the previous implementation. After the fix, Ticketing passed 240 tests under `mvn -o -B verify` with Java 21, PostgreSQL and RabbitMQ Testcontainers. Frontend lint, all 121 Vitest tests, the production build, Checkstyle and strict OpenSpec validation passed.

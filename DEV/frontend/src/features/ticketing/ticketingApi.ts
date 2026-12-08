@@ -101,20 +101,24 @@ export async function getMyTickets(token: string): Promise<TicketSummary[]> {
   return data;
 }
 
-export interface PurchaseVariables {
+export type PurchaseVariables = {
   ticketTypeId: string;
   idempotencyKey: string;
-}
+} & (
+  | { mode: 'REPLAY' }
+  | { mode: 'CONFIRM'; expectedFare: { amount: string; currency: string } }
+);
 
 export async function purchaseTicket(token: string, variables: PurchaseVariables): Promise<PurchaseResult> {
-  const { data, status } = await request(`${ROOT}/purchases`, PurchaseResponseSchema, {
+  const { idempotencyKey, ...body } = variables;
+  const { data, status } = await request(`${ROOT}/purchases/checkout`, PurchaseResponseSchema, {
     method: 'POST',
     headers: {
       Accept: 'application/json', 'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
-      'Idempotency-Key': variables.idempotencyKey,
+      'Idempotency-Key': idempotencyKey,
     },
-    body: JSON.stringify({ ticketTypeId: variables.ticketTypeId }),
+    body: JSON.stringify(body),
   });
   return { ...data, httpStatus: status };
 }
