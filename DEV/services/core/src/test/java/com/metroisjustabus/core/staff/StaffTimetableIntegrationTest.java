@@ -8,7 +8,10 @@ import com.metroisjustabus.core.domain.User;
 import com.metroisjustabus.core.domain.UserRepository;
 import com.metroisjustabus.core.security.JwtTokenProvider;
 import com.metroisjustabus.core.service.TripOccupancyService;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.TemporalAdjusters;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -218,6 +221,52 @@ class StaffTimetableIntegrationTest {
                 SELECT count(*) FROM event_outbox WHERE event_type = 'DISRUPTION_RESOLVED'
                     AND payload->>'sourceId' = ?
                 """, Long.class, disruption.toString())).isEqualTo(1);
+    }
+
+    @Test
+    void createDisruption_overnightTrips_usesDeparturesWithOverlappingTimes() throws Exception {
+        UUID schedule = createSchedule();
+        UUID overlapping = createNightTrip(schedule, "Overnight arrival", "00:30");
+        UUID arrived = createNightTrip(schedule, "Early arrival", "00:03");
+        ZoneId lisbon = ZoneId.of("Europe/Lisbon");
+        LocalDate monday = LocalDate.now(lisbon).with(TemporalAdjusters.next(DayOfWeek.MONDAY));
+        LocalDate tuesday = monday.plusDays(1);
+
+        createdId(post("/api/v1/disruptions"), Map.of(
+                "type", "DELAY", "scopeType", "LINE", "lineId", line, "message", "Night disruption",
+                "startTime", tuesday.atTime(0, 5).atZone(lisbon).toInstant(),
+                "endTime", tuesday.atTime(0, 10).atZone(lisbon).toInstant()));
+
+        assertThat(lineEvents("DISRUPTION_CREATED")).singleElement().satisfies(event -> {
+            assertThat(event.path("plannedTripIds").toString()).contains(overlapping.toString(), arrived.toString());
+            assertThat(event.path("occurrenceImpact")).singleElement().satisfies(impact -> {
+                assertThat(impact.path("plannedTripId").asText()).isEqualTo(overlapping.toString());
+                assertThat(impact.path("dayOfWeek").asText()).isEqualTo("MONDAY");
+                assertThat(impact.path("fromDate").asText()).isEqualTo(monday.toString());
+                assertThat(impact.path("throughDate").asText()).isEqualTo(monday.toString());
+            });
+        });
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM trip_occurrences WHERE planned_trip_id IN (?, ?)",
+                Long.class, overlapping, arrived)).isZero();
+    }
+
+    @Test
+    void createDisruption_openEndedWindow_preservesFirstOverlappingServiceDate() throws Exception {
+        UUID schedule = createSchedule();
+        UUID trip = createNightTrip(schedule, "Early arrival", "00:03");
+        ZoneId lisbon = ZoneId.of("Europe/Lisbon");
+        LocalDate monday = LocalDate.now(lisbon).with(TemporalAdjusters.next(DayOfWeek.MONDAY));
+
+        createdId(post("/api/v1/disruptions"), Map.of(
+                "type", "DELAY", "scopeType", "TRIPS", "plannedTripId", trip, "message", "Open disruption",
+                "startTime", monday.plusDays(1).atTime(0, 5).atZone(lisbon).toInstant()));
+
+        JsonNode event = lineEvents("DISRUPTION_CREATED").getFirst();
+        assertThat(event.path("occurrenceImpact")).singleElement().satisfies(impact -> {
+            assertThat(impact.path("plannedTripId").asText()).isEqualTo(trip.toString());
+            assertThat(impact.path("fromDate").asText()).isEqualTo(monday.plusWeeks(1).toString());
+            assertThat(impact.path("throughDate").isNull()).isTrue();
+        });
     }
 
     private List<JsonNode> lineEvents(String type) {
@@ -503,6 +552,11 @@ class StaffTimetableIntegrationTest {
 
     private UUID createTrip(UUID schedule) throws Exception {
         return createdId(post(trips(schedule)), tripBody("RF049-1"));
+    }
+
+    private UUID createNightTrip(UUID schedule, String number, String arrivalTime) throws Exception {
+        return createdId(post(trips(schedule)), Map.of("tripNumber", number, "direction", "OUTBOUND", "capacity", 42,
+                "stopTimes", List.of(stopTime(firstStop, "23:50"), stopTime(lastStop, arrivalTime))));
     }
 
     private Map<String, Object> tripBody(String number) {

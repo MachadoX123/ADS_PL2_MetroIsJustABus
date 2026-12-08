@@ -186,6 +186,37 @@ class NotificationFlowIntegrationTest {
     }
 
     @Test
+    void processEvent_overnightDisruption_notifiesOnlyOverlappingOccurrenceAndRecurringTrips() throws Exception {
+        UUID overlapping = UUID.randomUUID();
+        UUID arrived = UUID.randomUUID();
+        UUID overlappingPassenger = UUID.randomUUID();
+        UUID arrivedPassenger = UUID.randomUUID();
+        UUID recurringPassenger = UUID.randomUUID();
+        UUID futurePassenger = UUID.randomUUID();
+        LocalDate monday = LocalDate.of(2026, 12, 7);
+        subscriptionRepository.saveAll(List.of(
+                new Subscription(overlappingPassenger, TargetType.OCCURRENCE, overlapping, monday),
+                new Subscription(arrivedPassenger, TargetType.OCCURRENCE, arrived, monday),
+                new Subscription(recurringPassenger, TargetType.TRIP, arrived, null),
+                new Subscription(futurePassenger, TargetType.OCCURRENCE, overlapping, monday.plusWeeks(1))));
+
+        String message = json.writeValueAsString(Map.of(
+                "eventId", UUID.randomUUID(), "eventType", "DISRUPTION_CREATED", "schemaVersion", 2,
+                "timestamp", Instant.now(), "lineIds", List.of(UUID.randomUUID()), "stopIds", List.of(),
+                "plannedTripIds", List.of(overlapping, arrived), "occurrenceImpact", List.of(
+                        Map.of("plannedTripId", overlapping, "dayOfWeek", "MONDAY",
+                                "fromDate", monday, "throughDate", monday)),
+                "details", "Disruption starts at 00:05 on Tuesday"));
+        consumer.onEvent(message, "rf053-overnight");
+        consumer.onEvent(message, "rf053-overnight");
+
+        assertThat(notificationRepository.findByPassengerIdOrderByCreatedAtDesc(overlappingPassenger)).hasSize(1);
+        assertThat(notificationRepository.findByPassengerIdOrderByCreatedAtDesc(recurringPassenger)).hasSize(1);
+        assertThat(notificationRepository.findByPassengerIdOrderByCreatedAtDesc(arrivedPassenger)).isEmpty();
+        assertThat(notificationRepository.findByPassengerIdOrderByCreatedAtDesc(futurePassenger)).isEmpty();
+    }
+
+    @Test
     void processEvent_subscriptionCreatedAfterQueuedChange_skipsHistoricalNotification() {
         UUID line = UUID.randomUUID();
         UUID early = UUID.randomUUID();

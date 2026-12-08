@@ -73,6 +73,8 @@ NET-S01 was the first PL7 acceptance target. RF-048 was verified through the Cor
 | RF-053, PROP-S03 | OPS-18 | `OutboxRelayIntegrationTest` | `publishPendingEvents_unroutableThenRouted_confirmsCommittedEventWithStableHeaders` | Pass |
 | RF-053, PROP-S02, PROP-S03 | OPS-18 | `NotificationFlowIntegrationTest` | `processEvent_retargetedDisruption_filtersOccurrenceDatesAndDeduplicatesEligiblePassengers` | Pass |
 | RF-053, PROP-S02, PROP-S03 | OPS-18 | `NotificationFlowIntegrationTest` | `processEvent_subscriptionCreatedAfterQueuedChange_skipsHistoricalNotification` | Pass |
+| RF-053, PROP-S04 | OPS-21 | `StaffTimetableIntegrationTest` | `createDisruption_overnightTrips_usesDeparturesWithOverlappingTimes`, `createDisruption_openEndedWindow_preservesFirstOverlappingServiceDate` | Pass |
+| RF-053, PROP-S04 | OPS-21 | `NotificationFlowIntegrationTest` | `processEvent_overnightDisruption_notifiesOnlyOverlappingOccurrenceAndRecurringTrips` | Pass |
 | RF-049, RF-053 | OPS-19 | `TripOccupancyIntegrationTest` | `migration_freshPostgres_appliesV19AndValidatesHistory` | Pass |
 | RF-048, RF-049, RF-053 | OPS-19 | `TripOccupancyIntegrationTest` | `migration_upgradeFromMainV17_preservesOperationalData` | Pass |
 
@@ -196,3 +198,7 @@ The GitHub checks and review for the published release candidate are tracked in 
 ### Checkout review fixes (2026-12-08)
 
 The new checkout regressions failed on the previous implementation. After the fix, Ticketing passed 240 tests under `mvn -o -B verify` with Java 21, PostgreSQL and RabbitMQ Testcontainers. Frontend lint, all 121 Vitest tests, the production build, Checkstyle and strict OpenSpec validation passed.
+
+### Overnight disruption follow-up (2026-12-08)
+
+Both new Core scenarios failed against the previous service-date bounds. After the fix, 244 Core tests and 45 Notifications tests passed under `mvn -o -B verify`. Core Checkstyle found zero violations, and strict OpenSpec validation passed.

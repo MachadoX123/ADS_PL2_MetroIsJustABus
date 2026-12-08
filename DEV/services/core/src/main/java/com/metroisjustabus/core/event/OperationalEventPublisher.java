@@ -36,8 +36,7 @@ public class OperationalEventPublisher {
     public void stageChange(String eventType, UUID sourceId, String targetType, UUID targetId,
                             OperationalImpact impact, String details) {
         List<UUID> lineIds = impact.lineIds().stream().sorted().toList();
-        List<UUID> tripIds = impact.occurrenceImpact().stream().map(OccurrenceImpact::plannedTripId)
-                .distinct().sorted().toList();
+        List<UUID> tripIds = impact.plannedTripIds().stream().sorted().toList();
         store(new EventPayload(UUID.randomUUID(), eventType, Instant.now(), targetType, targetId,
                 lineIds.isEmpty() ? null : lineIds.getFirst(), impact.stopIds().stream().sorted().toList(),
                 tripIds.isEmpty() ? null : tripIds.getFirst(), details, 2, sourceId, correlationId(),

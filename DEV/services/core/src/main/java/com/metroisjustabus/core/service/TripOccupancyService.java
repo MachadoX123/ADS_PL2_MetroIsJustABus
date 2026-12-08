@@ -1,5 +1,6 @@
 package com.metroisjustabus.core.service;
 
+import com.metroisjustabus.core.domain.ScheduledTripTimes;
 import com.metroisjustabus.core.domain.TripOccurrence;
 import com.metroisjustabus.core.domain.TripOccupancyStatus;
 import com.metroisjustabus.core.event.OperationalEventPublisher;
@@ -62,24 +63,12 @@ public class TripOccupancyService {
                 WHERE planned_trip_id = ?
                 ORDER BY sequence_number
                 """, (row, index) -> row.getObject("expected_time", LocalTime.class), plannedTripId);
-        if (stopTimes.isEmpty()) {
-            throw missingTimetable();
-        }
-
-        LocalDate lastStopDate = serviceDate;
-        LocalTime previous = stopTimes.getFirst();
-        for (LocalTime time : stopTimes.subList(1, stopTimes.size())) {
-            if (time.isBefore(previous)) {
-                lastStopDate = lastStopDate.plusDays(1);
-            }
-            previous = time;
-        }
-        Instant departure = serviceDate.atTime(stopTimes.getFirst()).atZone(serviceZone).toInstant();
-        Instant arrival = lastStopDate.atTime(stopTimes.getLast()).atZone(serviceZone).toInstant();
-        if (arrival.isBefore(departure)) {
-            throw missingTimetable();
-        }
-        return new ScheduledOccurrence(resolveOrCreateOccurrence(plannedTripId, serviceDate), departure, arrival);
+        var interval = ScheduledTripTimes.fromStopTimes(stopTimes)
+                .map(times -> times.onDate(serviceDate, serviceZone))
+                .filter(ScheduledTripTimes.Interval::isUsable)
+                .orElseThrow(TripOccupancyService::missingTimetable);
+        return new ScheduledOccurrence(resolveOrCreateOccurrence(plannedTripId, serviceDate),
+                interval.departure(), interval.arrival());
     }
 
     public record ScheduledOccurrence(TripOccurrence occurrence, Instant scheduledDeparture, Instant scheduledArrival) {}

@@ -140,3 +140,10 @@ Passenger views SHALL reflect committed changes when the affected data is next f
 
 - **WHEN** publication rolls back or a saved change is published while Notifications is unavailable and its event is later redelivered
 - **THEN** the rolled-back change produces no notification, the saved change remains visible to passengers and the eligible passenger receives one notification per enabled channel after recovery
+
+#### Scenario: PROP-S04 Match a disruption to a trip after midnight
+
+- **GIVEN** a Monday trip runs from 23:50 to 00:30 in Europe/Lisbon
+- **WHEN** a disruption affecting its line starts at 00:05 on Tuesday
+- **THEN** a passenger subscribed to the Monday occurrence receives the notification because its planned times overlap the disruption
+- **AND** an occurrence that arrived at 00:03 falls outside the affected interval
