@@ -1,0 +1,17 @@
+# Tasks: Staff Activity History Consultation (RF-056)
+
+- [x] **TASK-SHC-01** — Core staff disruption activity history endpoint and overview section
+  - **Type:** Backend | **Repository:** `DEV/services/core` | **Area:** Staff / Disruptions / Security | **Traceability:** RF-056, RF-017, RF-055, RNF-009 | **Dependencies:** Core `V18` (`disruption_history`)
+  - **Completion:** Extended `DisruptionHistoryRepository` with `JpaSpecificationExecutor`, implemented `DisruptionService.queryDisruptionHistory(...)`, exposed `GET /api/v1/staff/history/disruptions` (`ROLE_STAFF`, `Cache-Control: no-store`, filters + bounded limit) and added `"activity-history"` to `GET /api/v1/staff/overview`, plus `MethodArgumentTypeMismatchException` → `400 VALIDATION_ERROR` in `GlobalExceptionHandler`.
+- [x] **TASK-SHC-02** — Ticketing staff validation history query endpoint
+  - **Type:** Backend | **Repository:** `DEV/services/ticketing` | **Area:** Validations / Security | **Traceability:** RF-056, RF-017, RF-055, RNF-009, RNF-010 | **Dependencies:** Ticketing `V5`/`V6` (`ticket_validations`, `tickets` snapshots)
+  - **Completion:** Extended `TicketValidationRepository` with `JpaSpecificationExecutor`, exposed `TicketValidation.getOperatorId()`, added `TicketValidationService.queryHistory(...)` with batch lookup of preserved ticket type snapshots, exposed `GET /api/v1/ticketing/validations` in `TicketValidationController`, and enabled `GET` for `ROLE_STAFF` in `TicketingSecurityConfiguration`.
+- [x] **TASK-SHC-03** — Frontend staff activity history page, API client, and disruption revision timeline
+  - **Type:** Frontend | **Repository:** `DEV/frontend` | **Area:** Staff Workspace UI | **Traceability:** RF-056, RF-017, AS-02, AS-27 | **Dependencies:** TASK-SHC-01, TASK-SHC-02
+  - **Completion:** Added Zod schemas and API clients (`getStaffDisruptionHistory`, `getStaffValidationHistory`, `getDisruptionHistory`), added `"activity-history"` card in `StaffDashboard.tsx`, created `StaffHistory.tsx` at `/staff/history` (`RequireStaff`) with Disruptions History and Ticket Validations tabs reusing existing Tailwind/shadcn primitives, and added the inline Revision History card on `DisruptionDetail.tsx`.
+- [x] **TASK-SHC-04** — Automated unit, integration (Testcontainers PostgreSQL 16), static analysis, and frontend build verification
+  - **Type:** Verification | **Repository:** `core`, `ticketing`, `frontend` | **Area:** Tests & Quality Gate | **Traceability:** RF-056, RP-005, RP-006, RP-009 | **Dependencies:** TASK-SHC-01..03
+  - **Completion:** Verified locally: `core` 234/234 tests (incl. `DisruptionServiceTest` + `StaffHistoryIntegrationTest` on PostgreSQL 16 Testcontainers) + 0 Checkstyle violations + PMD OK; `ticketing` 233/233 tests (incl. `TicketValidationHistoryQueryIntegrationTest` on PostgreSQL 16 Testcontainers) + 0 Checkstyle violations; `frontend` ESLint (`--max-warnings=0`) OK + `tsc --noEmit` OK + 110/110 Vitest unit tests (23/23 files) + `vite build` OK.
+- [x] **TASK-SHC-05** — OpenSpec documentation, requirements traceability, and AI interaction log
+  - **Type:** Documentation | **Repository:** `openspec`, `REQ`, `.ai` | **Area:** Governance | **Traceability:** RF-056, RP-028, RP-030 | **Dependencies:** TASK-SHC-04
+  - **Completion:** Created `openspec/changes/staff-history-consultation/` (`proposal.md`, `design.md`, `specs/staff-history-consultation/spec.md`, `tasks.md`), updated RF-056 status in `REQ/REQUISITOS.md`, and logged the interaction in `.ai/sdd/specs/staff-history-consultation/ai-interaction-log.md`.

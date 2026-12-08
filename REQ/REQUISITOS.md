@@ -142,7 +142,7 @@ O MetroIsJustABus gere uma rede urbana de autocarros (linhas, paragens, horário
 |---|---|---|---|---|---|---|
 | RF-054 | O sistema distingue informação estável (rede) de informação com ciclo de vida (horários, viagens, disrupções, bilhetes, validações, subscrições, notificações). | Sistema | M | AS-27 | "Some information represents relatively stable aspects of the transport network, while schedules, trips, disruptions, tickets, validations, subscriptions, and notifications change over time." (*Technical Description*) | **Implementado** (`main` — entidades de rede separadas das entidades operacionais e transacionais) |
 | RF-055 | O sistema mantém histórico de disrupções, validações, bilhetes e notificações, sem apagar dados passados por alterações posteriores. | Sistema | M | AS-27 | "Historical information may be relevant for understanding previous system activity and operation." (*Technical Description*) | **Implementado** (`25-feat-history-preservation` — histórico imutável de disrupções, snapshots de bilhetes, bloqueio de eliminação/mutação em `core`, `ticketing` e `notifications`) |
-| RF-056 | O staff pode consultar o histórico de atividade (disrupções, validações). | Staff | S | AS-27 | idem | Pendente |
+| RF-056 | O staff pode consultar o histórico de atividade (disrupções, validações). | Staff | S | AS-27 | idem | **Implementado** (`25-feat-history-preservation` — consulta staff RBAC de histórico de disrupções e validações em `core`, `ticketing` e UI `/staff/history`) |
 
 ---
 
