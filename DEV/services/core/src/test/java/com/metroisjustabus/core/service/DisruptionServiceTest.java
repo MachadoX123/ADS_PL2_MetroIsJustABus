@@ -14,6 +14,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.time.Instant;
 import java.util.List;
@@ -539,5 +542,60 @@ class DisruptionServiceTest {
 
         assertThatThrownBy(() -> disruptionService.getDisruptionHistory(id))
                 .isInstanceOf(DisruptionNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("queryDisruptionHistory with out-of-range limit throws IllegalArgumentException")
+    void queryDisruptionHistory_limitOutOfRange_throwsIllegalArgument() {
+        assertThatThrownBy(() -> disruptionService.queryDisruptionHistory(null, null, null, null, 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("limit");
+        assertThatThrownBy(() -> disruptionService.queryDisruptionHistory(null, null, null, null, 201))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("limit");
+    }
+
+    @Test
+    @DisplayName("queryDisruptionHistory with from after to throws IllegalArgumentException")
+    void queryDisruptionHistory_fromAfterTo_throwsIllegalArgument() {
+        Instant now = Instant.now();
+        assertThatThrownBy(() -> disruptionService.queryDisruptionHistory(
+                null, null, now.plusSeconds(60), now, 50))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("from");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    @DisplayName("queryDisruptionHistory maps repository results with descending sort and requested limit")
+    void queryDisruptionHistory_validFilters_returnsMappedEntries() {
+        User staff = staffUser();
+        Line line = new Line("Blue Line", "Test description");
+        line.setId(UUID.randomUUID());
+
+        Disruption disruption = new Disruption();
+        disruption.setType(DisruptionType.DELAY);
+        disruption.setMessage("Signal fault");
+        disruption.setScopeType(DisruptionScope.LINE);
+        disruption.setLine(line);
+        disruption.setStatus(DisruptionStatus.ACTIVE);
+        disruption.setCreatedBy(staff);
+
+        DisruptionHistory entry = DisruptionHistory.snapshot(
+                disruption, 1, DisruptionHistoryEventType.CREATED, staff, Instant.parse("2026-12-08T10:00:00Z"));
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        when(disruptionHistoryRepository.findAll(any(Specification.class), pageableCaptor.capture()))
+                .thenReturn(new PageImpl<>(List.of(entry)));
+
+        List<DisruptionHistoryEntryDto> results = disruptionService.queryDisruptionHistory(
+                null, DisruptionHistoryEventType.CREATED, null, null, 25);
+
+        assertThat(results).hasSize(1);
+        assertThat(results.get(0).eventType()).isEqualTo(DisruptionHistoryEventType.CREATED);
+        assertThat(results.get(0).message()).isEqualTo("Signal fault");
+        assertThat(results.get(0).lineName()).isEqualTo("Blue Line");
+        assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(25);
+        assertThat(pageableCaptor.getValue().getSort().getOrderFor("changedAt").isDescending()).isTrue();
     }
 }

@@ -8,6 +8,10 @@ import com.metroisjustabus.core.dto.UpdateDisruptionRequestDto;
 import com.metroisjustabus.core.event.DisruptionEventPublisher;
 import com.metroisjustabus.core.exception.DisruptionAlreadyResolvedException;
 import com.metroisjustabus.core.exception.DisruptionNotFoundException;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -223,8 +227,11 @@ public class DisruptionService {
         return DisruptionResponseDto.fromEntity(saved, stopRepository);
     }
 
+    private static final int MIN_HISTORY_LIMIT = 1;
+    private static final int MAX_HISTORY_LIMIT = 200;
+
     /**
-     * Retrieves the immutable chronological revision history of a disruption (RF-055).
+     * Retrieves the immutable chronological revision history of a disruption (RF-055, RF-056).
      */
     @Transactional(readOnly = true)
     public List<DisruptionHistoryEntryDto> getDisruptionHistory(UUID id) {
@@ -232,6 +239,55 @@ public class DisruptionService {
             throw new DisruptionNotFoundException("Disruption not found: " + id);
         }
         return disruptionHistoryRepository.findByDisruptionIdOrderByVersionAsc(id).stream()
+                .map(DisruptionHistoryEntryDto::fromEntity)
+                .toList();
+    }
+
+    /**
+     * Queries disruption revision activity across disruptions for staff consultation (RF-056).
+     * Results are returned in reverse chronological order (most recent revision first).
+     */
+    @Transactional(readOnly = true)
+    public List<DisruptionHistoryEntryDto> queryDisruptionHistory(
+            UUID disruptionId,
+            DisruptionHistoryEventType eventType,
+            Instant from,
+            Instant to,
+            int limit) {
+        if (limit < MIN_HISTORY_LIMIT || limit > MAX_HISTORY_LIMIT) {
+            throw new IllegalArgumentException(
+                    "limit must be between " + MIN_HISTORY_LIMIT + " and " + MAX_HISTORY_LIMIT);
+        }
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new IllegalArgumentException("from must not be after to");
+        }
+
+        Specification<DisruptionHistory> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (disruptionId != null) {
+                predicates.add(cb.equal(root.get("disruptionId"), disruptionId));
+            }
+            if (eventType != null) {
+                predicates.add(cb.equal(root.get("eventType"), eventType));
+            }
+            if (from != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("changedAt"), from));
+            }
+            if (to != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("changedAt"), to));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        PageRequest pageable = PageRequest.of(
+                0,
+                limit,
+                Sort.by(
+                        Sort.Order.desc("changedAt"),
+                        Sort.Order.desc("version"),
+                        Sort.Order.desc("id")));
+
+        return disruptionHistoryRepository.findAll(spec, pageable).getContent().stream()
                 .map(DisruptionHistoryEntryDto::fromEntity)
                 .toList();
     }

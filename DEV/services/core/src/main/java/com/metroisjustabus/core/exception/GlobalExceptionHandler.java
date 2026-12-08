@@ -94,6 +94,18 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
 
+    @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiErrorResponse> handleTypeMismatch(
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException ex) {
+        String message = ex.getName() != null
+                ? "Invalid value for parameter '" + ex.getName() + "'"
+                : "Invalid query or path parameter";
+        ApiErrorResponse response = new ApiErrorResponse(
+            new ApiErrorResponse.ErrorDetails("VALIDATION_ERROR", message)
+        );
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+    }
+
     @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
     public ResponseEntity<ApiErrorResponse> handleAccessDenied(org.springframework.security.access.AccessDeniedException ex) {
         ApiErrorResponse response = new ApiErrorResponse(
