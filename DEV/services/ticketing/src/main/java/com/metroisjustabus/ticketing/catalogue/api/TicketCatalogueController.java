@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Catalogue browsing only; staff-facing catalogue mutations are a separate feature. */
+/** Public browsing of ticket types currently available for purchase. */
 @RestController
 @RequestMapping("/api/v1/ticketing")
 public class TicketCatalogueController {

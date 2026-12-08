@@ -54,7 +54,7 @@ class NotificationMatchingEngineTest {
         UUID lineId = UUID.randomUUID();
         Subscription sub = new Subscription(passengerId, TargetType.LINE, lineId, null);
 
-        when(subscriptionRepository.findMatchingSubscriptions(lineId, List.of(), null))
+        when(subscriptionRepository.findMatchingSubscriptions(List.of(lineId), List.of(), List.of()))
             .thenReturn(List.of(sub));
         when(preferenceService.isEventTypeEnabled(passengerId, "DISRUPTION_CREATED")).thenReturn(true);
         when(preferenceService.isChannelEnabled(passengerId, "EMAIL")).thenReturn(true);
@@ -74,7 +74,7 @@ class NotificationMatchingEngineTest {
         UUID lineId = UUID.randomUUID();
         Subscription sub = new Subscription(passengerId, TargetType.LINE, lineId, null);
 
-        when(subscriptionRepository.findMatchingSubscriptions(lineId, List.of(), null))
+        when(subscriptionRepository.findMatchingSubscriptions(List.of(lineId), List.of(), List.of()))
             .thenReturn(List.of(sub));
         when(preferenceService.isEventTypeEnabled(passengerId, "DISRUPTION_CREATED")).thenReturn(true);
         // EMAIL not enabled — only IN_APP should be created (mandatory per RF-045/AS-14)
@@ -106,7 +106,7 @@ class NotificationMatchingEngineTest {
         UUID lineId = UUID.randomUUID();
         Subscription sub = new Subscription(passengerId, TargetType.LINE, lineId, null);
 
-        when(subscriptionRepository.findMatchingSubscriptions(lineId, List.of(), null))
+        when(subscriptionRepository.findMatchingSubscriptions(List.of(lineId), List.of(), List.of()))
             .thenReturn(List.of(sub));
         when(preferenceService.isEventTypeEnabled(passengerId, "DISRUPTION_CREATED")).thenReturn(true);
         when(preferenceService.isChannelEnabled(passengerId, "EMAIL")).thenReturn(false);
@@ -125,7 +125,7 @@ class NotificationMatchingEngineTest {
         UUID lineId = UUID.randomUUID();
         Subscription sub = new Subscription(passengerId, TargetType.LINE, lineId, null);
 
-        when(subscriptionRepository.findMatchingSubscriptions(lineId, List.of(), null))
+        when(subscriptionRepository.findMatchingSubscriptions(List.of(lineId), List.of(), List.of()))
             .thenReturn(List.of(sub));
         when(preferenceService.isEventTypeEnabled(passengerId, "DISRUPTION_CREATED")).thenReturn(false);
 

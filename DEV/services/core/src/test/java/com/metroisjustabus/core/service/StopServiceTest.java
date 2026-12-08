@@ -52,7 +52,7 @@ class StopServiceTest {
         Stop stop2 = new Stop("Stop 2", 1.0, 1.0, "Test");
         stop2.setId(UUID.randomUUID());
 
-        when(stopRepository.findAllByOrderByNameAsc()).thenReturn(List.of(stop1, stop2));
+        when(stopRepository.findAllByIsActiveTrueOrderByNameAsc()).thenReturn(List.of(stop1, stop2));
         when(disruptionService.computeStopState(any(), any(Instant.class))).thenReturn(OperationalState.NORMAL);
 
         List<StopDto> result = stopService.getAllStops();
@@ -69,7 +69,7 @@ class StopServiceTest {
         Stop stop = new Stop("Test Stop", 0.0, 0.0, "Test");
         stop.setId(stopId);
 
-        when(stopRepository.findById(stopId)).thenReturn(Optional.of(stop));
+        when(stopRepository.findByIdAndIsActiveTrue(stopId)).thenReturn(Optional.of(stop));
         when(disruptionService.computeStopState(any(), any(Instant.class))).thenReturn(OperationalState.DIVERTED);
 
         StopDto result = stopService.getStopById(stopId);
@@ -83,7 +83,7 @@ class StopServiceTest {
     @DisplayName("getStopById throws ResourceNotFoundException when stop not found (RF-002)")
     void getStopById_throwsWhenNotFound() {
         UUID stopId = UUID.randomUUID();
-        when(stopRepository.findById(stopId)).thenReturn(Optional.empty());
+        when(stopRepository.findByIdAndIsActiveTrue(stopId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> stopService.getStopById(stopId))
             .isInstanceOf(ResourceNotFoundException.class)
@@ -111,7 +111,7 @@ class StopServiceTest {
         Stop stop = new Stop("Central", 0.0, 0.0, "Test");
         stop.setId(UUID.randomUUID());
 
-        when(stopRepository.findByNameContainingIgnoreCase("Central")).thenReturn(List.of(stop));
+        when(stopRepository.findByNameContainingIgnoreCaseAndIsActiveTrue("Central")).thenReturn(List.of(stop));
         when(disruptionService.computeStopState(any(), any(Instant.class))).thenReturn(OperationalState.NORMAL);
 
         List<StopDto> result = stopService.searchStopsByName("Central");
@@ -131,7 +131,7 @@ class StopServiceTest {
         LineStop ls = new LineStop(line, stop, 1);
         stop.setLineStops(List.of(ls));
 
-        when(stopRepository.findById(stopId)).thenReturn(Optional.of(stop));
+        when(stopRepository.findByIdAndIsActiveTrue(stopId)).thenReturn(Optional.of(stop));
 
         List<UUID> result = stopService.getLineIdsByStopId(stopId);
 

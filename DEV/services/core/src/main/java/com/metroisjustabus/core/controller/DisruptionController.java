@@ -2,6 +2,7 @@ package com.metroisjustabus.core.controller;
 
 import com.metroisjustabus.core.domain.DisruptionStatus;
 import com.metroisjustabus.core.domain.User;
+import com.metroisjustabus.core.dto.ApiErrorResponse;
 import com.metroisjustabus.core.dto.CreateDisruptionRequestDto;
 import com.metroisjustabus.core.dto.DisruptionResponseDto;
 import com.metroisjustabus.core.dto.UpdateDisruptionRequestDto;
@@ -9,6 +10,7 @@ import com.metroisjustabus.core.service.DisruptionService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -125,5 +127,11 @@ public class DisruptionController {
     public ResponseEntity<DisruptionResponseDto> resolveDisruption(@PathVariable UUID id) {
         DisruptionResponseDto resolved = disruptionService.resolveDisruption(id);
         return ResponseEntity.ok(resolved);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorResponse> invalidRequestBody() {
+        return ResponseEntity.badRequest().body(new ApiErrorResponse(
+                new ApiErrorResponse.ErrorDetails("VALIDATION_ERROR", "Invalid disruption request body")));
     }
 }

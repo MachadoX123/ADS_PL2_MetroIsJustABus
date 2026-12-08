@@ -28,6 +28,7 @@ public record StopDto(
     public static StopDto fromEntity(com.metroisjustabus.core.domain.Stop stop, OperationalState operationalState) {
         List<UUID> lineIds = stop.getLineStops() != null
             ? stop.getLineStops().stream()
+                .filter(lineStop -> lineStop.getLine().isActive())
                 .map(ls -> ls.getLine().getId())
                 .toList()
             : List.of();

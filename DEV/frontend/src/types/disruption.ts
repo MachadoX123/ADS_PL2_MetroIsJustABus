@@ -53,7 +53,10 @@ export type CreateDisruptionRequest = z.infer<typeof CreateDisruptionRequestSche
 
 // Update disruption request
 export const UpdateDisruptionRequestSchema = z.object({
-  message: z.string().optional(),
+  message: z.string().trim().min(1, 'Message is required').optional(),
+  lineId: z.string().uuid().optional(),
+  stopIds: z.array(z.string().uuid()).min(1, 'Select at least one stop').optional(),
+  plannedTripId: z.string().uuid().optional(),
   startTime: z.string().nullable().optional(),
   endTime: z.string().nullable().optional(),
 });

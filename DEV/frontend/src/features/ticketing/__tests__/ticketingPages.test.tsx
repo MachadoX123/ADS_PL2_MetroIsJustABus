@@ -8,6 +8,7 @@ import { TicketCatalogue } from '../../../pages/TicketCatalogue';
 import { TicketCheckout } from '../../../pages/TicketCheckout';
 import { MyTickets } from '../../../pages/MyTickets';
 import { RequirePassenger } from '../components/RequirePassenger';
+import { getOrCreatePurchaseIntent } from '../purchaseIntent';
 import * as api from '../ticketingApi';
 
 vi.mock('../ticketingApi', async (importOriginal) => {
@@ -51,7 +52,7 @@ beforeEach(() => {
   useAuthStore.getState().logout();
   localStorage.clear();
   sessionStorage.clear();
-  vi.clearAllMocks();
+  vi.resetAllMocks();
   vi.mocked(api.getTicketCatalogue).mockResolvedValue([type]);
   vi.mocked(api.getMyTickets).mockResolvedValue([]);
 });
@@ -129,7 +130,7 @@ describe('TASK-TKP-14 catalogue / checkout / My Tickets UI', () => {
     renderPage(`/tickets/checkout/${ticketTypeId}`);
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm purchase' }));
     expect(await screen.findByTestId('purchase-pending')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry same purchase' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check purchase' }));
     await waitFor(() => expect(api.purchaseTicket).toHaveBeenCalledTimes(2));
     const first = vi.mocked(api.purchaseTicket).mock.calls[0][1].idempotencyKey;
     const second = vi.mocked(api.purchaseTicket).mock.calls[1][1].idempotencyKey;
@@ -146,10 +147,99 @@ describe('TASK-TKP-14 catalogue / checkout / My Tickets UI', () => {
     renderPage(`/tickets/checkout/${ticketTypeId}`);
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm purchase' }));
     expect(await screen.findByTestId('purchase-failure')).toHaveTextContent('payment outcome is unknown');
-    fireEvent.click(screen.getByRole('button', { name: 'Retry same purchase' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check purchase' }));
     await waitFor(() => expect(api.purchaseTicket).toHaveBeenCalledTimes(2));
     expect(vi.mocked(api.purchaseTicket).mock.calls[0][1].idempotencyKey)
       .toBe(vi.mocked(api.purchaseTicket).mock.calls[1][1].idempotencyKey);
+  });
+
+  it('checkout_requestLostBeforeClaim_requiresConfirmationAtCurrentFare', async () => {
+    signIn();
+    vi.mocked(api.purchaseTicket)
+      .mockRejectedValueOnce(new api.TicketingApiError('NETWORK_ERROR', 'Connection failed', 0))
+      .mockRejectedValueOnce(new api.TicketingApiError('PURCHASE_NOT_FOUND', 'No purchase was found.', 404))
+      .mockResolvedValueOnce({ purchaseId, purchaseStatus: 'COMPLETED', ticketId, ticketState: 'COMPRADO', amount: '2.00', currency: 'EUR', httpStatus: 201 });
+    renderPage(`/tickets/checkout/${ticketTypeId}`);
+
+    expect(await screen.findByText('€1.50')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm purchase' }));
+    await screen.findByTestId('purchase-failure');
+    vi.mocked(api.getTicketCatalogue).mockResolvedValue([{ ...type, price: '2.00' }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Check purchase' }));
+
+    expect(await screen.findByText('€2.00')).toBeInTheDocument();
+    expect(screen.queryByTestId('purchase-completed')).not.toBeInTheDocument();
+    expect(api.purchaseTicket).toHaveBeenCalledTimes(2);
+    const key = vi.mocked(api.purchaseTicket).mock.calls[0][1].idempotencyKey;
+    expect(api.purchaseTicket).toHaveBeenNthCalledWith(2, 'jwt-for-component-tests', {
+      mode: 'REPLAY', ticketTypeId, idempotencyKey: key,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm purchase' }));
+    expect(await screen.findByTestId('purchase-completed')).toBeInTheDocument();
+    expect(api.purchaseTicket).toHaveBeenNthCalledWith(3, 'jwt-for-component-tests', {
+      mode: 'CONFIRM', ticketTypeId, idempotencyKey: key, expectedFare: { amount: '2.00', currency: 'EUR' },
+    });
+  });
+
+  it('checkout_fareChangedBeforeClaim_requiresConfirmationAgain', async () => {
+    signIn();
+    vi.mocked(api.purchaseTicket)
+      .mockRejectedValueOnce(new api.TicketingApiError('FARE_CHANGED', 'The fare changed.', 409))
+      .mockResolvedValueOnce({ purchaseId, purchaseStatus: 'COMPLETED', ticketId, ticketState: 'COMPRADO', amount: '2.00', currency: 'EUR', httpStatus: 201 });
+    renderPage(`/tickets/checkout/${ticketTypeId}`);
+
+    expect(await screen.findByText('€1.50')).toBeInTheDocument();
+    vi.mocked(api.getTicketCatalogue).mockResolvedValue([{ ...type, price: '2.00' }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm purchase' }));
+    expect(await screen.findByText('€2.00')).toBeInTheDocument();
+    expect(api.purchaseTicket).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm purchase' }));
+    expect(await screen.findByTestId('purchase-completed')).toBeInTheDocument();
+    const [first, second] = vi.mocked(api.purchaseTicket).mock.calls.map(([, request]) => request);
+    expect(first).toMatchObject({ mode: 'CONFIRM', expectedFare: { amount: '1.50', currency: 'EUR' } });
+    expect(second).toMatchObject({
+      mode: 'CONFIRM', idempotencyKey: first.idempotencyKey, expectedFare: { amount: '2.00', currency: 'EUR' },
+    });
+  });
+
+  it('checkout_typeUnavailableAfterClaim_reloadsAndRetriesAtOriginalFare', async () => {
+    signIn();
+    vi.mocked(api.purchaseTicket)
+      .mockResolvedValueOnce({ purchaseId, purchaseStatus: 'PAYMENT_UNKNOWN', ticketId: null, ticketState: null, amount: '1.50', currency: 'EUR', httpStatus: 202 })
+      .mockResolvedValueOnce({ purchaseId, purchaseStatus: 'COMPLETED', ticketId, ticketState: 'COMPRADO', amount: '1.50', currency: 'EUR', httpStatus: 200 });
+    const checkout = renderPage(`/tickets/checkout/${ticketTypeId}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm purchase' }));
+    expect(await screen.findByTestId('purchase-pending')).toBeInTheDocument();
+    checkout.unmount();
+
+    vi.mocked(api.getTicketCatalogue).mockResolvedValue([]);
+    renderPage(`/tickets/checkout/${ticketTypeId}`);
+    expect(await screen.findByText('This ticket type is not available.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirm purchase' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Check purchase' }));
+    expect(await screen.findByTestId('purchase-completed')).toBeInTheDocument();
+    expect(screen.getByText('€1.50')).toBeInTheDocument();
+    expect(vi.mocked(api.purchaseTicket).mock.calls[1][1]).toEqual({
+      ticketTypeId, mode: 'REPLAY', idempotencyKey: vi.mocked(api.purchaseTicket).mock.calls[0][1].idempotencyKey,
+    });
+  });
+
+  it('checkout_replayedPurchaseAfterFareChange_showsRecordedPurchaseAmount', async () => {
+    signIn();
+    const key = getOrCreatePurchaseIntent(passengerId, ticketTypeId);
+    vi.mocked(api.getTicketCatalogue).mockResolvedValue([{ ...type, price: '1.75' }]);
+    vi.mocked(api.purchaseTicket).mockResolvedValue({
+      purchaseId, purchaseStatus: 'COMPLETED', ticketId, ticketState: 'COMPRADO', amount: '1.50', currency: 'EUR', httpStatus: 200,
+    });
+    renderPage(`/tickets/checkout/${ticketTypeId}`);
+    fireEvent.click(screen.getByRole('button', { name: 'Check purchase' }));
+    expect(await screen.findByTestId('purchase-completed')).toBeInTheDocument();
+    expect(screen.getByText('€1.50')).toBeInTheDocument();
+    expect(api.purchaseTicket).toHaveBeenCalledWith('jwt-for-component-tests', {
+      ticketTypeId, mode: 'REPLAY', idempotencyKey: key,
+    });
   });
 
   it('checkout_rejectedPaymentShowsFailureAndExplicitNewOperation', async () => {

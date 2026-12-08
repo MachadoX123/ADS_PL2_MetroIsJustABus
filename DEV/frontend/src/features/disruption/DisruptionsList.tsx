@@ -56,7 +56,12 @@ function DisruptionRow({ disruption }: { disruption: Disruption }) {
           {disruption.type}
         </span>
       </td>
-      <td className="px-4 py-3 text-sm text-gray-900 max-w-xs truncate" title={disruption.message}>{disruption.message}</td>
+      <td className="max-w-xs truncate px-4 py-3 text-sm text-gray-900" title={disruption.message}>
+        <Link to={`/staff/disruptions/${disruption.id}`} onClick={(event) => event.stopPropagation()}
+          className="font-medium text-blue-700 hover:underline">
+          {disruption.message}
+        </Link>
+      </td>
       <td className="px-4 py-3 text-sm text-gray-600 max-w-xs truncate" title={targetLabel}>{targetLabel}</td>
       <td className="px-4 py-3">
         <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${STATUS_STYLES[disruption.status]}`}>

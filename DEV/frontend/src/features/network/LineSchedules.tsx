@@ -1,11 +1,10 @@
-import React, { useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import {
-  PlannedTripCapacityValueSchema,
   type DailyOccurrence,
   type PlannedTrip,
   type Schedule,
@@ -14,7 +13,8 @@ import {
 import { useAuthStore } from '../auth/useAuthStore';
 import { ActiveDisruptionsBanner } from '../disruption/ActiveDisruptionsBanner';
 import { OperationalStateBadge } from '../disruption/OperationalStateBadge';
-import { useSchedulesByLineIdWithDetails, useTripOccupancy, useUpdatePlannedTripCapacity } from './useSchedulesApi';
+import { TripCapacityForm } from './TripCapacityForm';
+import { useSchedulesByLineIdWithDetails, useTripOccupancy } from './useSchedulesApi';
 
 const lisbonDateFormat = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Lisbon',
@@ -290,71 +290,6 @@ function PlannedTripCard({ trip, lineId, staffToken, summary, showUnavailable }:
         </div>
       )}
     </article>
-  );
-}
-
-function TripCapacityForm({ trip, lineId, token }: { trip: PlannedTrip; lineId: string; token: string }) {
-  const fieldId = useId();
-  const [draft, setDraft] = useState<string | null>(null);
-  const [validationError, setValidationError] = useState(false);
-  const updateCapacity = useUpdatePlannedTripCapacity(lineId);
-  const error = validationError
-    ? 'Enter a whole number between 1 and 2147483647.'
-    : updateCapacity.error?.message;
-
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (updateCapacity.isPending) return;
-
-    const parsed = PlannedTripCapacityValueSchema.safeParse(Number(draft ?? trip.capacity));
-    if (!parsed.success) {
-      setValidationError(true);
-      return;
-    }
-
-    updateCapacity.mutate({
-      plannedTripId: trip.id,
-      scheduleId: trip.scheduleId,
-      token,
-      capacity: parsed.data,
-    }, {
-      onSuccess: () => setDraft(null),
-    });
-  }
-
-  return (
-    <form noValidate onSubmit={handleSubmit} className="mt-4 border-t border-gray-100 pt-4">
-      <Label htmlFor={fieldId}>Total capacity</Label>
-      <div className="mt-1 flex flex-wrap items-center gap-2">
-        <Input
-          id={fieldId}
-          className="w-28"
-          type="number"
-          step={1}
-          min={1}
-          max={2147483647}
-          value={draft ?? (trip.capacity > 0 ? trip.capacity : '')}
-          disabled={updateCapacity.isPending}
-          aria-invalid={validationError}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            setValidationError(false);
-            updateCapacity.reset();
-          }}
-        />
-        <Button type="submit" disabled={updateCapacity.isPending}>
-          {updateCapacity.isPending ? 'Saving…' : 'Save capacity'}
-        </Button>
-      </div>
-      {error && (
-        <Alert variant="destructive" className="mt-2">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-      {updateCapacity.isSuccess && (
-        <p role="status" className="mt-2 text-sm text-green-700">Capacity saved.</p>
-      )}
-    </form>
   );
 }
 

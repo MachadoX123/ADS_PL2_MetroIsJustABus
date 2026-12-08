@@ -1,6 +1,8 @@
 package com.metroisjustabus.core.domain;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -23,6 +25,10 @@ public interface DisruptionRepository extends JpaRepository<Disruption, UUID> {
     List<Disruption> findAllByStatusOrderByCreatedAtDesc(DisruptionStatus status);
 
     List<Disruption> findAllByOrderByCreatedAtDesc();
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT d FROM Disruption d WHERE d.id = :id")
+    Optional<Disruption> findByIdForUpdate(@Param("id") UUID id);
 
     /**
      * Finds ACTIVE disruptions affecting a specific line (scope LINE or STOPS on stops of that line).
@@ -54,10 +60,14 @@ public interface DisruptionRepository extends JpaRepository<Disruption, UUID> {
     List<Disruption> findActiveByLineStops(@Param("lineId") UUID lineId);
 
     /**
-     * Finds ACTIVE disruptions affecting a line, including those targeting stops on that line.
+     * Finds ACTIVE disruptions affecting a line directly or through its active trips.
      */
-    @Query("SELECT d FROM Disruption d LEFT JOIN d.plannedTrip pt LEFT JOIN pt.schedule s " +
-           "WHERE d.status = 'ACTIVE' AND (d.line.id = :lineId OR s.line.id = :lineId)")
+    @Query("""
+            SELECT d FROM Disruption d
+            LEFT JOIN d.plannedTrip trip LEFT JOIN trip.schedule schedule
+            WHERE d.status = 'ACTIVE' AND (d.line.id = :lineId
+                OR (schedule.line.id = :lineId AND schedule.isActive = TRUE AND trip.isActive = TRUE))
+            """)
     List<Disruption> findActiveByLineIdIncludingTrips(@Param("lineId") UUID lineId);
 
     Optional<Disruption> findByIdAndStatus(UUID id, DisruptionStatus status);

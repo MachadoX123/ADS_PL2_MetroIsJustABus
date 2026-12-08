@@ -12,7 +12,10 @@ import com.metroisjustabus.notifications.preferences.NotificationPreferenceServi
 import com.metroisjustabus.notifications.subscription.Subscription;
 import com.metroisjustabus.notifications.subscription.SubscriptionRepository;
 import com.metroisjustabus.notifications.subscription.TargetType;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Map;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,6 +49,12 @@ class NotificationFlowIntegrationTest {
 
     @Autowired
     private NotificationMatchingEngine matchingEngine;
+
+    @Autowired
+    private DomainEventConsumer consumer;
+
+    @Autowired
+    private ObjectMapper json;
 
     @Autowired
     private SubscriptionRepository subscriptionRepository;
@@ -126,6 +135,101 @@ class NotificationFlowIntegrationTest {
 
         assertThat(notificationRepository.findByPassengerIdOrderByCreatedAtDesc(passengerId)).hasSize(1);
         assertThat(deliveriesFor(passengerId)).hasSize(1);
+    }
+
+    @Test
+    void processEvent_retargetedDisruption_filtersOccurrenceDatesAndDeduplicatesEligiblePassengers() throws Exception {
+        UUID previousLine = UUID.randomUUID();
+        UUID updatedLine = UUID.randomUUID();
+        UUID stop = UUID.randomUUID();
+        UUID previousTrip = UUID.randomUUID();
+        UUID updatedTrip = UUID.randomUUID();
+        UUID before = UUID.randomUUID();
+        UUID after = UUID.randomUUID();
+        UUID datedOnly = UUID.randomUUID();
+        UUID optedOut = UUID.randomUUID();
+        UUID wrongDay = UUID.randomUUID();
+        UUID outsideWindow = UUID.randomUUID();
+        UUID unrelated = UUID.randomUUID();
+
+        subscriptionRepository.saveAll(List.of(
+                new Subscription(before, TargetType.OCCURRENCE, previousTrip, LocalDate.of(2026, 12, 8)),
+                new Subscription(before, TargetType.LINE, previousLine, null),
+                new Subscription(after, TargetType.STOP, stop, null),
+                new Subscription(after, TargetType.OCCURRENCE, updatedTrip, LocalDate.of(2026, 12, 10)),
+                new Subscription(datedOnly, TargetType.OCCURRENCE, updatedTrip, LocalDate.of(2026, 12, 10)),
+                new Subscription(optedOut, TargetType.LINE, updatedLine, null),
+                new Subscription(wrongDay, TargetType.OCCURRENCE, previousTrip, LocalDate.of(2026, 12, 9)),
+                new Subscription(outsideWindow, TargetType.OCCURRENCE, updatedTrip, LocalDate.of(2026, 12, 17)),
+                new Subscription(unrelated, TargetType.TRIP, UUID.randomUUID(), null)));
+        when(preferenceService.isEventTypeEnabled(optedOut, "DISRUPTION_UPDATED")).thenReturn(false);
+        UUID id = UUID.randomUUID();
+        String message = json.writeValueAsString(Map.of(
+                "eventId", id, "eventType", "DISRUPTION_UPDATED", "schemaVersion", 2, "timestamp", Instant.now(),
+                "lineIds", List.of(previousLine, updatedLine), "stopIds", List.of(stop),
+                "plannedTripIds", List.of(previousTrip, updatedTrip), "occurrenceImpact", List.of(
+                        Map.of("plannedTripId", previousTrip, "dayOfWeek", "TUESDAY",
+                                "fromDate", "2026-12-07", "throughDate", "2026-12-09"),
+                        Map.of("plannedTripId", updatedTrip, "dayOfWeek", "THURSDAY",
+                                "fromDate", "2026-12-10", "throughDate", "2026-12-10")),
+                "details", "Disruption moved to another line"));
+
+        consumer.onEvent(message, "rf053-test");
+        consumer.onEvent(message, "rf053-test");
+
+        assertThat(notificationRepository.findByPassengerIdOrderByCreatedAtDesc(before)).hasSize(1);
+        assertThat(notificationRepository.findByPassengerIdOrderByCreatedAtDesc(after)).hasSize(1);
+        assertThat(notificationRepository.findByPassengerIdOrderByCreatedAtDesc(datedOnly)).hasSize(1);
+        for (UUID excluded : List.of(wrongDay, outsideWindow, optedOut, unrelated)) {
+            assertThat(notificationRepository.findByPassengerIdOrderByCreatedAtDesc(excluded)).isEmpty();
+        }
+    }
+
+    @Test
+    void processEvent_overnightDisruption_notifiesOnlyOverlappingOccurrenceAndRecurringTrips() throws Exception {
+        UUID overlapping = UUID.randomUUID();
+        UUID arrived = UUID.randomUUID();
+        UUID overlappingPassenger = UUID.randomUUID();
+        UUID arrivedPassenger = UUID.randomUUID();
+        UUID recurringPassenger = UUID.randomUUID();
+        UUID futurePassenger = UUID.randomUUID();
+        LocalDate monday = LocalDate.of(2026, 12, 7);
+        subscriptionRepository.saveAll(List.of(
+                new Subscription(overlappingPassenger, TargetType.OCCURRENCE, overlapping, monday),
+                new Subscription(arrivedPassenger, TargetType.OCCURRENCE, arrived, monday),
+                new Subscription(recurringPassenger, TargetType.TRIP, arrived, null),
+                new Subscription(futurePassenger, TargetType.OCCURRENCE, overlapping, monday.plusWeeks(1))));
+
+        String message = json.writeValueAsString(Map.of(
+                "eventId", UUID.randomUUID(), "eventType", "DISRUPTION_CREATED", "schemaVersion", 2,
+                "timestamp", Instant.now(), "lineIds", List.of(UUID.randomUUID()), "stopIds", List.of(),
+                "plannedTripIds", List.of(overlapping, arrived), "occurrenceImpact", List.of(
+                        Map.of("plannedTripId", overlapping, "dayOfWeek", "MONDAY",
+                                "fromDate", monday, "throughDate", monday)),
+                "details", "Disruption starts at 00:05 on Tuesday"));
+        consumer.onEvent(message, "rf053-overnight");
+        consumer.onEvent(message, "rf053-overnight");
+
+        assertThat(notificationRepository.findByPassengerIdOrderByCreatedAtDesc(overlappingPassenger)).hasSize(1);
+        assertThat(notificationRepository.findByPassengerIdOrderByCreatedAtDesc(recurringPassenger)).hasSize(1);
+        assertThat(notificationRepository.findByPassengerIdOrderByCreatedAtDesc(arrivedPassenger)).isEmpty();
+        assertThat(notificationRepository.findByPassengerIdOrderByCreatedAtDesc(futurePassenger)).isEmpty();
+    }
+
+    @Test
+    void processEvent_subscriptionCreatedAfterQueuedChange_skipsHistoricalNotification() {
+        UUID line = UUID.randomUUID();
+        UUID early = UUID.randomUUID();
+        UUID late = UUID.randomUUID();
+        subscriptionRepository.save(new Subscription(early, TargetType.LINE, line, null));
+        Instant changedAt = Instant.now();
+        subscriptionRepository.save(new Subscription(late, TargetType.LINE, line, null));
+
+        matchingEngine.processEvent(new DomainEvent(UUID.randomUUID(), "SCHEDULE_CHANGED", changedAt,
+                "LINE", line, line, List.of(), null, "Revised schedule", 2, List.of(line), List.of(), List.of()));
+
+        assertThat(notificationRepository.findByPassengerIdOrderByCreatedAtDesc(early)).hasSize(1);
+        assertThat(notificationRepository.findByPassengerIdOrderByCreatedAtDesc(late)).isEmpty();
     }
 
     @Test

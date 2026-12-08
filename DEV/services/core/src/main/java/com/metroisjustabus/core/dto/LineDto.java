@@ -27,6 +27,7 @@ public record LineDto(
     public static LineDto fromEntity(com.metroisjustabus.core.domain.Line line, OperationalState operationalState) {
         List<LineStopDto> stops = line.getStops() != null
             ? line.getStops().stream()
+                .filter(lineStop -> lineStop.getStop().isActive())
                 .sorted((a, b) -> Integer.compare(a.getSequenceNumber(), b.getSequenceNumber()))
                 .map(LineStopDto::fromEntity)
                 .toList()

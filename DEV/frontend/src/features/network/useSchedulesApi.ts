@@ -13,6 +13,7 @@ import type { LineSummary, PlannedTrip, Schedule, ScheduleSummary, DayOfWeek, Op
 
 // Query keys
 export const schedulesQueryKeys = {
+  all: ['schedules'] as const,
   byLineId: (lineId: string) => ['schedules', lineId] as const,
   byLineIdWithDetails: (lineId: string) => ['schedules', lineId, 'withDetails'] as const,
   tripOccupancy: (lineId: string, date: string, staffId: string | null) =>

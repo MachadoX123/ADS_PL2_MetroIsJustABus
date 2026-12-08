@@ -4,15 +4,21 @@ import com.metroisjustabus.ticketing.api.TicketingApiException;
 import com.metroisjustabus.ticketing.catalogue.TicketTypeUnavailableException;
 import com.metroisjustabus.ticketing.purchase.IdempotencyPayloadMismatchException;
 import com.metroisjustabus.ticketing.purchase.Purchase;
+import com.metroisjustabus.ticketing.purchase.PurchaseFare;
+import com.metroisjustabus.ticketing.purchase.PurchaseFareChangedException;
+import com.metroisjustabus.ticketing.purchase.PurchaseNotFoundException;
 import com.metroisjustabus.ticketing.purchase.PurchaseProcessingResult;
 import com.metroisjustabus.ticketing.purchase.PurchaseRepository;
 import com.metroisjustabus.ticketing.purchase.PurchaseRecoveryService;
 import com.metroisjustabus.ticketing.purchase.PurchaseWorkflowService;
+import com.metroisjustabus.ticketing.purchase.api.dto.CheckoutPurchaseRequest;
 import com.metroisjustabus.ticketing.purchase.api.dto.CreatePurchaseRequest;
 import com.metroisjustabus.ticketing.purchase.api.dto.PurchaseResponse;
 import com.metroisjustabus.ticketing.purchase.payment.PaymentOutcome;
 import com.metroisjustabus.ticketing.security.TicketingPrincipal;
 import jakarta.validation.Valid;
+import java.util.UUID;
+import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -45,21 +51,47 @@ public class PurchaseController {
             @Valid @RequestBody CreatePurchaseRequest request,
             @RequestHeader("Idempotency-Key") String idempotencyKey) {
         String key = IdempotencyKeyValidator.requireValid(idempotencyKey);
+        UUID passengerId = verifiedPassengerId(passenger);
+        return respond(passengerId, () -> workflow.purchase(passengerId, request.ticketTypeId(), key));
+    }
+
+    @PostMapping("/checkout")
+    public ResponseEntity<PurchaseResponse> checkout(
+            @AuthenticationPrincipal TicketingPrincipal passenger,
+            @Valid @RequestBody CheckoutPurchaseRequest request,
+            @RequestHeader("Idempotency-Key") String idempotencyKey) {
+        String key = IdempotencyKeyValidator.requireValid(idempotencyKey);
+        UUID passengerId = verifiedPassengerId(passenger);
+        return respond(passengerId, () -> switch (request.mode()) {
+            case REPLAY -> workflow.replay(passengerId, request.ticketTypeId(), key);
+            case CONFIRM -> workflow.purchase(passengerId, request.ticketTypeId(), key,
+                    new PurchaseFare(request.expectedFare().amount(), request.expectedFare().currency()));
+        });
+    }
+
+    private static UUID verifiedPassengerId(TicketingPrincipal passenger) {
         // SecurityFilterChain denies unauthenticated and non-passenger requests
         // before entering this method. Also fail closed if principal wiring breaks.
         if (passenger == null || !"passenger".equals(passenger.role())) {
             throw new IllegalStateException("Verified passenger identity is required");
         }
+        return passenger.userId();
+    }
 
+    private ResponseEntity<PurchaseResponse> respond(UUID passengerId, Supplier<PurchaseProcessingResult> action) {
         PurchaseProcessingResult result;
         try {
-            result = workflow.purchase(passenger.userId(), request.ticketTypeId(), key);
+            result = action.get();
         } catch (IdempotencyPayloadMismatchException e) {
             throw TicketingApiException.conflict("IDEMPOTENCY_KEY_REUSED",
                     "Idempotency-Key was already used with another purchase request");
         } catch (TicketTypeUnavailableException e) {
             throw TicketingApiException.notFound("TICKET_TYPE_NOT_FOUND",
                     "Ticket type does not exist or is unavailable");
+        } catch (PurchaseNotFoundException e) {
+            throw TicketingApiException.notFound("PURCHASE_NOT_FOUND", e.getMessage());
+        } catch (PurchaseFareChangedException e) {
+            throw TicketingApiException.conflict("FARE_CHANGED", e.getMessage());
         }
 
         // Confirmed refusals remain errors on every replay, not 202 success.
@@ -73,7 +105,7 @@ public class PurchaseController {
                     "Payment was reversed; no ticket was issued");
         }
 
-        Purchase persisted = purchases.findByIdAndPassengerId(result.purchaseId(), passenger.userId())
+        Purchase persisted = purchases.findByIdAndPassengerId(result.purchaseId(), passengerId)
                 .orElseThrow(() -> new IllegalStateException("Purchase result was not persisted"));
         PurchaseResponse body = new PurchaseResponse(
                 result.purchaseId(), result.purchaseStatus(), result.ticketId(),

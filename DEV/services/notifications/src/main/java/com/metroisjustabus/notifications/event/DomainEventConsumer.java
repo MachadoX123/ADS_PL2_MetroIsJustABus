@@ -3,12 +3,14 @@ package com.metroisjustabus.notifications.event;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
 
 /**
  * Consumes domain events from RabbitMQ and delegates to the matching engine.
- * At-least-once: manual ACK mode via default container factory.
+ * The listener acknowledges after the matching transaction completes.
  */
 @Component
 public class DomainEventConsumer {
@@ -24,14 +26,25 @@ public class DomainEventConsumer {
     }
 
     @RabbitListener(queues = RabbitMQConfig.QUEUE)
-    public void onEvent(String message) {
+    public void onEvent(String message, @Header(name = "X-Correlation-ID", required = false) String correlationId) {
+        String previousCorrelation = MDC.get("correlationId");
+        if (correlationId != null) {
+            MDC.put("correlationId", correlationId);
+        }
         try {
             DomainEvent event = objectMapper.readValue(message, DomainEvent.class);
-            log.info("Received event {} of type {}", event.eventId(), event.eventType());
+            log.info("Received event {} of type {} correlation_id={}", event.eventId(), event.eventType(), correlationId);
             matchingEngine.processEvent(event);
         } catch (Exception e) {
-            log.error("Failed to process event: {}", e.getMessage(), e);
-            throw new RuntimeException("Event processing failed", e);
+            log.error("Failed to process operational event correlation_id={} reason={}",
+                    correlationId, e.getClass().getSimpleName());
+            throw new IllegalStateException("Event processing failed", e);
+        } finally {
+            if (previousCorrelation == null) {
+                MDC.remove("correlationId");
+            } else {
+                MDC.put("correlationId", previousCorrelation);
+            }
         }
     }
 }

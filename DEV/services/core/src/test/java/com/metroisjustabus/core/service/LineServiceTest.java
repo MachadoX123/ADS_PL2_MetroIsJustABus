@@ -118,7 +118,7 @@ class LineServiceTest {
         Line line = new Line("Downtown Express", "Test");
         line.setId(UUID.randomUUID());
 
-        when(lineRepository.findByNameContainingIgnoreCase("Downtown")).thenReturn(List.of(line));
+        when(lineRepository.findByNameContainingIgnoreCaseAndIsActiveTrue("Downtown")).thenReturn(List.of(line));
         when(disruptionService.computeLineState(any(), any(Instant.class))).thenReturn(OperationalState.NORMAL);
 
         List<LineDto> result = lineService.searchLinesByName("Downtown");
