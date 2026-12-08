@@ -7,15 +7,25 @@ import com.metroisjustabus.ticketing.ticket.TicketRepository;
 import com.metroisjustabus.ticketing.ticket.TicketValidationRules;
 import com.metroisjustabus.ticketing.validation.CoreTripOccurrenceClient.Occurrence;
 import com.metroisjustabus.ticketing.validation.events.ValidationEventOutbox;
+import jakarta.persistence.criteria.Predicate;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -29,6 +39,8 @@ public class TicketValidationService {
 
     private static final Duration LEAD_TIME = Duration.ofMinutes(15);
     private static final Duration ARRIVAL_GRACE_PERIOD = Duration.ofMinutes(30);
+    private static final int MIN_HISTORY_LIMIT = 1;
+    private static final int MAX_HISTORY_LIMIT = 200;
 
     private final CoreTripOccurrenceClient core;
     private final TicketRepository tickets;
@@ -124,7 +136,79 @@ public class TicketValidationService {
                 });
     }
 
+    @Transactional(readOnly = true)
+    public List<HistoryItem> queryHistory(HistoryQuery query) {
+        if (query.limit() < MIN_HISTORY_LIMIT || query.limit() > MAX_HISTORY_LIMIT) {
+            throw TicketingApiException.validation(
+                    "limit must be between " + MIN_HISTORY_LIMIT + " and " + MAX_HISTORY_LIMIT);
+        }
+        if (query.from() != null && query.to() != null && query.from().isAfter(query.to())) {
+            throw TicketingApiException.validation("from must not be after to");
+        }
+
+        Specification<TicketValidation> spec = (root, criteriaQuery, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (query.ticketId() != null) {
+                predicates.add(cb.equal(root.get("ticketId"), query.ticketId()));
+            }
+            if (query.plannedTripId() != null) {
+                predicates.add(cb.equal(root.get("plannedTripId"), query.plannedTripId()));
+            }
+            if (query.serviceDate() != null) {
+                predicates.add(cb.equal(root.get("serviceDate"), query.serviceDate()));
+            }
+            if (query.from() != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("validatedAt"), query.from()));
+            }
+            if (query.to() != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("validatedAt"), query.to()));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        PageRequest pageable = PageRequest.of(
+                0,
+                query.limit(),
+                Sort.by(Sort.Order.desc("validatedAt"), Sort.Order.desc("id")));
+        List<TicketValidation> records = validations.findAll(spec, pageable).getContent();
+        if (records.isEmpty()) {
+            return List.of();
+        }
+
+        Set<UUID> ticketIds = records.stream()
+                .map(TicketValidation::getTicketId)
+                .collect(Collectors.toSet());
+        Map<UUID, Ticket> ticketsById = tickets.findAllById(ticketIds).stream()
+                .collect(Collectors.toMap(Ticket::getId, Function.identity()));
+
+        return records.stream()
+                .map(record -> {
+                    Ticket ticket = ticketsById.get(record.getTicketId());
+                    String typeCode = ticket != null ? ticket.getTicketTypeCodeSnapshot() : null;
+                    String typeName = ticket != null ? ticket.getTicketTypeNameSnapshot() : null;
+                    return new HistoryItem(
+                            record.getId(),
+                            record.getTicketId(),
+                            typeCode,
+                            typeName,
+                            record.getOccurrenceId(),
+                            record.getPlannedTripId(),
+                            record.getServiceDate(),
+                            record.getOperatorId(),
+                            record.getValidatedAt(),
+                            record.getOutcome());
+                })
+                .toList();
+    }
+
     public record Request(UUID ticketId, UUID plannedTripId, LocalDate serviceDate) { }
+
+    public record HistoryQuery(UUID ticketId, UUID plannedTripId, LocalDate serviceDate,
+                               Instant from, Instant to, int limit) { }
+
+    public record HistoryItem(UUID validationId, UUID ticketId, String ticketTypeCode, String ticketTypeName,
+                              UUID occurrenceId, UUID plannedTripId, LocalDate serviceDate, UUID operatorId,
+                              Instant validatedAt, String outcome) { }
 
     public record Result(UUID validationId, UUID ticketId, UUID occurrenceId, Instant validatedAt,
                          String outcome, boolean replayed) {
