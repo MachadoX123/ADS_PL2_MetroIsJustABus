@@ -3,6 +3,7 @@ import type { DisruptionStatus, CreateDisruptionRequest, UpdateDisruptionRequest
 import {
   getDisruptions,
   getDisruption,
+  getDisruptionHistory,
   createDisruption,
   updateDisruption,
   resolveDisruption,
@@ -19,6 +20,14 @@ export function useDisruption(id: string) {
   return useQuery({
     queryKey: ['disruptions', id],
     queryFn: () => getDisruption(id),
+    enabled: !!id,
+  });
+}
+
+export function useDisruptionHistory(id: string) {
+  return useQuery({
+    queryKey: ['disruptions', id, 'history'],
+    queryFn: () => getDisruptionHistory(id),
     enabled: !!id,
   });
 }

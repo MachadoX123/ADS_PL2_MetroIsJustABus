@@ -12,6 +12,33 @@ export type DisruptionScope = z.infer<typeof DisruptionScopeSchema>;
 export const DisruptionStatusSchema = z.enum(['ACTIVE', 'RESOLVED']);
 export type DisruptionStatus = z.infer<typeof DisruptionStatusSchema>;
 
+// Disruption History Event Type enum (RF-055, RF-056)
+export const DisruptionHistoryEventTypeSchema = z.enum(['CREATED', 'UPDATED', 'RESOLVED', 'BASELINE']);
+export type DisruptionHistoryEventType = z.infer<typeof DisruptionHistoryEventTypeSchema>;
+
+// Immutable disruption revision snapshot (RF-055, RF-056)
+export const DisruptionHistoryEntrySchema = z.object({
+  id: z.string().uuid(),
+  disruptionId: z.string().uuid(),
+  version: z.number().int().min(1),
+  eventType: DisruptionHistoryEventTypeSchema,
+  type: DisruptionTypeSchema,
+  message: z.string(),
+  scopeType: DisruptionScopeSchema,
+  lineId: z.string().uuid().nullable(),
+  lineName: z.string().nullable(),
+  stopIds: z.array(z.string().uuid()).nullable(),
+  plannedTripId: z.string().uuid().nullable(),
+  plannedTripLabel: z.string().nullable(),
+  startTime: z.string().nullable(),
+  endTime: z.string().nullable(),
+  status: DisruptionStatusSchema,
+  resolvedAt: z.string().nullable(),
+  changedBy: z.string().uuid().nullable(),
+  changedAt: z.string(),
+});
+export type DisruptionHistoryEntry = z.infer<typeof DisruptionHistoryEntrySchema>;
+
 // Operational State enum (RF-011, RF-013)
 export const OperationalStateSchema = z.enum(['NORMAL', 'DELAYED', 'CANCELLED', 'DIVERTED']);
 export type OperationalState = z.infer<typeof OperationalStateSchema>;

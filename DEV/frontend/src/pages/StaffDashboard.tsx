@@ -33,6 +33,12 @@ const SECTION_LABELS: Record<string, SectionMeta> = {
     title: 'Ticket Catalogue',
     description: 'Manage available ticket types and fixed fares.',
   },
+  'activity-history': {
+    title: 'Activity History',
+    description: 'Consult immutable disruption revisions and ticket validation records.',
+    to: '/staff/history',
+    actionLabel: 'View history →',
+  },
 };
 
 export function StaffDashboard() {

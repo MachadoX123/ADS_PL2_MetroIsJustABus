@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   getDisruptions,
   getDisruption,
+  getDisruptionHistory,
   createDisruption,
   updateDisruption,
   resolveDisruption,
@@ -67,6 +68,36 @@ describe('disruptionApi (TASK-DIS-14)', () => {
     const result = await getDisruption(mockDisruption.id);
     expect(result.id).toBe(mockDisruption.id);
     expect(result.status).toBe('ACTIVE');
+  });
+
+  it('getDisruptionHistory_returnsOrderedRevisionArray', async () => {
+    mockResponse(200, [
+      {
+        id: '11111111-1111-4111-8111-111111111111',
+        disruptionId: mockDisruption.id,
+        version: 1,
+        eventType: 'CREATED',
+        type: 'DELAY',
+        message: 'Initial delay',
+        scopeType: 'LINE',
+        lineId: mockDisruption.lineId,
+        lineName: 'Blue Line',
+        stopIds: null,
+        plannedTripId: null,
+        plannedTripLabel: null,
+        startTime: null,
+        endTime: null,
+        status: 'ACTIVE',
+        resolvedAt: null,
+        changedBy: mockDisruption.createdBy,
+        changedAt: '2026-11-28T10:00:00Z',
+      },
+    ]);
+    const result = await getDisruptionHistory(mockDisruption.id);
+    expect(result).toHaveLength(1);
+    expect(result[0].version).toBe(1);
+    expect(result[0].eventType).toBe('CREATED');
+    expect(fetchMock.mock.calls[0][0]).toBe(`/api/v1/disruptions/${mockDisruption.id}/history`);
   });
 
   it('createDisruption_postsAndReturnsDisruption', async () => {

@@ -1,10 +1,11 @@
 import type {
   Disruption,
+  DisruptionHistoryEntry,
   DisruptionStatus,
   CreateDisruptionRequest,
   UpdateDisruptionRequest,
 } from '../../types/disruption';
-import { DisruptionSchema } from '../../types/disruption';
+import { DisruptionHistoryEntrySchema, DisruptionSchema } from '../../types/disruption';
 import { ApiErrorResponseSchema } from '../../types/network';
 import { z } from 'zod';
 
@@ -82,6 +83,16 @@ export async function getDisruption(id: string): Promise<Disruption> {
     headers: authHeaders(),
   });
   return handleResponse(response, DisruptionSchema);
+}
+
+export async function getDisruptionHistory(id: string): Promise<DisruptionHistoryEntry[]> {
+  const response = await fetch(`/api/v1/disruptions/${id}/history`, {
+    method: 'GET',
+    headers: authHeaders(),
+    cache: 'no-store',
+  });
+  const data = await handleResponse(response);
+  return z.array(DisruptionHistoryEntrySchema).parse(data);
 }
 
 export async function createDisruption(dto: CreateDisruptionRequest): Promise<Disruption> {
