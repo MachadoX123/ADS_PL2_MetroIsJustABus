@@ -52,6 +52,10 @@ jobs:
     runs-on: [self-hosted, prod, docker]
     # GitHub Environment "prod" must have required reviewers configured (RP-017)
     environment: prod
+    env:
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      JWT_SECRET: ${{ secrets.JWT_SECRET }}
+      RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
         with:
