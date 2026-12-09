@@ -141,7 +141,7 @@ test.describe('disruption-management: Staff CRUD via UI (RF-007, RF-009)', () =>
     await expect(page.getByTestId('disruption-detail')).toBeVisible();
     await expect(page.getByTestId('detail-type')).toHaveText(/DIVERSION/i);
     await expect(page.getByTestId('detail-status')).toHaveText(/ACTIVE/i);
-    await expect(page.getByText(message)).toBeVisible();
+    await expect(page.getByTestId('disruption-detail').getByText(message)).toBeVisible();
   });
 
   test('manageDisruption_staffStartsFromDashboard_editsAndResolves', async ({ page }) => {

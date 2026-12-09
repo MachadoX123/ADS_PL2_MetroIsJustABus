@@ -43,6 +43,12 @@ const SECTION_LABELS: Record<string, SectionMeta> = {
     to: '/staff/reports',
     actionLabel: 'Open validation report →',
   },
+  'activity-history': {
+    title: 'Activity History',
+    description: 'Consult immutable disruption revisions and ticket validation records.',
+    to: '/staff/history',
+    actionLabel: 'View history →',
+  },
 };
 
 export function StaffDashboard() {

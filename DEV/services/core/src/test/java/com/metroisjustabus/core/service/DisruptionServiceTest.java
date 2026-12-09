@@ -2,30 +2,38 @@ package com.metroisjustabus.core.service;
 
 import com.metroisjustabus.core.domain.*;
 import com.metroisjustabus.core.dto.CreateDisruptionRequestDto;
+import com.metroisjustabus.core.dto.DisruptionHistoryEntryDto;
 import com.metroisjustabus.core.dto.DisruptionResponseDto;
 import com.metroisjustabus.core.dto.UpdateDisruptionRequestDto;
 import com.metroisjustabus.core.event.OperationalEventPublisher;
 import com.metroisjustabus.core.event.OperationalImpact;
 import com.metroisjustabus.core.event.OperationalImpactResolver;
 import com.metroisjustabus.core.exception.DisruptionAlreadyResolvedException;
-import org.junit.jupiter.api.BeforeEach;
 import com.metroisjustabus.core.exception.DisruptionNotFoundException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.repository.query.FluentQuery;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -39,6 +47,8 @@ class DisruptionServiceTest {
 
     @Mock
     private DisruptionRepository disruptionRepository;
+    @Mock
+    private DisruptionHistoryRepository disruptionHistoryRepository;
     @Mock
     private LineRepository lineRepository;
     @Mock
@@ -403,5 +413,220 @@ class DisruptionServiceTest {
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).status()).isEqualTo(DisruptionStatus.ACTIVE);
+    }
+
+    @Test
+    @DisplayName("createDisruption_validRequest_appendsCreatedHistoryVersion1")
+    void createDisruption_validRequest_appendsCreatedHistoryVersion1() {
+        UUID lineId = UUID.randomUUID();
+        UUID staffId = UUID.randomUUID();
+        User staff = staffUser();
+        staff.setId(staffId);
+        Line line = new Line("Blue Line", "desc");
+        line.setId(lineId);
+
+        CreateDisruptionRequestDto dto = new CreateDisruptionRequestDto(
+                DisruptionType.DELAY, "Initial delay message", DisruptionScope.LINE,
+                lineId, null, null, null, null);
+
+        when(userRepository.findById(staffId)).thenReturn(Optional.of(staff));
+        when(lineRepository.findById(lineId)).thenReturn(Optional.of(line));
+        when(disruptionRepository.save(any(Disruption.class))).thenAnswer(inv -> {
+            Disruption d = inv.getArgument(0);
+            d.setId(UUID.randomUUID());
+            return d;
+        });
+
+        disruptionService.createDisruption(dto, staffId);
+
+        ArgumentCaptor<DisruptionHistory> captor = ArgumentCaptor.forClass(DisruptionHistory.class);
+        verify(disruptionHistoryRepository).save(captor.capture());
+        DisruptionHistory savedHistory = captor.getValue();
+        assertThat(savedHistory.getVersion()).isEqualTo(1);
+        assertThat(savedHistory.getEventType()).isEqualTo(DisruptionHistoryEventType.CREATED);
+        assertThat(savedHistory.getMessage()).isEqualTo("Initial delay message");
+        assertThat(savedHistory.getLineName()).isEqualTo("Blue Line");
+    }
+
+    @Test
+    @DisplayName("updateDisruption_activeDisruption_appendsNextVersionHistorySnapshot")
+    void updateDisruption_activeDisruption_appendsNextVersionHistorySnapshot() {
+        UUID id = UUID.randomUUID();
+        User creator = staffUser();
+        Disruption d = new Disruption();
+        d.setId(id);
+        d.setStatus(DisruptionStatus.ACTIVE);
+        d.setType(DisruptionType.DELAY);
+        d.setMessage("Old message");
+        d.setScopeType(DisruptionScope.LINE);
+        Line line = new Line("Disrupted line", null);
+        line.setId(UUID.randomUUID());
+        d.setLine(line);
+        d.setCreatedBy(creator);
+
+        when(disruptionRepository.findByIdForUpdate(id)).thenReturn(Optional.of(d));
+        when(disruptionRepository.save(any(Disruption.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(disruptionHistoryRepository.findMaxVersionByDisruptionId(id)).thenReturn(1);
+
+        disruptionService.updateDisruption(id,
+                new UpdateDisruptionRequestDto("Updated message", null, null, null, null, null));
+
+        ArgumentCaptor<DisruptionHistory> captor = ArgumentCaptor.forClass(DisruptionHistory.class);
+        verify(disruptionHistoryRepository).save(captor.capture());
+        DisruptionHistory snapshot = captor.getValue();
+        assertThat(snapshot.getVersion()).isEqualTo(2);
+        assertThat(snapshot.getEventType()).isEqualTo(DisruptionHistoryEventType.UPDATED);
+        assertThat(snapshot.getMessage()).isEqualTo("Updated message");
+    }
+
+    @Test
+    @DisplayName("updateDisruption_noOpPatch_skipsHistoryAndEvent")
+    void updateDisruption_noOpPatch_skipsHistoryAndEvent() {
+        UUID id = UUID.randomUUID();
+        Disruption d = new Disruption();
+        d.setId(id);
+        d.setStatus(DisruptionStatus.ACTIVE);
+        d.setType(DisruptionType.DELAY);
+        d.setMessage("Same message");
+        d.setScopeType(DisruptionScope.LINE);
+        d.setCreatedBy(staffUser());
+
+        when(disruptionRepository.findByIdForUpdate(id)).thenReturn(Optional.of(d));
+
+        DisruptionResponseDto result = disruptionService.updateDisruption(id,
+                new UpdateDisruptionRequestDto("Same message", null, null, null, null, null));
+
+        assertThat(result.message()).isEqualTo("Same message");
+        verify(disruptionRepository, never()).save(any());
+        verify(disruptionHistoryRepository, never()).save(any());
+        verify(eventPublisher, never()).stageChange(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("resolveDisruption_alreadyResolved_doesNotAppendDuplicateHistory")
+    void resolveDisruption_alreadyResolved_doesNotAppendDuplicateHistory() {
+        UUID id = UUID.randomUUID();
+        Disruption d = new Disruption();
+        d.setId(id);
+        d.setStatus(DisruptionStatus.RESOLVED);
+        d.setResolvedAt(Instant.now().minusSeconds(60));
+        d.setType(DisruptionType.DELAY);
+        d.setMessage("Resolved msg");
+        d.setScopeType(DisruptionScope.LINE);
+        d.setCreatedBy(staffUser());
+
+        when(disruptionRepository.findByIdForUpdate(id)).thenReturn(Optional.of(d));
+
+        disruptionService.resolveDisruption(id);
+
+        verify(disruptionHistoryRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("getDisruptionHistory_existingDisruption_returnsOrderedRevisions")
+    void getDisruptionHistory_existingDisruption_returnsOrderedRevisions() {
+        UUID id = UUID.randomUUID();
+        User staff = staffUser();
+        Disruption d = new Disruption();
+        d.setId(id);
+        d.setType(DisruptionType.DELAY);
+        d.setScopeType(DisruptionScope.LINE);
+        d.setStatus(DisruptionStatus.ACTIVE);
+        d.setMessage("v1");
+        d.setCreatedBy(staff);
+
+        DisruptionHistory rev1 = DisruptionHistory.snapshot(
+                d, 1, DisruptionHistoryEventType.CREATED, staff, Instant.now().minusSeconds(120));
+        d.setMessage("v2");
+        DisruptionHistory rev2 = DisruptionHistory.snapshot(
+                d, 2, DisruptionHistoryEventType.UPDATED, staff, Instant.now().minusSeconds(60));
+
+        when(disruptionRepository.existsById(id)).thenReturn(true);
+        when(disruptionHistoryRepository.findByDisruptionIdOrderByVersionAsc(id))
+                .thenReturn(List.of(rev1, rev2));
+
+        List<DisruptionHistoryEntryDto> history = disruptionService.getDisruptionHistory(id);
+
+        assertThat(history).hasSize(2);
+        assertThat(history.get(0).version()).isEqualTo(1);
+        assertThat(history.get(0).message()).isEqualTo("v1");
+        assertThat(history.get(1).version()).isEqualTo(2);
+        assertThat(history.get(1).message()).isEqualTo("v2");
+    }
+
+    @Test
+    @DisplayName("getDisruptionHistory_unknownDisruption_throwsDisruptionNotFound")
+    void getDisruptionHistory_unknownDisruption_throwsDisruptionNotFound() {
+        UUID id = UUID.randomUUID();
+        when(disruptionRepository.existsById(id)).thenReturn(false);
+
+        assertThatThrownBy(() -> disruptionService.getDisruptionHistory(id))
+                .isInstanceOf(DisruptionNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("queryDisruptionHistory with out-of-range limit throws IllegalArgumentException")
+    void queryDisruptionHistory_limitOutOfRange_throwsIllegalArgument() {
+        assertThatThrownBy(() -> disruptionService.queryDisruptionHistory(null, null, null, null, 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("limit");
+        assertThatThrownBy(() -> disruptionService.queryDisruptionHistory(null, null, null, null, 201))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("limit");
+    }
+
+    @Test
+    @DisplayName("queryDisruptionHistory with from after to throws IllegalArgumentException")
+    void queryDisruptionHistory_fromAfterTo_throwsIllegalArgument() {
+        Instant now = Instant.now();
+        assertThatThrownBy(() -> disruptionService.queryDisruptionHistory(
+                null, null, now.plusSeconds(60), now, 50))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("from");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    @DisplayName("queryDisruptionHistory maps repository results with descending sort and requested limit")
+    void queryDisruptionHistory_validFilters_returnsMappedEntries() {
+        User staff = staffUser();
+        Line line = new Line("Blue Line", "Test description");
+        line.setId(UUID.randomUUID());
+
+        Disruption disruption = new Disruption();
+        disruption.setType(DisruptionType.DELAY);
+        disruption.setMessage("Signal fault");
+        disruption.setScopeType(DisruptionScope.LINE);
+        disruption.setLine(line);
+        disruption.setStatus(DisruptionStatus.ACTIVE);
+        disruption.setCreatedBy(staff);
+
+        DisruptionHistory entry = DisruptionHistory.snapshot(
+                disruption, 1, DisruptionHistoryEventType.CREATED, staff, Instant.parse("2026-12-08T10:00:00Z"));
+
+        FluentQuery.FetchableFluentQuery<DisruptionHistory> fluentQuery =
+                org.mockito.Mockito.mock(FluentQuery.FetchableFluentQuery.class);
+        ArgumentCaptor<Sort> sortCaptor = ArgumentCaptor.forClass(Sort.class);
+        ArgumentCaptor<Integer> limitCaptor = ArgumentCaptor.forClass(Integer.class);
+        when(fluentQuery.sortBy(sortCaptor.capture())).thenReturn(fluentQuery);
+        when(fluentQuery.limit(limitCaptor.capture())).thenReturn(fluentQuery);
+        when(fluentQuery.all()).thenReturn(List.of(entry));
+
+        when(disruptionHistoryRepository.findBy(any(Specification.class), any()))
+                .thenAnswer(invocation -> {
+                    Function<FluentQuery.FetchableFluentQuery<DisruptionHistory>, List<DisruptionHistory>> queryFn =
+                            invocation.getArgument(1);
+                    return queryFn.apply(fluentQuery);
+                });
+
+        List<DisruptionHistoryEntryDto> results = disruptionService.queryDisruptionHistory(
+                null, DisruptionHistoryEventType.CREATED, null, null, 25);
+
+        assertThat(results).hasSize(1);
+        assertThat(results.get(0).eventType()).isEqualTo(DisruptionHistoryEventType.CREATED);
+        assertThat(results.get(0).message()).isEqualTo("Signal fault");
+        assertThat(results.get(0).lineName()).isEqualTo("Blue Line");
+        assertThat(limitCaptor.getValue()).isEqualTo(25);
+        assertThat(sortCaptor.getValue().getOrderFor("changedAt").isDescending()).isTrue();
     }
 }

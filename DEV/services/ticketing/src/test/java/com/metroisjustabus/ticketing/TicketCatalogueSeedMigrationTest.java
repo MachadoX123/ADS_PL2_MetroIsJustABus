@@ -113,7 +113,12 @@ class TicketCatalogueSeedMigrationTest {
                 """, purchaseId, typeId, passengerId);
         List<Map<String, Object>> beforeTypes = jdbc.queryForList("SELECT * FROM ticket_types ORDER BY code");
         List<Map<String, Object>> beforePurchases = jdbc.queryForList("SELECT * FROM purchases");
-        List<Map<String, Object>> beforeTickets = jdbc.queryForList("SELECT * FROM tickets");
+        String coreTicketColumns = """
+                SELECT id, purchase_id, ticket_type_id, passenger_id, state,
+                       remaining_journeys, first_validated_at, expires_at, created_at, updated_at
+                  FROM tickets
+                """;
+        List<Map<String, Object>> beforeTickets = jdbc.queryForList(coreTicketColumns);
 
         migrations("latest").migrate();
 
@@ -122,7 +127,7 @@ class TicketCatalogueSeedMigrationTest {
                  ORDER BY code
                 """));
         assertEquals(beforePurchases, jdbc.queryForList("SELECT * FROM purchases"));
-        assertEquals(beforeTickets, jdbc.queryForList("SELECT * FROM tickets"));
+        assertEquals(beforeTickets, jdbc.queryForList(coreTicketColumns));
         assertEquals(0L, count("validation_event_outbox"));
         assertEquals(5L, count("ticket_types"));
         assertEquals(4L, jdbc.queryForObject(
@@ -162,7 +167,12 @@ class TicketCatalogueSeedMigrationTest {
 
         List<Map<String, Object>> catalogueBefore = jdbc.queryForList("SELECT * FROM ticket_types ORDER BY code");
         List<Map<String, Object>> purchasesBefore = jdbc.queryForList("SELECT * FROM purchases");
-        List<Map<String, Object>> ticketsBefore = jdbc.queryForList("SELECT * FROM tickets");
+        String coreTicketColumns = """
+                SELECT id, purchase_id, ticket_type_id, passenger_id, state,
+                       remaining_journeys, first_validated_at, expires_at, created_at, updated_at
+                  FROM tickets
+                """;
+        List<Map<String, Object>> ticketsBefore = jdbc.queryForList(coreTicketColumns);
 
         migrations("latest").migrate();
 
@@ -170,7 +180,7 @@ class TicketCatalogueSeedMigrationTest {
         assertEquals(0L, count("ticket_validations"));
         assertEquals(catalogueBefore, jdbc.queryForList("SELECT * FROM ticket_types ORDER BY code"));
         assertEquals(purchasesBefore, jdbc.queryForList("SELECT * FROM purchases"));
-        assertEquals(ticketsBefore, jdbc.queryForList("SELECT * FROM tickets"));
+        assertEquals(ticketsBefore, jdbc.queryForList(coreTicketColumns));
     }
 
     private DriverManagerDataSource dataSource(String url) {

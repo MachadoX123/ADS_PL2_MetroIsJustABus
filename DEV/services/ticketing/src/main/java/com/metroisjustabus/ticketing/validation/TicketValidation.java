@@ -77,6 +77,7 @@ public class TicketValidation {
     public UUID getOccurrenceId() { return occurrenceId; }
     public UUID getPlannedTripId() { return plannedTripId; }
     public LocalDate getServiceDate() { return serviceDate; }
+    public UUID getOperatorId() { return operatorId; }
     public Instant getValidatedAt() { return validatedAt; }
     public String getOutcome() { return outcome; }
 }

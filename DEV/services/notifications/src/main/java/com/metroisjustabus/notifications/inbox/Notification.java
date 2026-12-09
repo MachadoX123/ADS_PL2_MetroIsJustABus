@@ -16,22 +16,22 @@ public class Notification {
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
 
-    @Column(name = "passenger_id", nullable = false)
+    @Column(name = "passenger_id", nullable = false, updatable = false)
     private UUID passengerId;
 
-    @Column(name = "event_id", nullable = false)
+    @Column(name = "event_id", nullable = false, updatable = false)
     private UUID eventId;
 
-    @Column(name = "event_type", nullable = false, length = 50)
+    @Column(name = "event_type", nullable = false, updatable = false, length = 50)
     private String eventType;
 
-    @Column(name = "channel", nullable = false, length = 20)
+    @Column(name = "channel", nullable = false, updatable = false, length = 20)
     private String channel;
 
-    @Column(name = "title", nullable = false)
+    @Column(name = "title", nullable = false, updatable = false)
     private String title;
 
-    @Column(name = "body", nullable = false, columnDefinition = "TEXT")
+    @Column(name = "body", nullable = false, updatable = false, columnDefinition = "TEXT")
     private String body;
 
     @Column(name = "read_at")

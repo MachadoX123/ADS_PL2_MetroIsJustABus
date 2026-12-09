@@ -58,6 +58,7 @@ public class TicketingSecurityConfiguration {
                         "/api/v1/ticketing/ticket-types/**").permitAll()
                 .requestMatchers("/error").permitAll()
                 .requestMatchers(HttpMethod.POST, TicketValidationController.PATH).hasRole("STAFF")
+                .requestMatchers(HttpMethod.GET, TicketValidationController.PATH).hasRole("STAFF")
                 .requestMatchers(HttpMethod.GET, ValidationActivityController.PATH).hasRole("STAFF")
                 .requestMatchers("/api/v1/ticketing/purchases", "/api/v1/ticketing/purchases/**",
                         "/api/v1/ticketing/tickets", "/api/v1/ticketing/tickets/**").hasRole("PASSENGER")

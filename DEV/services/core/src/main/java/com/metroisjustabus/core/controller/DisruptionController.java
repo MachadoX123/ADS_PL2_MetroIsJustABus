@@ -4,6 +4,7 @@ import com.metroisjustabus.core.domain.DisruptionStatus;
 import com.metroisjustabus.core.domain.User;
 import com.metroisjustabus.core.dto.ApiErrorResponse;
 import com.metroisjustabus.core.dto.CreateDisruptionRequestDto;
+import com.metroisjustabus.core.dto.DisruptionHistoryEntryDto;
 import com.metroisjustabus.core.dto.DisruptionResponseDto;
 import com.metroisjustabus.core.dto.UpdateDisruptionRequestDto;
 import com.metroisjustabus.core.service.DisruptionService;
@@ -69,6 +70,18 @@ public class DisruptionController {
     }
 
     /**
+     * Retrieves the immutable revision history for a disruption. Staff only (RF-055).
+     *
+     * @param id the disruption ID
+     * @return 200 OK with ordered history revisions, or 404 if not found
+     */
+    @GetMapping("/{id}/history")
+    @PreAuthorize("hasRole('STAFF')")
+    public ResponseEntity<List<DisruptionHistoryEntryDto>> getDisruptionHistory(@PathVariable UUID id) {
+        return ResponseEntity.ok(disruptionService.getDisruptionHistory(id));
+    }
+
+    /**
      * Creates a new disruption. Staff only (RF-007, RF-051).
      *
      * @param dto the validated disruption creation request
@@ -110,8 +123,11 @@ public class DisruptionController {
     @PreAuthorize("hasRole('STAFF')")
     public ResponseEntity<DisruptionResponseDto> updateDisruption(
             @PathVariable UUID id,
-            @RequestBody UpdateDisruptionRequestDto dto) {
-        DisruptionResponseDto updated = disruptionService.updateDisruption(id, dto);
+            @RequestBody UpdateDisruptionRequestDto dto,
+            @AuthenticationPrincipal Object principal) {
+        DisruptionResponseDto updated = (principal instanceof User user)
+                ? disruptionService.updateDisruption(id, dto, user.getId())
+                : disruptionService.updateDisruption(id, dto);
         return ResponseEntity.ok(updated);
     }
 
@@ -124,8 +140,12 @@ public class DisruptionController {
      */
     @PostMapping("/{id}/resolve")
     @PreAuthorize("hasRole('STAFF')")
-    public ResponseEntity<DisruptionResponseDto> resolveDisruption(@PathVariable UUID id) {
-        DisruptionResponseDto resolved = disruptionService.resolveDisruption(id);
+    public ResponseEntity<DisruptionResponseDto> resolveDisruption(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Object principal) {
+        DisruptionResponseDto resolved = (principal instanceof User user)
+                ? disruptionService.resolveDisruption(id, user.getId())
+                : disruptionService.resolveDisruption(id);
         return ResponseEntity.ok(resolved);
     }
 

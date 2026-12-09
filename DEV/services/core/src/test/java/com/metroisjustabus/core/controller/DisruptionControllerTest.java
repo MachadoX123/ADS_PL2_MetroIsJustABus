@@ -3,6 +3,7 @@ package com.metroisjustabus.core.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.metroisjustabus.core.domain.*;
 import com.metroisjustabus.core.dto.CreateDisruptionRequestDto;
+import com.metroisjustabus.core.dto.DisruptionHistoryEntryDto;
 import com.metroisjustabus.core.dto.DisruptionResponseDto;
 import com.metroisjustabus.core.security.JwtTokenProvider;
 import com.metroisjustabus.core.service.DisruptionService;
@@ -141,5 +142,25 @@ class DisruptionControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"message\":\"Updated message\"}"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/disruptions/{id}/history as staff returns 200 OK with revisions")
+    @WithMockUser(roles = "STAFF")
+    void getHistoryAsStaff_existingDisruption_returns200WithRevisions() throws Exception {
+        UUID id = UUID.randomUUID();
+        DisruptionHistoryEntryDto entry = new DisruptionHistoryEntryDto(
+                UUID.randomUUID(), id, 1, DisruptionHistoryEventType.CREATED,
+                DisruptionType.DELAY, "Initial delay", DisruptionScope.LINE,
+                UUID.randomUUID(), "Red Line", null, null, null,
+                null, null, DisruptionStatus.ACTIVE, null,
+                UUID.randomUUID(), Instant.now());
+        when(disruptionService.getDisruptionHistory(id)).thenReturn(List.of(entry));
+
+        mockMvc.perform(get("/api/v1/disruptions/" + id + "/history"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].version").value(1))
+                .andExpect(jsonPath("$[0].eventType").value("CREATED"))
+                .andExpect(jsonPath("$[0].message").value("Initial delay"));
     }
 }

@@ -34,7 +34,14 @@ describe('StaffDashboard (RF-017, TASK-RBAC-05)', () => {
       name: 'Staff Operator',
       email: 'staff@metroisjustabus.pt',
       role: 'staff',
-      sections: ['network-and-schedules', 'disruptions', 'trip-capacity', 'ticket-catalogue', 'validation-activity'],
+      sections: [
+        'network-and-schedules',
+        'disruptions',
+        'trip-capacity',
+        'ticket-catalogue',
+        'validation-activity',
+        'activity-history',
+      ],
     });
 
     const queryClient = new QueryClient({
@@ -59,5 +66,8 @@ describe('StaffDashboard (RF-017, TASK-RBAC-05)', () => {
     expect(screen.getByRole('link', { name: /Trip Capacity & Occupancy/ })).toHaveAttribute('href', '/lines');
     expect(screen.getByRole('link', { name: /Ticket Catalogue/ })).toHaveAttribute('href', '/staff/ticket-catalogue');
     expect(screen.getByRole('link', { name: /Validation Activity/ })).toHaveAttribute('href', '/staff/reports');
+    const historyCard = screen.getByTestId('staff-section-activity-history');
+    expect(historyCard).toBeInTheDocument();
+    expect(historyCard.closest('a')).toHaveAttribute('href', '/staff/history');
   });
 });

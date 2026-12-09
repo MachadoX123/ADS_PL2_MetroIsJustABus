@@ -2,6 +2,7 @@ package com.metroisjustabus.core.service;
 
 import com.metroisjustabus.core.domain.*;
 import com.metroisjustabus.core.dto.CreateDisruptionRequestDto;
+import com.metroisjustabus.core.dto.DisruptionHistoryEntryDto;
 import com.metroisjustabus.core.dto.DisruptionResponseDto;
 import com.metroisjustabus.core.dto.UpdateDisruptionRequestDto;
 import com.metroisjustabus.core.event.OperationalEventPublisher;
@@ -9,13 +10,15 @@ import com.metroisjustabus.core.event.OperationalImpact;
 import com.metroisjustabus.core.event.OperationalImpactResolver;
 import com.metroisjustabus.core.exception.DisruptionAlreadyResolvedException;
 import com.metroisjustabus.core.exception.DisruptionNotFoundException;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * Service managing disruption lifecycle and operational state computation.
@@ -32,6 +35,7 @@ import java.util.stream.Collectors;
 public class DisruptionService {
 
     private final DisruptionRepository disruptionRepository;
+    private final DisruptionHistoryRepository disruptionHistoryRepository;
     private final LineRepository lineRepository;
     private final StopRepository stopRepository;
     private final PlannedTripRepository plannedTripRepository;
@@ -41,6 +45,7 @@ public class DisruptionService {
 
     public DisruptionService(
             DisruptionRepository disruptionRepository,
+            DisruptionHistoryRepository disruptionHistoryRepository,
             LineRepository lineRepository,
             StopRepository stopRepository,
             PlannedTripRepository plannedTripRepository,
@@ -48,6 +53,7 @@ public class DisruptionService {
             OperationalEventPublisher eventPublisher,
             OperationalImpactResolver affected) {
         this.disruptionRepository = disruptionRepository;
+        this.disruptionHistoryRepository = disruptionHistoryRepository;
         this.lineRepository = lineRepository;
         this.stopRepository = stopRepository;
         this.plannedTripRepository = plannedTripRepository;
@@ -93,14 +99,26 @@ public class DisruptionService {
         }
 
         Disruption saved = disruptionRepository.save(disruption);
+        disruptionHistoryRepository.save(DisruptionHistory.snapshot(
+                saved, 1, DisruptionHistoryEventType.CREATED, staff,
+                saved.getCreatedAt() != null ? saved.getCreatedAt() : Instant.now()));
         stage("DISRUPTION_CREATED", saved, affected.disruption(saved, Instant.now()));
         return DisruptionResponseDto.fromEntity(saved, stopRepository);
     }
 
     /**
-     * Updates an existing ACTIVE disruption (RF-009).
+     * Updates an existing ACTIVE disruption (RF-009, RF-055).
      */
     public DisruptionResponseDto updateDisruption(UUID id, UpdateDisruptionRequestDto dto) {
+        return updateDisruption(id, dto, null);
+    }
+
+    /**
+     * Updates an existing ACTIVE disruption and appends an immutable history snapshot (RF-009, RF-055).
+     * Acquires a pessimistic write lock to serialize concurrent version increments, and skips
+     * revision creation / event emission when the patch makes no effective change.
+     */
+    public DisruptionResponseDto updateDisruption(UUID id, UpdateDisruptionRequestDto dto, UUID staffUserId) {
         Disruption disruption = findForWrite(id);
 
         if (disruption.getStatus() == DisruptionStatus.RESOLVED) {
@@ -121,30 +139,57 @@ public class DisruptionService {
         Instant changedAt = Instant.now();
         var previous = DisruptionFields.from(disruption);
         var before = affected.disruption(disruption, changedAt);
-        if (dto.message() != null && !dto.message().isBlank()) {
-            disruption.setMessage(dto.message().strip());
+        boolean changed = false;
+
+        String normalizedMessage = (dto.message() != null && !dto.message().isBlank())
+                ? dto.message().strip()
+                : null;
+        if (normalizedMessage != null && !Objects.equals(normalizedMessage, disruption.getMessage())) {
+            disruption.setMessage(normalizedMessage);
+            changed = true;
         }
-        if (dto.startTime() != null) {
-            disruption.setStartTime(databasePrecision(dto.startTime()));
+        Instant normalizedStart = databasePrecision(dto.startTime());
+        if (normalizedStart != null && !Objects.equals(normalizedStart, disruption.getStartTime())) {
+            disruption.setStartTime(normalizedStart);
+            changed = true;
         }
-        if (dto.endTime() != null) {
-            disruption.setEndTime(databasePrecision(dto.endTime()));
+        Instant normalizedEnd = databasePrecision(dto.endTime());
+        if (normalizedEnd != null && !Objects.equals(normalizedEnd, disruption.getEndTime())) {
+            disruption.setEndTime(normalizedEnd);
+            changed = true;
         }
-        if (dto.stopIds() != null) {
+        if (dto.stopIds() != null && !Objects.equals(dto.stopIds(), disruption.getStopIds())) {
             disruption.setStopIds(dto.stopIds());
+            changed = true;
         }
         if (dto.lineId() != null) {
             Line line = lineRepository.findById(dto.lineId())
                     .orElseThrow(() -> new DisruptionNotFoundException("Line not found: " + dto.lineId()));
-            disruption.setLine(line);
+            UUID currentLineId = disruption.getLine() != null ? disruption.getLine().getId() : null;
+            if (!Objects.equals(dto.lineId(), currentLineId)) {
+                disruption.setLine(line);
+                changed = true;
+            }
         }
         if (dto.plannedTripId() != null) {
             PlannedTrip trip = plannedTripRepository.findById(dto.plannedTripId())
                     .orElseThrow(() -> new DisruptionNotFoundException("Planned trip not found: " + dto.plannedTripId()));
-            disruption.setPlannedTrip(trip);
+            UUID currentTripId = disruption.getPlannedTrip() != null ? disruption.getPlannedTrip().getId() : null;
+            if (!Objects.equals(dto.plannedTripId(), currentTripId)) {
+                disruption.setPlannedTrip(trip);
+                changed = true;
+            }
+        }
+
+        if (!changed) {
+            return DisruptionResponseDto.fromEntity(disruption, stopRepository);
         }
 
         Disruption saved = disruptionRepository.save(disruption);
+        int nextVersion = disruptionHistoryRepository.findMaxVersionByDisruptionId(saved.getId()) + 1;
+        disruptionHistoryRepository.save(DisruptionHistory.snapshot(
+                saved, nextVersion, DisruptionHistoryEventType.UPDATED,
+                resolveActor(staffUserId, saved), changedAt));
         if (!previous.equals(DisruptionFields.from(saved))) {
             stage("DISRUPTION_UPDATED", saved, before.union(affected.disruption(saved, changedAt)));
         }
@@ -152,10 +197,19 @@ public class DisruptionService {
     }
 
     /**
-     * Resolves an ACTIVE disruption, transitioning it to RESOLVED (RF-009).
+     * Resolves an ACTIVE disruption, transitioning it to RESOLVED (RF-009, RF-055).
      * Idempotent: resolving an already-resolved disruption returns it unchanged.
      */
     public DisruptionResponseDto resolveDisruption(UUID id) {
+        return resolveDisruption(id, null);
+    }
+
+    /**
+     * Resolves an ACTIVE disruption and appends an immutable RESOLVED revision snapshot (RF-009, RF-055).
+     * Acquires a pessimistic write lock so concurrent resolves remain strictly idempotent without
+     * duplicating history revisions or colliding on version numbers.
+     */
+    public DisruptionResponseDto resolveDisruption(UUID id, UUID staffUserId) {
         Disruption disruption = findForWrite(id);
 
         if (disruption.getStatus() == DisruptionStatus.RESOLVED) {
@@ -167,8 +221,81 @@ public class DisruptionService {
         disruption.setStatus(DisruptionStatus.RESOLVED);
         disruption.setResolvedAt(resolvedAt);
         Disruption saved = disruptionRepository.save(disruption);
+        int nextVersion = disruptionHistoryRepository.findMaxVersionByDisruptionId(saved.getId()) + 1;
+        disruptionHistoryRepository.save(DisruptionHistory.snapshot(
+                saved, nextVersion, DisruptionHistoryEventType.RESOLVED,
+                resolveActor(staffUserId, saved), resolvedAt));
         stage("DISRUPTION_RESOLVED", saved, before);
         return DisruptionResponseDto.fromEntity(saved, stopRepository);
+    }
+
+    private static final int MIN_HISTORY_LIMIT = 1;
+    private static final int MAX_HISTORY_LIMIT = 200;
+
+    /**
+     * Retrieves the immutable chronological revision history of a disruption (RF-055, RF-056).
+     */
+    @Transactional(readOnly = true)
+    public List<DisruptionHistoryEntryDto> getDisruptionHistory(UUID id) {
+        if (!disruptionRepository.existsById(id)) {
+            throw new DisruptionNotFoundException("Disruption not found: " + id);
+        }
+        return disruptionHistoryRepository.findByDisruptionIdOrderByVersionAsc(id).stream()
+                .map(DisruptionHistoryEntryDto::fromEntity)
+                .toList();
+    }
+
+    /**
+     * Queries disruption revision activity across disruptions for staff consultation (RF-056).
+     * Results are returned in reverse chronological order (most recent revision first).
+     */
+    @Transactional(readOnly = true)
+    public List<DisruptionHistoryEntryDto> queryDisruptionHistory(
+            UUID disruptionId,
+            DisruptionHistoryEventType eventType,
+            Instant from,
+            Instant to,
+            int limit) {
+        if (limit < MIN_HISTORY_LIMIT || limit > MAX_HISTORY_LIMIT) {
+            throw new IllegalArgumentException(
+                    "limit must be between " + MIN_HISTORY_LIMIT + " and " + MAX_HISTORY_LIMIT);
+        }
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new IllegalArgumentException("from must not be after to");
+        }
+
+        Specification<DisruptionHistory> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (disruptionId != null) {
+                predicates.add(cb.equal(root.get("disruptionId"), disruptionId));
+            }
+            if (eventType != null) {
+                predicates.add(cb.equal(root.get("eventType"), eventType));
+            }
+            if (from != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("changedAt"), from));
+            }
+            if (to != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("changedAt"), to));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        Sort sort = Sort.by(
+                Sort.Order.desc("changedAt"),
+                Sort.Order.desc("version"),
+                Sort.Order.desc("id"));
+
+        return disruptionHistoryRepository.findBy(spec, query -> query.sortBy(sort).limit(limit).all()).stream()
+                .map(DisruptionHistoryEntryDto::fromEntity)
+                .toList();
+    }
+
+    private User resolveActor(UUID staffUserId, Disruption disruption) {
+        if (staffUserId == null) {
+            return disruption.getCreatedBy();
+        }
+        return userRepository.findById(staffUserId).orElse(disruption.getCreatedBy());
     }
 
     private static Instant databasePrecision(Instant instant) {
@@ -177,8 +304,8 @@ public class DisruptionService {
 
     private void stage(String eventType, Disruption disruption, OperationalImpact impact) {
         UUID target = switch (disruption.getScopeType()) {
-            case LINE -> disruption.getLine().getId();
-            case TRIPS -> disruption.getPlannedTrip().getId();
+            case LINE -> disruption.getLine() == null ? null : disruption.getLine().getId();
+            case TRIPS -> disruption.getPlannedTrip() == null ? null : disruption.getPlannedTrip().getId();
             case STOPS, PERIOD -> null;
         };
         eventPublisher.stageChange(eventType, disruption.getId(), disruption.getScopeType().name(), target,

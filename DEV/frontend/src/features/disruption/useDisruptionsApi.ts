@@ -6,6 +6,7 @@ import type { DisruptionStatus, CreateDisruptionRequest, UpdateDisruptionRequest
 import {
   getDisruptions,
   getDisruption,
+  getDisruptionHistory,
   createDisruption,
   updateDisruption,
   resolveDisruption,
@@ -17,6 +18,7 @@ export const disruptionsQueryKey = ['disruptions'] as const;
 async function invalidateDisruptionViews(queryClient: QueryClient) {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: disruptionsQueryKey }),
+    queryClient.invalidateQueries({ queryKey: ['staff', 'history', 'disruptions'] }),
     queryClient.invalidateQueries({ queryKey: linesQueryKeys.all }),
     queryClient.invalidateQueries({ queryKey: stopsQueryKeys.all }),
     queryClient.invalidateQueries({ queryKey: schedulesQueryKeys.all }),
@@ -34,6 +36,14 @@ export function useDisruption(id: string) {
   return useQuery({
     queryKey: [...disruptionsQueryKey, id],
     queryFn: () => getDisruption(id),
+    enabled: !!id,
+  });
+}
+
+export function useDisruptionHistory(id: string) {
+  return useQuery({
+    queryKey: ['disruptions', id, 'history'],
+    queryFn: () => getDisruptionHistory(id),
     enabled: !!id,
   });
 }

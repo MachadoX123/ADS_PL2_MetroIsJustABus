@@ -150,8 +150,8 @@ class TripOccupancyIntegrationTest {
     }
 
     @Test
-    void migration_freshPostgres_appliesV19AndValidatesHistory() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("19");
+    void migration_freshPostgres_appliesV20AndValidatesHistory() {
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("20");
         flyway.validate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
     }
@@ -209,8 +209,8 @@ class TripOccupancyIntegrationTest {
 
         Flyway latest = Flyway.configure().dataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword())
                 .defaultSchema(schema).load();
-        assertThat(latest.migrate().migrationsExecuted).isEqualTo(2);
-        assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("19");
+        assertThat(latest.migrate().migrationsExecuted).isEqualTo(3);
+        assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("20");
         latest.validate();
         assertThat(legacy.queryForObject("""
                 SELECT stop_id FROM line_stops WHERE line_id = ? ORDER BY sequence_number LIMIT 1

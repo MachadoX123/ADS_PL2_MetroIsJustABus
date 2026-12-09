@@ -9,6 +9,7 @@ import { TicketCheckout } from './pages/TicketCheckout';
 import { MyTickets } from './pages/MyTickets';
 import { Dashboard } from './pages/Dashboard';
 import { StaffDashboard } from './pages/StaffDashboard';
+import { StaffHistory } from './pages/StaffHistory';
 import { NotFound } from './pages/NotFound';
 import { RequirePassenger } from './features/ticketing/components/RequirePassenger';
 import { RequireStaff } from './features/auth/components/RequireStaff';
@@ -138,6 +139,7 @@ export function App() {
                   </Suspense>
                 </RequireStaff>
               } />
+              <Route path="/staff/history" element={<RequireStaff><StaffHistory /></RequireStaff>} />
               <Route path="/staff/disruptions" element={<RequireStaff><DisruptionsList /></RequireStaff>} />
               <Route path="/staff/disruptions/new" element={<RequireStaff><DisruptionForm /></RequireStaff>} />
               <Route path="/staff/disruptions/:id/edit" element={

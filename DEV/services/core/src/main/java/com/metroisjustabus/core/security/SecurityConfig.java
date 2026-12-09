@@ -76,6 +76,8 @@ public class SecurityConfig {
                     "/api/v1/lines", "/api/v1/lines/**",
                     "/api/v1/stops", "/api/v1/stops/**",
                     "/api/v1/schedules", "/api/v1/schedules/**").permitAll()
+                // Staff-only immutable disruption revision history (RF-055, RF-017)
+                .requestMatchers(HttpMethod.GET, "/api/v1/disruptions/*/history").hasRole("STAFF")
                 // Allow unauthenticated GET on disruptions (public read, RF-011, RF-013, AS-19)
                 .requestMatchers(HttpMethod.GET, "/api/v1/disruptions", "/api/v1/disruptions/**").permitAll()
                 // Internal service-to-service API (secret checked in controller)

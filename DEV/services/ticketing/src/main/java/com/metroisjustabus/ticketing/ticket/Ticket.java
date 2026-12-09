@@ -40,6 +40,15 @@ public class Ticket {
     @JoinColumn(name = "ticket_type_id", nullable = false)
     private TicketType ticketType;
 
+    @Column(name = "ticket_type_code_snapshot", nullable = false, updatable = false, length = 40)
+    private String ticketTypeCodeSnapshot;
+
+    @Column(name = "ticket_type_name_snapshot", nullable = false, updatable = false, length = 255)
+    private String ticketTypeNameSnapshot;
+
+    @Column(name = "validity_policy_snapshot", nullable = false, updatable = false, length = 64)
+    private String validityPolicySnapshot;
+
     // External Core identity, not an FK to core_db.
     @Column(name = "passenger_id", nullable = false)
     private UUID passengerId;
@@ -74,6 +83,15 @@ public class Ticket {
         this.ticketType = ticketType;
         this.passengerId = passengerId;
         this.remainingJourneys = remainingJourneys;
+        captureTypeSnapshot(ticketType);
+    }
+
+    private void captureTypeSnapshot(TicketType type) {
+        if (type != null) {
+            this.ticketTypeCodeSnapshot = type.getCode();
+            this.ticketTypeNameSnapshot = type.getName();
+            this.validityPolicySnapshot = type.getValidityPolicy();
+        }
     }
 
     void consumeJourney(Instant validatedAt) {
@@ -111,6 +129,9 @@ public class Ticket {
 
     @PrePersist
     protected void onCreate() {
+        if (ticketTypeCodeSnapshot == null || ticketTypeNameSnapshot == null || validityPolicySnapshot == null) {
+            captureTypeSnapshot(ticketType);
+        }
         if (createdAt == null) {
             createdAt = Instant.now();
         }
@@ -125,6 +146,21 @@ public class Ticket {
     public UUID getId() { return id; }
     public Purchase getPurchase() { return purchase; }
     public TicketType getTicketType() { return ticketType; }
+    public String getTicketTypeCodeSnapshot() {
+        return ticketTypeCodeSnapshot != null
+                ? ticketTypeCodeSnapshot
+                : (ticketType != null ? ticketType.getCode() : null);
+    }
+    public String getTicketTypeNameSnapshot() {
+        return ticketTypeNameSnapshot != null
+                ? ticketTypeNameSnapshot
+                : (ticketType != null ? ticketType.getName() : null);
+    }
+    public String getValidityPolicySnapshot() {
+        return validityPolicySnapshot != null
+                ? validityPolicySnapshot
+                : (ticketType != null ? ticketType.getValidityPolicy() : null);
+    }
     public UUID getPassengerId() { return passengerId; }
     public TicketState getState() { return state; }
     public Integer getRemainingJourneys() { return remainingJourneys; }
