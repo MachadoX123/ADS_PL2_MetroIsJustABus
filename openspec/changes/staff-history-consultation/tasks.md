@@ -1,7 +1,7 @@
 # Tasks: Staff Activity History Consultation (RF-056)
 
 - [x] **TASK-SHC-01** — Core staff disruption activity history endpoint and overview section
-  - **Type:** Backend | **Repository:** `DEV/services/core` | **Area:** Staff / Disruptions / Security | **Traceability:** RF-056, RF-017, RF-055, RNF-009 | **Dependencies:** Core `V18` (`disruption_history`)
+  - **Type:** Backend | **Repository:** `DEV/services/core` | **Area:** Staff / Disruptions / Security | **Traceability:** RF-056, RF-017, RF-055, RNF-009 | **Dependencies:** Core `V20` (`disruption_history`)
   - **Completion:** Extended `DisruptionHistoryRepository` with `JpaSpecificationExecutor`, implemented `DisruptionService.queryDisruptionHistory(...)`, exposed `GET /api/v1/staff/history/disruptions` (`ROLE_STAFF`, `Cache-Control: no-store`, filters + bounded limit) and added `"activity-history"` to `GET /api/v1/staff/overview`, plus `MethodArgumentTypeMismatchException` → `400 VALIDATION_ERROR` in `GlobalExceptionHandler`.
 - [x] **TASK-SHC-02** — Ticketing staff validation history query endpoint
   - **Type:** Backend | **Repository:** `DEV/services/ticketing` | **Area:** Validations / Security | **Traceability:** RF-056, RF-017, RF-055, RNF-009, RNF-010 | **Dependencies:** Ticketing `V5`/`V6` (`ticket_validations`, `tickets` snapshots)

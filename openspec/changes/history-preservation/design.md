@@ -7,7 +7,7 @@ Each microservice owns its isolated PostgreSQL database (`core_db`, `ticketing_d
 ```
 Staff / Passenger / Validator
    │
-   ├─► Core (core_db, Flyway V18)
+   ├─► Core (core_db, Flyway V20)
    │     ├─ disruptions (FKs -> ON DELETE RESTRICT, BEFORE DELETE blocked, PESSIMISTIC_WRITE on update/resolve)
    │     └─ disruption_history (append-only v1..vN, CREATED/UPDATED/RESOLVED/BASELINE, BEFORE UPDATE/DELETE blocked)
    │
@@ -26,7 +26,7 @@ Staff / Passenger / Validator
 
 ## Database Migrations
 
-### 1. Core — `V18__preserve_disruption_history.sql`
+### 1. Core — `V20__preserve_disruption_history.sql`
 - Drops existing cascading foreign keys on `disruptions.line_id` and `disruptions.planned_trip_id` and recreates them as `fk_disruptions_line` and `fk_disruptions_planned_trip` with `ON DELETE RESTRICT`.
 - Creates `disruption_history` with `id` (UUID), `disruption_id` (`REFERENCES disruptions(id) ON DELETE RESTRICT`), `version` (`>= 1`, unique per `disruption_id`), `event_type` (`CREATED`, `UPDATED`, `RESOLVED`, `BASELINE`), full disruption field snapshots (`type`, `message`, `scope_type`, `line_id`, `line_name`, `stop_ids`, `planned_trip_id`, `planned_trip_label`, `start_time`, `end_time`, `status`, `resolved_at`), `changed_by`, `changed_at`, `created_at`, and `updated_at`.
 - Backfills pre-existing `disruptions` rows as version `1` with dedicated `event_type = 'BASELINE'`, setting `changed_by = created_by` only for untouched active disruptions (`status = 'ACTIVE' AND updated_at = created_at`) and `changed_by = NULL` when the author of a subsequent edit or resolution is unknown.

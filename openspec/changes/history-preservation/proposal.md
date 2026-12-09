@@ -10,7 +10,7 @@ MetroIsJustABus records operational and transactional events across three indepe
 
 ## What Changes
 
-- **Core (`V18__preserve_disruption_history.sql`):**
+- **Core (`V20__preserve_disruption_history.sql`):**
   - Replaces `ON DELETE CASCADE` on `disruptions.line_id` and `disruptions.planned_trip_id` with `ON DELETE RESTRICT`.
   - Adds an append-only `disruption_history` table storing immutable revision snapshots (`CREATED`, `UPDATED`, `RESOLVED`) with backfill for existing rows and database triggers preventing updates/deletes on history or deletion of disruptions.
   - Updates `DisruptionService` to append a revision on every create, update, and first resolve, and exposes staff-only `GET /api/v1/disruptions/{id}/history`.
@@ -34,7 +34,7 @@ MetroIsJustABus records operational and transactional events across three indepe
 
 ## Impact
 
-- `DEV/services/core`: Flyway `V18`, `DisruptionHistory*` domain/repository/DTO, `DisruptionService`, `DisruptionController`, `SecurityConfig`, unit and PostgreSQL Testcontainers integration tests.
+- `DEV/services/core`: Flyway `V20`, `DisruptionHistory*` domain/repository/DTO, `DisruptionService`, `DisruptionController`, `SecurityConfig`, unit and PostgreSQL Testcontainers integration tests.
 - `DEV/services/ticketing`: Flyway `V6`, `Ticket`, `TicketSummaryResponse`, `TicketValidationRules`, PostgreSQL Testcontainers integration tests.
 - `DEV/services/notifications`: Flyway `V6`, `Notification`, PostgreSQL Testcontainers integration tests.
 
@@ -42,7 +42,7 @@ MetroIsJustABus records operational and transactional events across three indepe
 
 - Staff dashboard UI and aggregated historical query endpoints across disruptions and validations (**RF-056**).
 - Filtered staff ticket usage and validation analytics (**RF-052**).
-- Modifying previously applied Flyway migrations (`V1`–`V17` in Core, `V1`–`V5` in Ticketing and Notifications).
+- Modifying previously applied Flyway migrations (`V1`–`V19` in Core, `V1`–`V5` in Ticketing and Notifications).
 
 ## Traceability Matrix
 

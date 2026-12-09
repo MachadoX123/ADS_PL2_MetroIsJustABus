@@ -5,8 +5,12 @@ import com.metroisjustabus.core.dto.CreateDisruptionRequestDto;
 import com.metroisjustabus.core.dto.DisruptionHistoryEntryDto;
 import com.metroisjustabus.core.dto.DisruptionResponseDto;
 import com.metroisjustabus.core.dto.UpdateDisruptionRequestDto;
+import com.metroisjustabus.core.event.OperationalEventPublisher;
+import com.metroisjustabus.core.event.OperationalImpact;
+import com.metroisjustabus.core.event.OperationalImpactResolver;
 import com.metroisjustabus.core.exception.DisruptionAlreadyResolvedException;
 import com.metroisjustabus.core.exception.DisruptionNotFoundException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,6 +31,7 @@ import java.util.function.Function;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -53,10 +58,18 @@ class DisruptionServiceTest {
     @Mock
     private UserRepository userRepository;
     @Mock
-    private com.metroisjustabus.core.event.DisruptionEventPublisher eventPublisher;
+    private OperationalEventPublisher eventPublisher;
+    @Mock
+    private OperationalImpactResolver affected;
 
     @InjectMocks
     private DisruptionService disruptionService;
+
+    @BeforeEach
+    void stubOperationalImpact() {
+        lenient().when(affected.disruption(any(Disruption.class), any(Instant.class)))
+                .thenReturn(OperationalImpact.EMPTY);
+    }
 
     private User staffUser() {
         User u = new User("staff@test.com", "hash", "Staff", "staff");
@@ -146,6 +159,9 @@ class DisruptionServiceTest {
         d.setType(DisruptionType.DELAY);
         d.setMessage("test");
         d.setScopeType(DisruptionScope.LINE);
+        Line line = new Line("Disrupted line", null);
+        line.setId(UUID.randomUUID());
+        d.setLine(line);
         d.setCreatedBy(staffUser());
 
         when(disruptionRepository.findByIdForUpdate(id)).thenReturn(Optional.of(d));
@@ -443,6 +459,9 @@ class DisruptionServiceTest {
         d.setType(DisruptionType.DELAY);
         d.setMessage("Old message");
         d.setScopeType(DisruptionScope.LINE);
+        Line line = new Line("Disrupted line", null);
+        line.setId(UUID.randomUUID());
+        d.setLine(line);
         d.setCreatedBy(creator);
 
         when(disruptionRepository.findByIdForUpdate(id)).thenReturn(Optional.of(d));
@@ -480,7 +499,7 @@ class DisruptionServiceTest {
         assertThat(result.message()).isEqualTo("Same message");
         verify(disruptionRepository, never()).save(any());
         verify(disruptionHistoryRepository, never()).save(any());
-        verify(eventPublisher, never()).publishDisruptionUpdated(any(), any(), any(), any(), any(), any(), any());
+        verify(eventPublisher, never()).stageChange(any(), any(), any(), any(), any(), any());
     }
 
     @Test

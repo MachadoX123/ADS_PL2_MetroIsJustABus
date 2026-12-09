@@ -1,4 +1,4 @@
--- Flyway migration: V18__preserve_disruption_history.sql
+-- Flyway migration: V20__preserve_disruption_history.sql
 -- Preserves full immutable disruption revision history and removes cascading deletes (RF-055).
 
 -- 1. Replace ON DELETE CASCADE foreign keys on disruptions with ON DELETE RESTRICT
@@ -56,7 +56,7 @@ CREATE INDEX IF NOT EXISTS idx_disruption_history_disruption_version
 CREATE INDEX IF NOT EXISTS idx_disruption_history_changed_at
     ON disruption_history (changed_at DESC);
 
--- 3. Backfill any pre-existing disruptions so upgrades from V17 retain their baseline revision.
+-- 3. Backfill any pre-existing disruptions so upgrades from V19 retain their baseline revision.
 -- Uses dedicated BASELINE event_type; changed_by is NULL when the author of a later edit/resolution is unknown.
 INSERT INTO disruption_history (
     disruption_id,

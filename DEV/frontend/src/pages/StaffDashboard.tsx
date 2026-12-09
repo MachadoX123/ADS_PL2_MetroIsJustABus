@@ -22,6 +22,8 @@ const SECTION_LABELS: Record<string, SectionMeta> = {
   'network-and-schedules': {
     title: 'Network & Schedules',
     description: 'Manage transit lines, stops, schedules, and planned trips.',
+    to: '/staff/network',
+    actionLabel: 'Manage network →',
   },
   'trip-capacity': {
     title: 'Trip Capacity & Occupancy',
@@ -32,6 +34,14 @@ const SECTION_LABELS: Record<string, SectionMeta> = {
   'ticket-catalogue': {
     title: 'Ticket Catalogue',
     description: 'Manage available ticket types and fixed fares.',
+    to: '/staff/ticket-catalogue',
+    actionLabel: 'Manage ticket catalogue →',
+  },
+  'validation-activity': {
+    title: 'Validation Activity',
+    description: 'View ticket usage and accepted validations.',
+    to: '/staff/reports',
+    actionLabel: 'Open validation report →',
   },
   'activity-history': {
     title: 'Activity History',

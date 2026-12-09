@@ -22,6 +22,15 @@ public interface PlannedTripRepository extends JpaRepository<PlannedTrip, UUID> 
 
     List<PlannedTrip> findByScheduleIdOrderByTripNumberAsc(UUID scheduleId);
 
+    @Query("""
+            select trip from PlannedTrip trip
+            join fetch trip.schedule schedule
+            join fetch schedule.line line
+            where line.id = :lineId
+            order by schedule.name, schedule.id, trip.tripNumber, trip.id
+            """)
+    List<PlannedTrip> findAllByLineId(@Param("lineId") UUID lineId);
+
     Optional<PlannedTrip> findByIdAndScheduleId(UUID id, UUID scheduleId);
 
     Optional<PlannedTrip> findByScheduleIdAndTripNumber(UUID scheduleId, String tripNumber);

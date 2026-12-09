@@ -49,7 +49,17 @@ public class PurchaseWorkflowService {
     /** Passenger UUID must come from the verified Core principal (TASK-TKP-11). */
     public PurchaseProcessingResult purchase(UUID verifiedPassengerId, UUID ticketTypeId,
                                              String idempotencyKey) {
-        PurchaseClaimResult claim = operations.claim(verifiedPassengerId, ticketTypeId, idempotencyKey);
+        return purchase(verifiedPassengerId, ticketTypeId, idempotencyKey, null);
+    }
+
+    public PurchaseProcessingResult replay(UUID verifiedPassengerId, UUID ticketTypeId, String idempotencyKey) {
+        PurchaseClaimResult claim = operations.replay(verifiedPassengerId, ticketTypeId, idempotencyKey);
+        return readExisting(claim.purchaseId(), verifiedPassengerId);
+    }
+
+    public PurchaseProcessingResult purchase(UUID verifiedPassengerId, UUID ticketTypeId, String idempotencyKey,
+                                             PurchaseFare expectedFare) {
+        PurchaseClaimResult claim = operations.claim(verifiedPassengerId, ticketTypeId, idempotencyKey, expectedFare);
         if (!claim.mayInitiatePayment()) {
             return readExisting(claim.purchaseId(), verifiedPassengerId);
         }

@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import { ApiErrorResponseSchema } from '../../types/auth';
 import {
-  TicketCatalogueSchema, PurchaseResponseSchema, MyTicketsSchema,
-  type TicketType, type PurchaseResult, type TicketSummary,
+  TicketCatalogueSchema, PurchaseResponseSchema, MyTicketsSchema, StaffTicketTypeSchema, ValidationActivitySchema,
+  type TicketType, type PurchaseResult, type TicketSummary, type StaffTicketType, type StaffTicketTypeFields,
+  type ValidationActivity,
 } from './ticketingSchemas';
 
 const ROOT = '/api/v1/ticketing';
+const STAFF_CATALOGUE = `${ROOT}/staff/ticket-types`;
 
 export class TicketingApiError extends Error {
   constructor(public readonly code: string, message: string, public readonly status: number) {
@@ -20,7 +22,10 @@ async function request<T>(url: string, schema: z.ZodType<T>, init?: RequestInit)
     response = await fetch(url, { cache: 'no-store', ...init });
   } catch {
     // Especially on POST, a network failure does not prove that the payment failed.
-    throw new TicketingApiError('NETWORK_ERROR', 'Could not confirm the server response. The purchase may still be processing.', 0);
+    const message = init?.method === 'POST'
+      ? 'Could not confirm the server response. The purchase may still be processing.'
+      : 'Could not reach Ticketing. Please try again.';
+    throw new TicketingApiError('NETWORK_ERROR', message, 0);
   }
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
@@ -44,6 +49,51 @@ export async function getTicketCatalogue(): Promise<TicketType[]> {
   return data;
 }
 
+export async function getStaffTicketCatalogue(token: string, signal?: AbortSignal): Promise<StaffTicketType[]> {
+  const { data } = await request(STAFF_CATALOGUE, z.array(StaffTicketTypeSchema), {
+    headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+    signal,
+  });
+  return data;
+}
+
+export async function updateStaffTicketType(
+  token: string, id: string, changes: Partial<StaffTicketTypeFields>,
+): Promise<StaffTicketType> {
+  const { data } = await request(`${STAFF_CATALOGUE}/${id}`, StaffTicketTypeSchema, {
+    method: 'PATCH',
+    headers: {
+      Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(changes),
+  });
+  return data;
+}
+
+export interface ValidationActivityParameters {
+  from: string;
+  to: string;
+  lineId?: string;
+  plannedTripId?: string;
+  ticketTypeId?: string;
+  page?: number;
+  size?: number;
+}
+
+export async function getValidationActivity(
+  token: string, filters: ValidationActivityParameters, signal?: AbortSignal,
+): Promise<ValidationActivity> {
+  const parameters = new URLSearchParams();
+  for (const [field, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== '') parameters.set(field, String(value));
+  }
+  const { data } = await request(`${ROOT}/staff/validation-activity?${parameters}`, ValidationActivitySchema, {
+    headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+    signal,
+  });
+  return data;
+}
+
 export async function getMyTickets(token: string): Promise<TicketSummary[]> {
   const { data } = await request(`${ROOT}/tickets`, MyTicketsSchema, {
     headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
@@ -51,20 +101,24 @@ export async function getMyTickets(token: string): Promise<TicketSummary[]> {
   return data;
 }
 
-export interface PurchaseVariables {
+export type PurchaseVariables = {
   ticketTypeId: string;
   idempotencyKey: string;
-}
+} & (
+  | { mode: 'REPLAY' }
+  | { mode: 'CONFIRM'; expectedFare: { amount: string; currency: string } }
+);
 
 export async function purchaseTicket(token: string, variables: PurchaseVariables): Promise<PurchaseResult> {
-  const { data, status } = await request(`${ROOT}/purchases`, PurchaseResponseSchema, {
+  const { idempotencyKey, ...body } = variables;
+  const { data, status } = await request(`${ROOT}/purchases/checkout`, PurchaseResponseSchema, {
     method: 'POST',
     headers: {
       Accept: 'application/json', 'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
-      'Idempotency-Key': variables.idempotencyKey,
+      'Idempotency-Key': idempotencyKey,
     },
-    body: JSON.stringify({ ticketTypeId: variables.ticketTypeId }),
+    body: JSON.stringify(body),
   });
   return { ...data, httpStatus: status };
 }

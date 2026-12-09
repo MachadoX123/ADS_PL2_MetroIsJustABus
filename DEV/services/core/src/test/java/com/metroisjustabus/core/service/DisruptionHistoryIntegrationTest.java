@@ -44,7 +44,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Integration tests verifying RF-055 disruption history preservation on real PostgreSQL 16 + Flyway V18.
+ * Integration tests verifying RF-055 disruption history preservation on real PostgreSQL 16 + Flyway V20.
  */
 @Testcontainers
 @SpringBootTest
@@ -174,11 +174,11 @@ class DisruptionHistoryIntegrationTest {
     }
 
     @Test
-    void migration_upgradeFromV17_backfillsExistingDisruptionIntoHistory() {
+    void migration_upgradeFromV19_backfillsExistingDisruptionIntoHistory() {
         Flyway.configure()
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .defaultSchema(UPGRADE_SCHEMA)
-                .target("17")
+                .target("19")
                 .load()
                 .migrate();
 
@@ -199,11 +199,11 @@ class DisruptionHistoryIntegrationTest {
                 lineId);
         legacy.update("""
                 INSERT INTO disruptions (id, type, message, scope_type, line_id, status, created_by)
-                VALUES (?, 'DELAY', 'Pre-V18 active disruption', 'LINE', ?, 'ACTIVE', ?)
+                VALUES (?, 'DELAY', 'Pre-V20 active disruption', 'LINE', ?, 'ACTIVE', ?)
                 """, untouchedActiveId, lineId, staffId);
         legacy.update("""
                 INSERT INTO disruptions (id, type, message, scope_type, line_id, status, resolved_at, created_by)
-                VALUES (?, 'CANCELLATION', 'Pre-V18 resolved disruption', 'LINE', ?, 'RESOLVED', NOW(), ?)
+                VALUES (?, 'CANCELLATION', 'Pre-V20 resolved disruption', 'LINE', ?, 'RESOLVED', NOW(), ?)
                 """, resolvedDisruptionId, lineId, staffId);
 
         Flyway upgraded = Flyway.configure()
@@ -211,14 +211,14 @@ class DisruptionHistoryIntegrationTest {
                 .defaultSchema(UPGRADE_SCHEMA)
                 .load();
         assertThat(upgraded.migrate().migrationsExecuted).isEqualTo(1);
-        assertThat(upgraded.info().current().getVersion().getVersion()).isEqualTo("18");
+        assertThat(upgraded.info().current().getVersion().getVersion()).isEqualTo("20");
 
         assertThat(legacy.queryForObject(
                 "SELECT event_type FROM disruption_history WHERE disruption_id = ? AND version = 1",
                 String.class, untouchedActiveId)).isEqualTo("BASELINE");
         assertThat(legacy.queryForObject(
                 "SELECT message FROM disruption_history WHERE disruption_id = ? AND version = 1",
-                String.class, untouchedActiveId)).isEqualTo("Pre-V18 active disruption");
+                String.class, untouchedActiveId)).isEqualTo("Pre-V20 active disruption");
         assertThat(legacy.queryForObject(
                 "SELECT line_name FROM disruption_history WHERE disruption_id = ? AND version = 1",
                 String.class, untouchedActiveId)).isEqualTo("Legacy Line");

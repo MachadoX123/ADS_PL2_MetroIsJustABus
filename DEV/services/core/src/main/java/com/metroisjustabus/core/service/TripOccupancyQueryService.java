@@ -34,7 +34,7 @@ public class TripOccupancyQueryService {
                 JOIN schedules AS schedule ON schedule.id = trip.schedule_id
                 LEFT JOIN trip_occurrences AS occurrence
                   ON occurrence.planned_trip_id = trip.id AND occurrence.service_date = ?
-                WHERE schedule.line_id = ? AND schedule.is_active
+                WHERE schedule.line_id = ? AND schedule.is_active AND trip.is_active
                 ORDER BY trip.id
                 """, (row, index) -> {
             UUID tripId = row.getObject("trip_id", UUID.class);

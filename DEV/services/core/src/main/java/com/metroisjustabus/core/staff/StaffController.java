@@ -32,6 +32,7 @@ public class StaffController {
         "disruptions",
         "trip-capacity",
         "ticket-catalogue",
+        "validation-activity",
         "activity-history"
     );
 

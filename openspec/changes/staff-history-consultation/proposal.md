@@ -46,7 +46,7 @@ RF-055 established immutable historical persistence across `core` (`disruption_h
 ## Out of Scope
 
 - Aggregated ticket usage analytics and cross-service line/trip/type filtering (**RF-052**).
-- Core database schema changes or new Core Flyway migrations (Core remains at `V18`; Ticketing adds index-only `V7__add_ticket_validations_history_indexes.sql`).
+- Core database schema changes or new Core Flyway migrations (Core remains at `V20`; Ticketing adds index-only `V7__add_ticket_validations_history_indexes.sql`).
 - Adding new frontend UI libraries.
 
 ## Traceability Matrix

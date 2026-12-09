@@ -16,11 +16,15 @@ function newKey(): string {
 
 export function getOrCreatePurchaseIntent(passengerId: string, ticketTypeId: string): string {
   const key = storageKey(passengerId, ticketTypeId);
-  const existing = sessionStorage.getItem(key);
+  const existing = getPurchaseIntent(passengerId, ticketTypeId);
   if (existing) return existing;
   const created = newKey();
   sessionStorage.setItem(key, created);
   return created;
+}
+
+export function getPurchaseIntent(passengerId: string, ticketTypeId: string): string | null {
+  return sessionStorage.getItem(storageKey(passengerId, ticketTypeId));
 }
 
 export function clearPurchaseIntent(passengerId: string, ticketTypeId: string): void {

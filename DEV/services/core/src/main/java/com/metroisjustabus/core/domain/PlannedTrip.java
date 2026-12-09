@@ -43,6 +43,9 @@ public class PlannedTrip {
     @Column(name = "direction", nullable = false, length = 20)
     private Direction direction = Direction.OUTBOUND;
 
+    @Column(name = "is_active", nullable = false)
+    private boolean isActive = true;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -120,6 +123,10 @@ public class PlannedTrip {
 
     public void setDirection(Direction direction) {
         this.direction = direction;
+    }
+
+    public boolean isActive() {
+        return isActive;
     }
 
     public Instant getCreatedAt() {

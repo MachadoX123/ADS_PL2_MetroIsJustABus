@@ -108,10 +108,6 @@ public class ScheduleController {
             @PathVariable UUID lineId,
             @PathVariable UUID scheduleId,
             @Valid @RequestBody UpdateScheduleRequestDto dto) {
-        ScheduleDto updated = scheduleService.updateSchedule(scheduleId, dto);
-        if (!updated.lineId().equals(lineId)) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(updated);
+        return ResponseEntity.ok(scheduleService.updateSchedule(lineId, scheduleId, dto));
     }
 }

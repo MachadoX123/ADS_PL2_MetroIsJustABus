@@ -36,6 +36,7 @@ public record ScheduleDto(
     public static ScheduleDto fromEntity(com.metroisjustabus.core.domain.Schedule schedule, OperationalState operationalState, boolean includeTrips) {
         List<PlannedTripDto> plannedTrips = (includeTrips && schedule.getPlannedTrips() != null)
             ? schedule.getPlannedTrips().stream()
+                .filter(com.metroisjustabus.core.domain.PlannedTrip::isActive)
                 .map(PlannedTripDto::fromEntity)
                 .toList()
             : List.of();

@@ -24,8 +24,8 @@ The system SHALL record an immutable, monotonically versioned revision snapshot 
 - **WHEN** multiple concurrent staff requests update or resolve the same disruption simultaneously
 - **THEN** row-level pessimistic locking serializes version assignment with contiguous unique versions and records at most one `RESOLVED` revision
 
-#### Scenario: Pre-existing disruptions upgraded from V17 receive BASELINE revisions
-- **WHEN** Flyway upgrades an existing Core database from V17 to V18 containing active and resolved disruptions
+#### Scenario: Pre-existing disruptions upgraded from V19 receive BASELINE revisions
+- **WHEN** Flyway upgrades an existing Core database from V19 to V20 containing active and resolved disruptions
 - **THEN** each pre-existing disruption receives a v1 `BASELINE` revision, with `changed_by = NULL` when the author of a prior edit or resolution is unknown
 
 #### Scenario: Cascading deletion of disruptions is prevented

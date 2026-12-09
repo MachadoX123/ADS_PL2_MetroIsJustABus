@@ -10,6 +10,7 @@ import com.metroisjustabus.core.domain.StopRepository;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Response DTO for a disruption (RF-007, RF-009, RF-011).
@@ -44,8 +45,10 @@ public record DisruptionResponseDto(
 
         List<String> stopNames = null;
         if (d.getStopIds() != null && !d.getStopIds().isEmpty() && stopRepository != null) {
-            stopNames = stopRepository.findAllById(d.getStopIds()).stream()
-                    .map(Stop::getName)
+            var namesById = stopRepository.findAllById(d.getStopIds()).stream()
+                    .collect(Collectors.toMap(Stop::getId, Stop::getName));
+            stopNames = d.getStopIds().stream()
+                    .map(id -> namesById.getOrDefault(id, String.valueOf(id)))
                     .toList();
         }
 

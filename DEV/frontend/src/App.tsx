@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Register } from './pages/Register';
@@ -24,8 +24,23 @@ import { LineSchedules } from './features/network/LineSchedules';
 import { DisruptionsList } from './features/disruption/DisruptionsList';
 import { DisruptionForm } from './features/disruption/DisruptionForm';
 import { DisruptionDetail } from './features/disruption/DisruptionDetail';
+import { linesQueryKeys } from './features/network/useLinesApi';
+import { stopsQueryKeys } from './features/network/useStopsApi';
+import { schedulesQueryKeys } from './features/network/useSchedulesApi';
+import { disruptionsQueryKey } from './features/disruption/useDisruptionsApi';
 import { Subscriptions } from './pages/Subscriptions';
 import { Notifications } from './pages/Notifications';
+
+const StaffNetworkPage = lazy(() => import('./features/staff/network/StaffNetworkPage')
+  .then(({ StaffNetworkPage }) => ({ default: StaffNetworkPage })));
+const StaffTimetablePage = lazy(() => import('./features/staff/timetable/StaffTimetablePage')
+  .then(({ StaffTimetablePage }) => ({ default: StaffTimetablePage })));
+const StaffTicketCataloguePage = lazy(() => import('./features/staff/catalogue/StaffTicketCataloguePage')
+  .then(({ StaffTicketCataloguePage }) => ({ default: StaffTicketCataloguePage })));
+const DisruptionEditPage = lazy(() => import('./features/disruption/DisruptionEditPage')
+  .then(({ DisruptionEditPage }) => ({ default: DisruptionEditPage })));
+const StaffValidationActivityPage = lazy(() => import('./features/staff/reports/StaffValidationActivityPage')
+  .then(({ StaffValidationActivityPage }) => ({ default: StaffValidationActivityPage })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -35,6 +50,10 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+for (const key of [linesQueryKeys.all, stopsQueryKeys.all, schedulesQueryKeys.all, disruptionsQueryKey]) {
+  queryClient.setQueryDefaults(key, { refetchOnWindowFocus: true });
+}
 
 export function App() {
   const token = useAuthStore((state) => state.token);
@@ -92,9 +111,44 @@ export function App() {
                 }
               />
               <Route path="/staff" element={<RequireStaff><StaffDashboard /></RequireStaff>} />
+              <Route path="/staff/network" element={
+                <RequireStaff>
+                  <Suspense fallback={<p role="status" className="p-4 text-sm text-gray-600">Loading network…</p>}>
+                    <StaffNetworkPage />
+                  </Suspense>
+                </RequireStaff>
+              } />
+              <Route path="/staff/schedules" element={
+                <RequireStaff>
+                  <Suspense fallback={<p role="status" className="p-4 text-sm text-gray-600">Loading schedules…</p>}>
+                    <StaffTimetablePage />
+                  </Suspense>
+                </RequireStaff>
+              } />
+              <Route path="/staff/ticket-catalogue" element={
+                <RequireStaff>
+                  <Suspense fallback={<p role="status" className="p-4 text-sm text-gray-600">Loading ticket catalogue…</p>}>
+                    <StaffTicketCataloguePage />
+                  </Suspense>
+                </RequireStaff>
+              } />
+              <Route path="/staff/reports" element={
+                <RequireStaff>
+                  <Suspense fallback={<p role="status" className="p-4 text-sm text-gray-600">Loading validation activity…</p>}>
+                    <StaffValidationActivityPage />
+                  </Suspense>
+                </RequireStaff>
+              } />
               <Route path="/staff/history" element={<RequireStaff><StaffHistory /></RequireStaff>} />
               <Route path="/staff/disruptions" element={<RequireStaff><DisruptionsList /></RequireStaff>} />
               <Route path="/staff/disruptions/new" element={<RequireStaff><DisruptionForm /></RequireStaff>} />
+              <Route path="/staff/disruptions/:id/edit" element={
+                <RequireStaff>
+                  <Suspense fallback={<p role="status" className="p-4 text-sm text-gray-600">Loading disruption…</p>}>
+                    <DisruptionEditPage />
+                  </Suspense>
+                </RequireStaff>
+              } />
               <Route path="/staff/disruptions/:id" element={<RequireStaff><DisruptionDetail /></RequireStaff>} />
               <Route path="/staff/*" element={<RequireStaff><StaffDashboard /></RequireStaff>} />
               <Route path="/lines" element={<LinesList />} />

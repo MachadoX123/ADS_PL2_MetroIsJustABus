@@ -5,6 +5,7 @@ import com.metroisjustabus.notifications.inbox.NotificationRepository;
 import com.metroisjustabus.notifications.preferences.NotificationPreferenceService;
 import com.metroisjustabus.notifications.subscription.Subscription;
 import com.metroisjustabus.notifications.subscription.SubscriptionRepository;
+import com.metroisjustabus.notifications.subscription.TargetType;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -41,16 +42,19 @@ public class NotificationMatchingEngine {
 
     @Transactional
     public void processEvent(DomainEvent event) {
-        UUID lineId = event.lineId() != null ? event.lineId() : event.targetType().equals("LINE") ? event.targetId() : null;
-        List<UUID> stopIds = event.stopIds() != null ? event.stopIds() : List.of();
-        UUID tripId = event.plannedTripId() != null ? event.plannedTripId()
-            : event.targetType().equals("TRIP") || event.targetType().equals("OCCURRENCE") ? event.targetId() : null;
+        List<UUID> lineIds = event.hasPublishedTargets() ? event.lineIds()
+                : singleTarget(event.lineId(), "LINE".equals(event.targetType()), event.targetId());
+        List<UUID> stopIds = event.stopIds() != null ? event.stopIds()
+                : singleTarget(null, "STOP".equals(event.targetType()), event.targetId());
+        List<UUID> tripIds = event.hasPublishedTargets() ? event.plannedTripIds()
+                : singleTarget(event.plannedTripId(), "TRIP".equals(event.targetType())
+                    || "TRIPS".equals(event.targetType()) || "OCCURRENCE".equals(event.targetType()), event.targetId());
 
-        List<Subscription> matches = subscriptionRepository.findMatchingSubscriptions(lineId, stopIds, tripId);
+        List<Subscription> matches = subscriptionRepository.findMatchingSubscriptions(lineIds, stopIds, tripIds);
 
         Set<UUID> notified = new HashSet<>();
         for (Subscription sub : matches) {
-            if (!notified.add(sub.getPassengerId())) {
+            if (!matchesSubscriptionAtEventTime(event, sub) || !notified.add(sub.getPassengerId())) {
                 continue;
             }
             if (!preferenceService.isEventTypeEnabled(sub.getPassengerId(), event.eventType())) {
@@ -72,6 +76,26 @@ public class NotificationMatchingEngine {
                 }
             }
         }
+    }
+
+    private static List<UUID> singleTarget(UUID explicitId, boolean useTargetId, UUID targetId) {
+        UUID id = explicitId != null ? explicitId : useTargetId ? targetId : null;
+        return id == null ? List.of() : List.of(id);
+    }
+
+    private static boolean matchesSubscriptionAtEventTime(DomainEvent event, Subscription subscription) {
+        if (!event.hasPublishedTargets()) {
+            return true;
+        }
+        if (subscription.getCreatedAt().isAfter(event.timestamp())) {
+            return false;
+        }
+        if (subscription.getTargetType() != TargetType.OCCURRENCE) {
+            return true;
+        }
+        var date = subscription.getOccurrenceDate();
+        return date != null && event.occurrenceImpact().stream()
+                .anyMatch(affected -> affected.includes(subscription.getTargetId(), date));
     }
 
     private Notification createNotification(UUID passengerId, DomainEvent event, String channel,
