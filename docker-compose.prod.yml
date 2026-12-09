@@ -14,7 +14,6 @@ services:
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD must be set}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
     deploy:
-      replicas: 2
       resources:
         limits:
           cpus: '1.0'
@@ -35,7 +34,6 @@ services:
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD must be set}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
     deploy:
-      replicas: 2
       resources:
         limits:
           cpus: '1.0'
@@ -53,7 +51,6 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD must be set}
     deploy:
-      replicas: 1
       resources:
         limits:
           cpus: '0.5'
@@ -97,14 +94,9 @@ services:
 
   frontend:
     deploy:
-      replicas: 2
       resources:
         limits:
           cpus: '0.5'
           memory: 256M
     restart: always
 
-  payment-simulator:
-    environment:
-      FAILURE_RATE: "0.05"
-      LATENCY_MS: "100"
