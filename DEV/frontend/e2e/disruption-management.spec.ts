@@ -165,7 +165,7 @@ test.describe('disruption-management: Staff CRUD via UI (RF-007, RF-009)', () =>
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page).toHaveURL(detailsUrl);
     await verifySessionAfter(page, () => page.reload());
-    await expect(page.getByText(revision, { exact: true })).toBeVisible();
+    await expect(page.getByTestId('disruption-detail').getByText(revision, { exact: true })).toBeVisible();
     await expect(page.getByTestId('detail-status')).toHaveText('ACTIVE');
 
     const staleDraft = await page.context().newPage();
@@ -184,7 +184,7 @@ test.describe('disruption-management: Staff CRUD via UI (RF-007, RF-009)', () =>
       expect(rejectedEdit.status()).toBe(409);
       await expect(staleDraft).toHaveURL(detailsUrl);
       await expect(staleDraft.getByTestId('detail-status')).toHaveText('RESOLVED');
-      await expect(staleDraft.getByText(revision, { exact: true })).toBeVisible();
+      await expect(staleDraft.getByTestId('disruption-detail').getByText(revision, { exact: true })).toBeVisible();
     } finally {
       await staleDraft.close();
     }
