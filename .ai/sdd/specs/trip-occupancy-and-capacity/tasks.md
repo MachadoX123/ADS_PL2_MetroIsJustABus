@@ -41,7 +41,7 @@ Antes de cada commit, executar as verificações aplicáveis e `git diff --cache
 - OCC-S3 — `recordAcceptedValidation_replayOrConflictingOccurrence_preservesBothCounts`
 - OCC-S4 — `resolveOrRecordOrRead_unknownIds_rejectsWithoutCreatingRecords`
 - OCC-S5 — `resolveAndRecord_concurrentRequests_deduplicatesOccurrencesAndValidations`
-- OCC-S6 — `migration_freshPostgres_appliesV16AndValidatesHistory`, `migration_upgradeFromV15_preservesCapacityAndPlannedStopTimes`
+- OCC-S6 — `migration_freshPostgres_appliesV17AndValidatesHistory`, `migration_upgradeFromV15_preservesCapacityAndPlannedStopTimes`
 - OCC-S7 — `getOccupancy_capacityChangeOrParentDeletion_preservesRecordedValidation`
 
 ### CAP-T8 — Testes do RF-035
