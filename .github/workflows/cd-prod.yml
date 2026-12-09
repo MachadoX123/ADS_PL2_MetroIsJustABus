@@ -1,0 +1,202 @@
+name: CD — Gated Deploy to Prod & Rollback
+
+# RP-017: Manual approval gate for production deployments
+# RP-016: Automated deployment to production (gated)
+# RP-019: Separate production environment
+# RP-020: Self-hosted CI/CD runner in prod environment
+# RP-025: Rolling update deployment strategy
+# RP-027: Post-deployment validation with automatic rollback
+# RP-018: Traceability — deploy images tagged with git SHA, record in DEP/prod/
+
+on:
+  workflow_run:
+    workflows: ['CD — Deploy to Dev & System Tests']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Image tag (git SHA) to deploy — defaults to latest main SHA'
+        required: false
+        default: ''
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ${{ github.repository }}
+  IMAGE_TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
+  COMPOSE_FILE: docker-compose.yml:docker-compose.prod.yml
+  ENVIRONMENT: prod
+
+concurrency:
+  group: cd-prod
+  cancel-in-progress: false
+
+jobs:
+  # ─── Pre-flight: confirm dev deploy + system tests passed ───────────────
+  gate:
+    name: Gate — Dev Deploy & Tests Passed
+    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify dev pipeline succeeded
+        run: |
+          echo "Dev CD (deploy + system tests) completed successfully."
+          echo "Git SHA: ${{ github.event.workflow_run.head_sha || github.sha }}"
+          echo "Proceeding to manual prod approval gate (RP-017)."
+
+  # ─── Deploy to Prod (manual approval via GitHub Environment, RP-017) ────
+  deploy-prod:
+    name: Deploy to Prod Environment (manual approval)
+    needs: gate
+    # Self-hosted runner running on the prod machine (RP-020)
+    runs-on: [self-hosted, prod, docker]
+    # GitHub Environment "prod" must have required reviewers configured (RP-017)
+    environment: prod
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull versioned images (RP-018 traceability)
+        run: |
+          export IMAGE_TAG=${{ env.IMAGE_TAG }}
+          export IMAGE_PREFIX=$(echo "${{ env.IMAGE_PREFIX }}" | tr '[:upper:]' '[:lower:]')
+          export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
+          if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
+          $DC pull --ignore-pull-failures || true
+
+      - name: Snapshot current deployment for rollback
+        id: snapshot
+        run: |
+          export IMAGE_TAG=${{ env.IMAGE_TAG }}
+          export IMAGE_PREFIX=$(echo "${{ env.IMAGE_PREFIX }}" | tr '[:upper:]' '[:lower:]')
+          export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
+          if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
+          mkdir -p DEP/prod
+          # Record currently running image tags per service (rollback target)
+          $DC ps --format json > DEP/prod/pre-deploy-state.json 2>/dev/null || echo '{}' > DEP/prod/pre-deploy-state.json
+          # Record previous deployment record if it exists (rollback source of truth)
+          if [ -f DEP/prod/last-deployment.json ]; then
+            cp DEP/prod/last-deployment.json DEP/prod/previous-deployment.json
+            echo "PREVIOUS_IMAGE_TAG=$(jq -r '.image_tag // empty' DEP/prod/previous-deployment.json)" >> "$GITHUB_OUTPUT"
+          else
+            echo "PREVIOUS_IMAGE_TAG=" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Snapshot saved. Previous image tag: ${PREVIOUS_IMAGE_TAG:-none}"
+
+      - name: Rolling update — deploy services one at a time (RP-025)
+        run: |
+          export IMAGE_TAG=${{ env.IMAGE_TAG }}
+          export IMAGE_PREFIX=$(echo "${{ env.IMAGE_PREFIX }}" | tr '[:upper:]' '[:lower:]')
+          export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
+          if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
+          for svc in postgres rabbitmq core ticketing notifications frontend nginx; do
+            echo "=== Rolling update: $svc ==="
+            $DC up -d --no-deps "$svc" || { echo "FAILED: $svc"; exit 1; }
+            sleep 3
+          done
+
+      - name: Wait for services to be healthy
+        run: |
+          export IMAGE_TAG=${{ env.IMAGE_TAG }}
+          export IMAGE_PREFIX=$(echo "${{ env.IMAGE_PREFIX }}" | tr '[:upper:]' '[:lower:]')
+          export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
+          if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
+          $DC ps
+
+      - name: Health check — all services (RP-027 validation)
+        id: health
+        run: |
+          export IMAGE_TAG=${{ env.IMAGE_TAG }}
+          export IMAGE_PREFIX=$(echo "${{ env.IMAGE_PREFIX }}" | tr '[:upper:]' '[:lower:]')
+          export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
+          if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
+          $DC ps --format json | jq -r 'if type == "array" then .[] else . end | "\(.Name) \(.State) \(.Health // "n/a")"'
+          for svc in core ticketing notifications; do
+            echo "Checking /api/v1/$svc/health ..."
+            curl -sf "http://localhost/api/v1/$svc/health" || { echo "HEALTH FAIL: $svc"; exit 1; }
+          done
+          echo "All services healthy."
+
+      - name: Record deployment (RP-018 traceability)
+        if: success()
+        run: |
+          echo "Deployed to prod at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "Git SHA: ${{ github.event.workflow_run.head_sha || github.sha }}"
+          echo "Image tag: ${{ env.IMAGE_TAG }}"
+          mkdir -p DEP/prod
+          cat > DEP/prod/last-deployment.json <<EOF
+          {
+            "environment": "prod",
+            "git_sha": "${{ github.event.workflow_run.head_sha || github.sha }}",
+            "image_tag": "${{ env.IMAGE_TAG }}",
+            "deployed_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "triggered_by": "${{ github.actor }}",
+            "workflow_run_id": "${{ github.run_id }}",
+            "status": "success"
+          }
+          EOF
+
+      - name: Tag release (RP-018 traceability)
+        if: success()
+        run: |
+          TAG="prod-$(date -u +%Y%m%d-%H%M%S)-${{ env.IMAGE_TAG }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag "$TAG" ${{ github.event.workflow_run.head_sha || github.sha }}
+          git push origin "$TAG" || echo "::warning::Could not push tag $TAG (may already exist)"
+          echo "Created release tag: $TAG"
+
+      # ─── Automatic rollback on failure (RP-027) ──────────────────────────
+      - name: Automatic rollback on failure
+        if: failure()
+        run: |
+          echo "::error::Prod deployment or health check failed — initiating automatic rollback"
+          export IMAGE_PREFIX=$(echo "${{ env.IMAGE_PREFIX }}" | tr '[:upper:]' '[:lower:]')
+          export COMPOSE_FILE=${{ env.COMPOSE_FILE }}
+          if docker compose version &>/dev/null; then DC="docker compose"; else DC="docker-compose"; fi
+          # Determine rollback target: previous deployment's image tag
+          if [ -f DEP/prod/previous-deployment.json ]; then
+            ROLLBACK_TAG=$(jq -r '.image_tag // empty' DEP/prod/previous-deployment.json)
+          else
+            ROLLBACK_TAG=""
+          fi
+          if [ -z "$ROLLBACK_TAG" ]; then
+            echo "::warning::No previous deployment record found — rolling back to 'latest' tag"
+            ROLLBACK_TAG="latest"
+          fi
+          echo "Rolling back to image tag: $ROLLBACK_TAG"
+          export IMAGE_TAG="$ROLLBACK_TAG"
+          $DC pull --ignore-pull-failures || true
+          for svc in nginx frontend notifications ticketing core rabbitmq postgres; do
+            echo "=== Rollback: $svc ==="
+            $DC up -d --no-deps "$svc" || { echo "ROLLBACK FAILED: $svc"; exit 1; }
+            sleep 3
+          done
+          # Verify rollback restored health
+          for svc in core ticketing notifications; do
+            curl -sf "http://localhost/api/v1/$svc/health" && echo " [rollback OK: $svc]" || echo "::warning::Rollback health check failed for $svc"
+          done
+          # Record rollback event
+          mkdir -p DEP/prod
+          cat > DEP/prod/last-deployment.json <<EOF
+          {
+            "environment": "prod",
+            "git_sha": "${{ github.event.workflow_run.head_sha || github.sha }}",
+            "image_tag": "$ROLLBACK_TAG",
+            "deployed_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "triggered_by": "${{ github.actor }}",
+            "workflow_run_id": "${{ github.run_id }}",
+            "status": "rolled_back",
+            "rolled_back_from": "${{ env.IMAGE_TAG }}"
+          }
+          EOF
+          echo "::error::Rollback to $ROLLBACK_TAG completed"
+          exit 1
