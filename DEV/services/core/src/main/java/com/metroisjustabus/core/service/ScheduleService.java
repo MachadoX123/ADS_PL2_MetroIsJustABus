@@ -63,6 +63,7 @@ public class ScheduleService {
                                 .map(t -> PlannedTripDto.fromEntity(t,
                                         disruptionService.computeTripState(t.getId(), now),
                                         occ -> disruptionService.computeOccurrenceState(occ, now)))
+                                .sorted(PlannedTripDto.BY_DEPARTURE_TIME)
                                 .toList()
                             : List.of();
                     return new ScheduleDto(

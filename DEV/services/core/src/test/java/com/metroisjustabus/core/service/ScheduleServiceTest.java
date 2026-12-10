@@ -14,17 +14,22 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.sql.Time;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.metroisjustabus.core.domain.DailyOccurrence;
 import com.metroisjustabus.core.domain.DayOfWeek;
+import com.metroisjustabus.core.domain.Direction;
 import com.metroisjustabus.core.domain.Line;
 import com.metroisjustabus.core.domain.OperationalCondition;
 import com.metroisjustabus.core.domain.OperationalState;
+import com.metroisjustabus.core.domain.PlannedTrip;
 import com.metroisjustabus.core.domain.Schedule;
 import com.metroisjustabus.core.domain.ScheduleRepository;
+import com.metroisjustabus.core.domain.Stop;
 import com.metroisjustabus.core.dto.ScheduleDto;
 import com.metroisjustabus.core.dto.UpdateScheduleRequestDto;
 import com.metroisjustabus.core.exception.ResourceNotFoundException;
@@ -159,5 +164,36 @@ class ScheduleServiceTest {
         assertThatThrownBy(() -> scheduleService.updateSchedule(line, id, new UpdateScheduleRequestDto("X", null, null, null)))
             .isInstanceOf(ResourceNotFoundException.class);
         verifyNoInteractions(scheduleRepository);
+    }
+
+    @Test
+    @DisplayName("getSchedulesByLineIdWithDetails orders trips by departure time even when unsorted")
+    void getSchedulesByLineIdWithDetails_ordersTripsChronologically() {
+        UUID lineId = UUID.randomUUID();
+        Schedule s = makeSchedule(UUID.randomUUID(), lineId);
+        Stop stop = new Stop("São Sebastião", 38.73, -9.15, "desc");
+        stop.setId(UUID.randomUUID());
+
+        PlannedTrip lateTrip = new PlannedTrip(s, "B-L-2300", 45, Direction.CIRCULAR);
+        lateTrip.setId(UUID.randomUUID());
+        lateTrip.setDailyOccurrences(List.of(new DailyOccurrence(lateTrip, stop, Time.valueOf("23:00:00"), 1)));
+
+        PlannedTrip earlyTrip = new PlannedTrip(s, "B-L-0600", 40, Direction.CIRCULAR);
+        earlyTrip.setId(UUID.randomUUID());
+        earlyTrip.setDailyOccurrences(List.of(new DailyOccurrence(earlyTrip, stop, Time.valueOf("06:00:00"), 1)));
+
+        s.setPlannedTrips(List.of(lateTrip, earlyTrip));
+
+        when(scheduleRepository.findByLineIdAndIsActiveTrue(lineId)).thenReturn(List.of(s));
+        when(disruptionService.computeLineState(any(), any(Instant.class))).thenReturn(OperationalState.NORMAL);
+        when(disruptionService.computeTripState(any(), any(Instant.class))).thenReturn(OperationalState.NORMAL);
+        when(disruptionService.computeOccurrenceState(any(), any(Instant.class))).thenReturn(OperationalState.NORMAL);
+
+        List<ScheduleDto> result = scheduleService.getSchedulesByLineIdWithDetails(lineId);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).plannedTrips())
+            .extracting(t -> t.tripNumber())
+            .containsExactly("B-L-0600", "B-L-2300");
     }
 }

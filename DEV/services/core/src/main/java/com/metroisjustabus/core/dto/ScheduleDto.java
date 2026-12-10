@@ -38,6 +38,7 @@ public record ScheduleDto(
             ? schedule.getPlannedTrips().stream()
                 .filter(com.metroisjustabus.core.domain.PlannedTrip::isActive)
                 .map(PlannedTripDto::fromEntity)
+                .sorted(PlannedTripDto.BY_DEPARTURE_TIME)
                 .toList()
             : List.of();
 

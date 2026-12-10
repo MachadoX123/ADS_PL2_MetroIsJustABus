@@ -53,6 +53,7 @@ public class Schedule {
     private Instant updatedAt;
 
     @OneToMany(mappedBy = "schedule", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("tripNumber ASC")
     private List<PlannedTrip> plannedTrips = new ArrayList<>();
 
     public Schedule() {
